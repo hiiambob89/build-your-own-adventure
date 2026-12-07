@@ -8,15 +8,17 @@
  *   #/join/CODE a phone joining a hosted game (src/net)
  *   #/s/<data>  a share link (src/share)
  */
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Home } from './app/Home'
-import { EditorView } from './editor/EditorView'
 import { JoinScreen } from './net/JoinScreen'
 import { SharedLink } from './share/SharedLink'
 import { DisplayView } from './player/display/DisplayView'
 import { PlayScreen } from './player/PlayScreen'
 import { usePlayer } from './player/store'
 import { getPrefs, setPrefs } from './storage'
+
+// the editor (React Flow, forms) is the heaviest part; players and phones never download it
+const EditorView = lazy(() => import('./editor/EditorView').then((m) => ({ default: m.EditorView })))
 
 type Route = 'home' | 'play' | 'dm' | 'display' | 'editor' | 'join' | 'shared'
 
@@ -70,7 +72,11 @@ export default function App() {
       {route === 'home' && <Home />}
       {route === 'play' && <PlayScreen dm={false} />}
       {route === 'dm' && <PlayScreen dm={true} />}
-      {route === 'editor' && <EditorView />}
+      {route === 'editor' && (
+        <Suspense fallback={<div className="join card">Loading the editor…</div>}>
+          <EditorView />
+        </Suspense>
+      )}
       {route === 'join' && <JoinScreen />}
       {route === 'shared' && <SharedLink />}
     </div>

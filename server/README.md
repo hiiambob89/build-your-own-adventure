@@ -1,3 +1,7 @@
+> **Superseded (Dec 7):** phone play was built without a server: the DM's browser hosts over WebRTC
+> using Trystero (see `src/net/` and docs/PLAN.md "Phones / LAN play"). This note is kept only as a
+> record of the original plan; nothing here is implemented.
+
 # server/ (Mode 2, later: tickets M-*)
 
 A LAN multiplayer host. Node + `ws`. It must:
