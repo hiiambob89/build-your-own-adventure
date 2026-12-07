@@ -27,6 +27,7 @@ function ChoiceButton({ v, view, dm, disabled, onChoose }: { v: ChoiceView } & O
     <div>
       <button className="btn choice" onClick={click} disabled={disabled || !v.enabled} title={v.lockedReason}>
         <span>{v.choice.label}</span>
+        {v.hiddenFromPlayers && <span className="dm-lock">👁 hidden from players</span>}
         {v.lockedReason && !v.enabled && <span className="locked">🔒 {v.lockedReason}</span>}
         {v.lockedReason && v.enabled && dm && <span className="dm-lock">🔒 {v.lockedReason} (DM can bypass)</span>}
         {v.odds && v.enabled && <span className="odds">{v.odds.chance}%</span>}

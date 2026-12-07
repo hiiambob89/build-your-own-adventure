@@ -15,6 +15,7 @@ export type Selection =
   | { kind: 'choice'; nodeId: string; id: string }
   | { kind: 'library'; tab: LibraryTab; id?: string }
   | { kind: 'settings' }
+  | { kind: 'testlab'; id?: string }
   | undefined
 
 export const LIBRARY_TABS = ['stats', 'tags', 'classes', 'characters', 'items', 'enemies', 'pools', 'lore', 'currencies', 'shops', 'scatter', 'triggers'] as const

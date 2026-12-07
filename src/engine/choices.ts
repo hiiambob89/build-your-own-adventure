@@ -16,6 +16,8 @@ export type GateDisplay = 'showReason' | 'hideReason' | 'hidden' | 'tryAndFail'
 export interface ChoiceView {
   choice: Choice
   kind: 'action' | 'explore'
+  /** DM view only: players can't see this choice right now */
+  hiddenFromPlayers?: boolean
   enabled: boolean
   lockedReason?: string // only when locked AND gateDisplay is showReason ("Locked" for hideReason)
   odds?: { chance: number; breakdown: { label: string; add: number }[] }
@@ -108,9 +110,8 @@ export function availableChoices(ctx: EngineContext): ChoiceView[] {
   for (const choice of node.choices) {
     if ((choice.fromBeat ?? lastBeat) > beat) continue
     if (choice.once && used.has(`${node.id}:${choice.id}`)) continue
-    if (!evaluate(ctx, choice.visibleIf, scope)) {
-      if (!dm) continue
-    }
+    const visible = evaluate(ctx, choice.visibleIf, scope)
+    if (!visible && !dm) continue
     const allowed = allowedActors(ctx, choice)
     const saved = ctx.state.currentActorIds
     ctx.state.currentActorIds = defaultActors(ctx, choice, allowed)
@@ -118,6 +119,7 @@ export function availableChoices(ctx: EngineContext): ChoiceView[] {
     ctx.state.currentActorIds = saved
     const display = gateDisplayOf(ctx, choice)
     if (!gateOk && display === 'hidden' && !dm) continue
+    const hiddenFromPlayers = dm && (!visible || (!gateOk && display === 'hidden'))
     const actorsOk = !hasParty || allowed.length > 0
     // tryAndFail: looks enabled even though the gate fails
     const enabled = actorsOk && (gateOk || display === 'tryAndFail')
@@ -132,7 +134,7 @@ export function availableChoices(ctx: EngineContext): ChoiceView[] {
       odds = { chance: c.total, breakdown: c.parts }
     }
     const { min, max } = actorBounds(choice, allowed.length)
-    out.push({ choice, kind: choiceKind(choice), enabled: enabled || (dm && actorsOk), lockedReason, odds, allowedActorIds: allowed, minActors: min, maxActors: max })
+    out.push({ choice, kind: choiceKind(choice), hiddenFromPlayers: hiddenFromPlayers || undefined, enabled: enabled || (dm && actorsOk), lockedReason, odds, allowedActorIds: allowed, minActors: min, maxActors: max })
   }
   return out
 }

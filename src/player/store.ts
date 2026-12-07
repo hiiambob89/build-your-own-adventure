@@ -16,6 +16,9 @@ export interface PlayerState {
   future: RunState[]
   /** set when saving to storage fails (quota etc.) */
   storageError?: string
+  /** set for test-lab runs: the starting state (for "what changed") and how to restart */
+  test?: { name: string; baseline: RunState; restart: () => RunState }
+  startTestRun(adventure: Adventure, name: string, make: () => RunState): void
   start(adventure: Adventure, opts?: CreateRunOptions): void
   resume(adventure: Adventure, run: RunState): void
   dispatch(action: Action, actor?: 'player' | 'dm'): void
@@ -40,31 +43,35 @@ export const usePlayer = create<PlayerState>((set, get) => ({
   future: [],
   start(adventure, opts) {
     const run = createRun(adventure, opts)
-    set({ adventure, run, past: [], future: [], storageError: autosave(adventure, run) })
+    set({ adventure, run, past: [], future: [], test: undefined, storageError: autosave(adventure, run) })
   },
   resume(adventure, run) {
-    set({ adventure, run, past: [], future: [] })
+    set({ adventure, run, past: [], future: [], test: undefined })
+  },
+  startTestRun(adventure, name, make) {
+    const run = make()
+    set({ adventure, run, past: [], future: [], test: { name, baseline: run, restart: make } })
   },
   dispatch(action, actor = 'player') {
     const { adventure, run, past } = get()
     if (!adventure || !run) return
     const next = applyAction(adventure, run, action, actor)
-    set({ run: next, past: [...past.slice(-(UNDO_CAP - 1)), run], future: [], storageError: autosave(adventure, next) })
+    set({ run: next, past: [...past.slice(-(UNDO_CAP - 1)), run], future: [], storageError: get().test ? undefined : autosave(adventure, next) })
   },
   undo() {
     const { past, run, future, adventure } = get()
     if (!past.length || !run || !adventure) return
     const prev = past[past.length - 1]
-    set({ run: prev, past: past.slice(0, -1), future: [run, ...future], storageError: autosave(adventure, prev) })
+    set({ run: prev, past: past.slice(0, -1), future: [run, ...future], storageError: get().test ? undefined : autosave(adventure, prev) })
   },
   redo() {
     const { past, run, future, adventure } = get()
     if (!future.length || !run || !adventure) return
     const next = future[0]
-    set({ run: next, past: [...past, run], future: future.slice(1), storageError: autosave(adventure, next) })
+    set({ run: next, past: [...past, run], future: future.slice(1), storageError: get().test ? undefined : autosave(adventure, next) })
   },
   close() {
-    set({ adventure: undefined, run: undefined, past: [], future: [] })
+    set({ adventure: undefined, run: undefined, past: [], future: [], test: undefined })
   },
 }))
 

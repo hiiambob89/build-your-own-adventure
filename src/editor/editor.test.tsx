@@ -99,13 +99,17 @@ describe('LibraryPanel', () => {
     expect(adv().stats).toHaveLength(1)
     const id = adv().stats[0].id
     r.rerender(<LibraryPanel adventure={adv()} tab="stats" selectedId={id} />)
-    const box = screen.getByLabelText(/Edit "New stat"/)
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Strength' } })
+    r.rerender(<LibraryPanel adventure={adv()} tab="stats" selectedId={id} />)
+    fireEvent.change(screen.getByLabelText('Default'), { target: { value: '4' } })
+    expect(adv().stats[0]).toMatchObject({ id, name: 'Strength', default: 4 })
+    // JSON escape hatch still validates
+    r.rerender(<LibraryPanel adventure={adv()} tab="stats" selectedId={id} />)
+    fireEvent.click(screen.getByTitle('Edit as JSON'))
+    const box = document.querySelector('textarea.code') as HTMLTextAreaElement
     fireEvent.change(box, { target: { value: JSON.stringify({ id, name: 'Strength', default: 'lots' }) } })
     fireEvent.blur(box)
-    expect(adv().stats[0].name).toBe('New stat')
-    fireEvent.change(box, { target: { value: JSON.stringify({ id, name: 'Strength', default: 4 }) } })
-    fireEvent.blur(box)
-    expect(adv().stats[0]).toEqual({ id, name: 'Strength', default: 4 })
+    expect(adv().stats[0].default).toBe(4)
   })
 
   it('pools: add an encounter with a return-to-path scene', () => {

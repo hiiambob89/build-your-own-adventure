@@ -24,6 +24,8 @@ import {
 } from '../../schema'
 import { CheckField, JsonField, NumberField, SelectField, TextField } from '../fields'
 import { ConditionField, ModifiersField, TriggersField } from '../logic/fields'
+import { WithJson } from '../logic/common'
+import { FORMS } from './LibraryForms'
 import { useEditor, type LibraryTab } from '../store'
 
 type Key = 'stats' | 'tags' | 'classes' | 'characters' | 'items' | 'enemies' | 'lore' | 'currencies' | 'shops' | 'scatter' | 'triggers'
@@ -81,7 +83,7 @@ export function LibraryPanel({ adventure, tab, selectedId }: { adventure: Advent
 function GenericList({ adventure, def, selectedId }: { adventure: Adventure; def: TabDef; selectedId?: string }) {
   const { update, select } = useEditor()
   const list = ((adventure[def.key] ?? []) as unknown as { id: string }[])
-  const setList = (next: { id: string }[]) => update((a) => ({ ...a, [def.key]: next }))
+  const setList = (next: { id: string }[]) => update((a) => ({ ...a, [def.key]: next }), `lib:${def.key}:${selectedId ?? ''}`)
   const sel = list.find((x) => x.id === selectedId)
   const tabKey = def.key as LibraryTab
   return (
@@ -113,20 +115,28 @@ function GenericList({ adventure, def, selectedId }: { adventure: Adventure; def
       </button>
       {sel && (
         <div style={{ marginTop: 14 }}>
-          <JsonField
+          <WithJson
             key={sel.id}
-            label={`Edit "${nameOf(sel as Record<string, unknown>)}"`}
+            title={`Edit "${nameOf(sel as Record<string, unknown>)}"`}
             value={sel}
             schema={def.schema}
-            rows={16}
             onChange={(v) => {
               if (!v) return
               if (v.id !== sel.id && list.some((x) => x.id === v.id)) return alert(`Another entry already uses the id "${v.id}".`)
               setList(list.map((x) => (x.id === sel.id ? v : x)))
               if (v.id !== sel.id) select({ kind: 'library', tab: tabKey, id: v.id })
             }}
-            hint="Ctrl+Enter or click away to apply. Changing an id doesn't update references (the problems panel will show them)."
-          />
+          >
+            {FORMS[def.key]?.({
+              adventure,
+              value: sel,
+              onChange: (v: { id: string }) => {
+                if (v.id !== sel.id && list.some((x) => x.id === v.id)) return
+                setList(list.map((x) => (x.id === sel.id ? v : x)))
+                if (v.id !== sel.id) select({ kind: 'library', tab: tabKey, id: v.id })
+              },
+            })}
+          </WithJson>
           {(sel as { system?: boolean }).system ? (
             <p className="hint">Built-in tag: can't be deleted.</p>
           ) : (

@@ -89,7 +89,7 @@ export function DisplayView() {
       )}
       {!view.moreBeats && !p && (
         <div className="d-choices">
-          {[...view.actions, ...view.explore].map((v) => (
+          {[...view.actions, ...view.explore].filter((v) => !v.hiddenFromPlayers).map((v) => (
             <div key={v.choice.id} className={`d-choice${v.enabled ? '' : ' locked'}`}>
               {v.choice.label}
               {v.odds && data.showOdds ? ` (${v.odds.chance}%)` : ''}

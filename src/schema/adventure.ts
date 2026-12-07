@@ -1,6 +1,6 @@
 /** The adventure file (authored content). */
 import { z } from 'zod'
-import { Id } from './common'
+import { Id, TagInstance } from './common'
 import { TriggerSchema } from './logic'
 import {
   CampaignSettings,
@@ -19,6 +19,27 @@ import {
 } from './content'
 
 export const ADVENTURE_SCHEMA_VERSION = 1
+
+/** Editor-only: a preset party for the test lab (never affects real play). */
+export const TestParty = z.object({
+  id: Id,
+  name: z.string(),
+  characterIds: z.array(Id).optional(), // undefined = everyone
+  overrides: z.record(
+    z.string(),
+    z.object({
+      hp: z.number().int().optional(),
+      maxHp: z.number().int().optional(),
+      stats: z.record(z.string(), z.number()).optional(),
+      tags: z.array(TagInstance).optional(), // replaces the character's tags
+      items: z.record(z.string(), z.number().int()).optional(), // replaces the inventory
+      money: z.record(z.string(), z.number().int()).optional(),
+    }),
+  ),
+  gameTags: z.array(TagInstance).optional(),
+  seed: z.number().int().optional(),
+})
+export type TestParty = z.infer<typeof TestParty>
 
 export const Adventure = z.object({
   schemaVersion: z.literal(ADVENTURE_SCHEMA_VERSION),
@@ -59,6 +80,7 @@ export const Adventure = z.object({
           }),
         )
         .optional(),
+      testParties: z.array(TestParty).optional(),
     })
     .optional(),
 })

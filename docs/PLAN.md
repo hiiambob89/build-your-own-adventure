@@ -22,7 +22,7 @@
 > **Visual logic (Dec 7):** effects, conditions, odds/modifiers and triggers are edited visually everywhere in the scene/choice/pool panels and Global rules
 > (`src/editor/logic/`): readable sentence blocks, categorized "+ Add" menu, recipes, nested if/random/roll, "remember as", a target picker covering every
 > target form, amount editor, "Test this" sandbox (`src/engine/sandbox.ts`), and a `{ }` JSON escape hatch on every field.
-> Still JSON: tag/item/class reactions and their triggers inside library entries (ED-17, and ED-25 for library entries).
+> Library entries have real forms now (incl. the visual reaction editor and triggers on tags/items/classes).
 > **Next:** TH-01 theme, ED-23 folders, ED-09 forms, ED-17 reaction editor, ED-21 state dialog, P-02 polish.
 
 Read `AGENTS.md` first. Do tickets **in order**. Each ticket: read the listed files' outline comments, implement,
@@ -132,9 +132,9 @@ Milestones:
 - [x] **E-22 DM actions & permissions.** Files: `engine/applyAction.ts` (dmForceRoll, dmJump, dmEditState, dmSetMode, DM bypass of takenBy/gates with 'override' logs), `engine/permissions.ts`.
   Tests: each DM action; non-DM rejected; bypass logged.
 
-- [ ] **ED-08 Library: stats & tags.** *(Done as validated JSON per entry with delete-in-use warnings; remaining: proper forms.)* CRUD tables; system tags read-only; tag kind/scopes/hasValue; "find usages" + delete-in-use warning via `findUsages()` from `src/engine/walk.ts`.
+- [x] **ED-08 Library: stats & tags.** *(Forms in `LibraryForms.tsx`, JSON toggle kept.)* CRUD tables; system tags read-only; tag kind/scopes/hasValue; "find usages" + delete-in-use warning via `findUsages()` from `src/engine/walk.ts`.
 
-- [ ] **ED-09 Library: classes, characters, items, enemies.** *(Done as validated JSON per entry; remaining: proper forms.)* Forms incl. passive modifiers, consumable, onUse (uses ED-11 once available, JSON textarea before), starting items/tags.
+- [x] **ED-09 Library: classes, characters, items, enemies.** *(Forms in `LibraryForms.tsx`, JSON toggle kept.)* Forms incl. passive modifiers, consumable, onUse (uses ED-11 once available, JSON textarea before), starting items/tags.
 
 - [x] **ED-18 Campaign settings panel.** All `CampaignSettings` fields with short help text.
 
@@ -194,7 +194,8 @@ Milestones:
 
 - [x] **P-06 Choice UX.** Locked reasons, odds badges, actor picker when `takenBy` ≠ 'one' (checkboxes limited by min/max and actorFilter), narration messages since last move, combat-stub outcome picker.
 
-- [ ] **ED-21 Play from here.** *(Button exists and starts a DM test run from the node; remaining: the seed/party-state dialog.)* Right-click node → "Play from here": dialog to set seed, party state (HP, items, tags, game tags) → opens player with `createRun({ startNodeId, stateOverrides, seed })`.
+- [x] **ED-21 Play from here.** Superseded by the **Test lab** (TL-01).
+- [x] **TL-01 Test lab.** Editor-only test parties (`adventure.editor.testParties`: characters in/out, HP/stat/tag/item/money overrides, world tags, seed); start a test at any scene or *inside* an encounter (returns to a chosen scene); DM view shows a "Test run" banner with **what changed** (HP, stats, tags, items, money, world tags, journal) + Restart / Back to editor; test runs never write the autosave; **Simulate ×N** with random choices → endings %, deaths %, avg HP lost/end, tags gained, world tags. Engine: `src/engine/sandbox.ts` (`startTest`, `simulate`, `diffRuns`, `applyTestParty`). Right-click node → "Play from here": dialog to set seed, party state (HP, items, tags, game tags) → opens player with `createRun({ startNodeId, stateOverrides, seed })`.
 
 - [x] **V-01 Graph checks.** Files: `engine/validate.ts` (+ `engine/walk.ts` generic `walkLogic`). noStart/multipleStarts/unreachable/cannotFinish/deadEnd/trappedLoop with the edge rules in the outline.
   Tests: one tiny adventure per problem; both samples produce zero errors.
@@ -215,8 +216,8 @@ Milestones:
 - [ ] **ED-23 Folders.** Visual folders on the canvas (`adventure.editor.folders`: name, color, collapsed, nodeIds, parentId for nesting). Select nodes → "New folder" (name it); rename inline; drag nodes in/out; collapse to one labeled box (edges to/from inside nodes attach to the box); color picker. Editor-only: no gameplay effect.
 - [x] **ED-24 Beats & explore editing.** NodePanel: beats list (text, effects, showIf; reorder); ChoicePanel: kind (action/explore), once, fromBeat, target dropdown offers "Stay here" ($stay) and "Return to the path" ($return); gateDisplay (show reason / hide reason / hide choice / let them try and fail) + gateFailOutcome editor.
 - [x] **ED-25 Triggers editor.** Trigger list editor (event, when, chance, every, maxFires, effects via the wizard) in: adventure settings (global rules), NodePanel, encounter entries, tags (+ decay countdown), items, classes.
-- [ ] **ED-26 Lore & scatter.** Library tab: lore entries (title, text, category); scatter rules (things → lore/item + label, rooms by list or tag, spread, chance); items get "Readable note" (text + lore link).
-- [ ] **ED-27 Currencies & shops.** Library tabs: currencies (name, symbol); shops (greeting, stock lines with price override / limited qty / visibleIf, price multiplier, price modifiers, buyback rate); items get Value; classes/characters get starting money; NodePanel gets "Shop here".
+- [x] **ED-26 Lore & scatter.** Library tab: lore entries (title, text, category); scatter rules (things → lore/item + label, rooms by list or tag, spread, chance); items get "Readable note" (text + lore link).
+- [x] **ED-27 Currencies & shops.** Library tabs: currencies (name, symbol); shops (greeting, stock lines with price override / limited qty / visibleIf, price multiplier, price modifiers, buyback rate); items get Value; classes/characters get starting money; NodePanel gets "Shop here".
 - [x] **ED-16 Encounter pool editor.** *(Pools tab with a form per entry + Edit its scene on the canvas.)* Library tab: pools → entries (weight, modifiers, eligibleIf, unique, tags, enemies with count/range and countModifiers, resolution). Each entry's node opens in a mini canvas or a focused node panel (its choices typically use `$return`, offered as "Return to the path" in target dropdowns).
 
 ## Phase 8: Reactions and party (M4: full engine)
@@ -224,7 +225,7 @@ Milestones:
 - [x] **E-20 Reactions.** Files: `engine/reactions.ts`, hook calls in `interpreter.ts`. Built-in categories per interpreter outline.
   Tests (showcase): Amulet of Warding makes Osric un-pickable by a random curse (targeted) and blocks a direct curse once (consumed); Cleric Faith 50% block (seeded both ways); Undead bane halves necrotic damage; Thorn Mail damages effectSource; redirect; depth limit stops a reaction loop with a warning.
 
-- [ ] **ED-17 Reaction editor.** In item, tag and class forms: on / match (categories + effect types) / when / chance / do (block, change amount, redirect, run logic) / consume / priority.
+- [x] **ED-17 Reaction editor.** In item, tag and class forms: on / match (categories + effect types) / when / chance / do (block, change amount, redirect, run logic) / consume / priority.
 
 - [x] **E-21 Party actions.** Files: `engine/party.ts`, takenBy 'some' and ranges in `choices.ts`, actorFilter, ghostAllowed.
   Tests: setActingCharacter rules; split only at allow-split nodes when partyMode allows; switchGroup skips all-dead groups; groups re-merge (E-12); transferItem rules; useItem potion heals self and is consumed; "Force the gate together" requires 2–3 actors and sums STR; ghost can take ghost-allowed choice only.

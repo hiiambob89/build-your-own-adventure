@@ -3,11 +3,12 @@
  */
 import { useEffect, useState } from 'react'
 import { exportSave, listSaves, writeSave } from '../../storage'
+import { diffRuns } from '../../engine/sandbox'
 import { nodeTitle, usePlayer } from '../store'
 import type { PlayView } from '../viewModel'
 
 export function DmPanel({ view }: { view: PlayView }) {
-  const { adventure, run, dispatch: raw, undo, redo, past, future } = usePlayer()
+  const { adventure, run, dispatch: raw, undo, redo, past, future, test, startTestRun } = usePlayer()
   const dispatch: typeof raw = (a) => raw(a, 'dm')
   const [dice, setDice] = useState('')
   const [jump, setJump] = useState('')
@@ -37,8 +38,34 @@ export function DmPanel({ view }: { view: PlayView }) {
 
   const editChar = (patch: Record<string, unknown>) => target && dispatch({ type: 'dmEditState', patch: { characters: { [target]: patch } } })
 
+  const diff = test ? diffRuns(adventure, test.baseline, run) : undefined
   return (
     <section className="card dm-tools" aria-label="DM controls">
+      {test && diff && (
+        <div className="test-banner" aria-label="Test run">
+          <b>🧪 Test run:</b> {test.name}
+          <div className="dm-row" style={{ margin: '6px 0' }}>
+            <button className="btn small" onClick={() => startTestRun(adventure, test.name, test.restart)}>
+              ↺ Restart test
+            </button>
+            <a className="btn small ghost" href="#/editor">
+              ← Back to editor
+            </a>
+          </div>
+          <h3>What changed</h3>
+          {diff.characters.length === 0 && diff.world.length === 0 && <div className="member-sub">Nothing yet.</div>}
+          {diff.characters.map((c) => (
+            <div key={c.name} className="member-sub">
+              <b>{c.name}:</b> {c.changes.join(' · ')}
+            </div>
+          ))}
+          {diff.world.length > 0 && (
+            <div className="member-sub">
+              <b>World:</b> {diff.world.join(' · ')}
+            </div>
+          )}
+        </div>
+      )}
       <h3>DM controls</h3>
       <div className="dm-row">
         <button className="btn small" onClick={undo} disabled={!past.length}>

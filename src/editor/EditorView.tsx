@@ -12,6 +12,7 @@ import { ChoicePanel } from './panels/ChoicePanel'
 import { LibraryPanel, TABS } from './panels/LibraryPanel'
 import { NodePanel } from './panels/NodePanel'
 import { SettingsPanel } from './panels/SettingsPanel'
+import { TestLab } from './panels/TestLab'
 import { findNodeAnywhere, LIBRARY_TABS, useEditor } from './store'
 import './editor.css'
 import '../player/play.css'
@@ -112,6 +113,8 @@ function EditorInner() {
     const n = findNodeAnywhere(adventure, selection.nodeId)
     const c = n?.choices.find((x) => x.id === selection.id)
     if (n && c) panel = <ChoicePanel adventure={adventure} node={n} choice={c} />
+  } else if (selection?.kind === 'testlab') {
+    panel = <TestLab adventure={adventure} selectedId={selection.id} />
   } else if (selection?.kind === 'library') {
     panel = <LibraryPanel adventure={adventure} tab={selection.tab} selectedId={selection.id} />
   }
@@ -124,6 +127,10 @@ function EditorInner() {
         <h3>Adventure</h3>
         <button className={!selection || selection.kind === 'settings' ? 'active' : ''} onClick={() => select({ kind: 'settings' })}>
           Settings
+        </button>
+        <button className={selection?.kind === 'testlab' ? 'active' : ''} onClick={() => select({ kind: 'testlab' })}>
+          <span>🧪 Test lab</span>
+          <span className="count">{adventure.editor?.testParties?.length ?? 0}</span>
         </button>
         <h3>Library</h3>
         {LIBRARY_TABS.map((t) => (
