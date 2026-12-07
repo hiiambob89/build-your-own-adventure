@@ -1,0 +1,1480 @@
+{
+  "schemaVersion": 1,
+  "kind": "adventure",
+  "id": "sample-showcase",
+  "title": "The Sunken Shrine (feature showcase)",
+  "description": "Uses every system: stats, health, classes, items, tags, gates, checks, weighted paths, encounter pools, logic, chosen targets, reactions, party splitting, death and ghosts.",
+  "author": "Sample",
+  "settings": {
+    "inventoryMode": "individual",
+    "partyMode": "allowSplit",
+    "defaultShowOdds": "shown",
+    "healthEnabled": true,
+    "defaultMaxHp": 10,
+    "deathAtZeroHealth": true,
+    "ghostsEnabled": true,
+    "allowPlayerCharacterCreation": false,
+    "defaultChanceMin": 5,
+    "defaultChanceMax": 95,
+    "reactionDepthLimit": 10,
+    "gameOverNodeId": "game-over"
+  },
+  "stats": [
+    {
+      "id": "STR",
+      "name": "Strength",
+      "default": 3,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "id": "DEX",
+      "name": "Dexterity",
+      "default": 3,
+      "min": 0,
+      "max": 10
+    },
+    {
+      "id": "INT",
+      "name": "Intellect",
+      "default": 3,
+      "min": 0,
+      "max": 10
+    }
+  ],
+  "tags": [
+    {
+      "id": "dead",
+      "name": "Dead",
+      "kind": "status",
+      "scopes": [
+        "character",
+        "enemy"
+      ],
+      "system": true,
+      "description": "Cannot act. Applied at 0 HP when death is enabled."
+    },
+    {
+      "id": "ghost",
+      "name": "Ghost",
+      "kind": "status",
+      "scopes": [
+        "character"
+      ],
+      "system": true,
+      "description": "Dead but may take choices marked ghost-allowed."
+    },
+    {
+      "id": "allow-split",
+      "name": "Allow split",
+      "kind": "plain",
+      "scopes": [
+        "node"
+      ],
+      "system": true,
+      "description": "The party may split up at this node."
+    },
+    {
+      "id": "lockpicking",
+      "name": "Lockpicking",
+      "kind": "skill",
+      "scopes": [
+        "character"
+      ]
+    },
+    {
+      "id": "arcana",
+      "name": "Arcana",
+      "kind": "skill",
+      "scopes": [
+        "character"
+      ],
+      "hasValue": true
+    },
+    {
+      "id": "cursed",
+      "name": "Cursed",
+      "kind": "status",
+      "scopes": [
+        "character"
+      ],
+      "description": "-2 to every check while cursed."
+    },
+    {
+      "id": "blessed",
+      "name": "Blessed",
+      "kind": "status",
+      "scopes": [
+        "character"
+      ]
+    },
+    {
+      "id": "fled-goblin-chief",
+      "name": "Goblin chief fled",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ]
+    },
+    {
+      "id": "alarm",
+      "name": "Alarm level",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "hasValue": true
+    },
+    {
+      "id": "wolves-enraged",
+      "name": "Wolves enraged",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ]
+    },
+    {
+      "id": "bridge-burned",
+      "name": "Bridge burned",
+      "kind": "plain",
+      "scopes": [
+        "node"
+      ]
+    },
+    {
+      "id": "undead-bane",
+      "name": "Undead bane",
+      "kind": "status",
+      "scopes": [
+        "character"
+      ],
+      "reactions": [
+        {
+          "id": "r-bane",
+          "name": "Undead bane",
+          "on": "beforeEffect",
+          "match": {
+            "categories": [
+              "necrotic"
+            ]
+          },
+          "do": {
+            "type": "modifyAmount",
+            "multiply": 0.5
+          }
+        }
+      ]
+    }
+  ],
+  "classes": [
+    {
+      "id": "fighter",
+      "name": "Fighter",
+      "baseStats": {
+        "STR": 6,
+        "DEX": 3,
+        "INT": 2
+      },
+      "baseMaxHp": 14,
+      "startingTags": [],
+      "startingItems": [
+        {
+          "itemId": "torch",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "rogue",
+      "name": "Rogue",
+      "baseStats": {
+        "STR": 3,
+        "DEX": 6,
+        "INT": 3
+      },
+      "baseMaxHp": 10,
+      "startingTags": [
+        {
+          "tagId": "lockpicking"
+        }
+      ],
+      "startingItems": []
+    },
+    {
+      "id": "cleric",
+      "name": "Cleric",
+      "baseStats": {
+        "STR": 3,
+        "DEX": 2,
+        "INT": 5
+      },
+      "baseMaxHp": 11,
+      "startingTags": [
+        {
+          "tagId": "arcana",
+          "value": 2
+        },
+        {
+          "tagId": "undead-bane"
+        }
+      ],
+      "startingItems": [
+        {
+          "itemId": "healing-potion",
+          "qty": 2
+        }
+      ],
+      "reactions": [
+        {
+          "id": "r-faith",
+          "name": "Faith",
+          "on": "beforeEffect",
+          "match": {
+            "categories": [
+              "curse"
+            ]
+          },
+          "chance": {
+            "base": 50,
+            "min": 0,
+            "max": 100
+          },
+          "do": {
+            "type": "block"
+          }
+        }
+      ]
+    }
+  ],
+  "characters": [
+    {
+      "id": "brann",
+      "name": "Brann",
+      "classId": "fighter",
+      "stats": {},
+      "tags": [],
+      "items": [
+        {
+          "itemId": "thorn-mail",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "mira",
+      "name": "Mira",
+      "classId": "rogue",
+      "stats": {},
+      "tags": [],
+      "items": []
+    },
+    {
+      "id": "osric",
+      "name": "Osric",
+      "classId": "cleric",
+      "stats": {},
+      "tags": [],
+      "items": [
+        {
+          "itemId": "amulet-warding",
+          "qty": 1
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "healing-potion",
+      "name": "Healing Potion",
+      "tags": [],
+      "consumable": true,
+      "onUse": [
+        {
+          "type": "heal",
+          "target": "self",
+          "amount": {
+            "min": 4,
+            "max": 8
+          }
+        }
+      ]
+    },
+    {
+      "id": "torch",
+      "name": "Torch",
+      "tags": [],
+      "description": "Wolves keep their distance."
+    },
+    {
+      "id": "iron-key",
+      "name": "Iron Key",
+      "tags": [],
+      "description": "Opens the shrine gate."
+    },
+    {
+      "id": "holy-relic",
+      "name": "Holy Relic",
+      "tags": []
+    },
+    {
+      "id": "gold",
+      "name": "Gold coin",
+      "tags": []
+    },
+    {
+      "id": "lucky-charm",
+      "name": "Lucky Charm",
+      "tags": [],
+      "passiveModifiers": [
+        {
+          "statId": "DEX",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "amulet-warding",
+      "name": "Amulet of Warding",
+      "tags": [],
+      "description": "Protects the wearer from one curse, and they can't be singled out by curses.",
+      "reactions": [
+        {
+          "id": "r-ward-target",
+          "name": "Warding (unseen)",
+          "on": "targeted",
+          "match": {
+            "categories": [
+              "curse"
+            ]
+          },
+          "do": {
+            "type": "block"
+          }
+        },
+        {
+          "id": "r-ward",
+          "name": "Warding",
+          "on": "beforeEffect",
+          "match": {
+            "categories": [
+              "curse"
+            ]
+          },
+          "do": {
+            "type": "block"
+          },
+          "consume": {
+            "itemQty": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "thorn-mail",
+      "name": "Thorn Mail",
+      "tags": [],
+      "reactions": [
+        {
+          "id": "r-thorns",
+          "name": "Thorns",
+          "on": "afterEffect",
+          "match": {
+            "effectTypes": [
+              "damage"
+            ]
+          },
+          "when": {
+            "type": "health",
+            "target": "self",
+            "op": ">",
+            "value": 0
+          },
+          "do": {
+            "type": "effects",
+            "effects": [
+              {
+                "type": "damage",
+                "target": "effectSource",
+                "amount": 1,
+                "categories": [
+                  "thorns"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "enemies": [
+    {
+      "id": "wolf",
+      "name": "Wolf",
+      "stats": {
+        "STR": 3,
+        "DEX": 5
+      },
+      "maxHp": 5,
+      "tags": []
+    },
+    {
+      "id": "goblin-chief",
+      "name": "Goblin Chief",
+      "stats": {
+        "STR": 5,
+        "DEX": 4
+      },
+      "maxHp": 12,
+      "tags": []
+    },
+    {
+      "id": "goblin",
+      "name": "Goblin",
+      "stats": {
+        "STR": 2,
+        "DEX": 4
+      },
+      "maxHp": 4,
+      "tags": []
+    }
+  ],
+  "pools": [
+    {
+      "id": "forest",
+      "name": "Forest encounters",
+      "entries": [
+        {
+          "id": "e-wolves",
+          "name": "Wolf pack",
+          "weight": 50,
+          "modifiers": [
+            {
+              "type": "ifCondition",
+              "when": {
+                "type": "hasTag",
+                "target": "game",
+                "tagId": "wolves-enraged"
+              },
+              "add": 30,
+              "label": "Wolves enraged"
+            }
+          ],
+          "resolution": "probabilistic",
+          "enemies": [
+            {
+              "enemyId": "wolf",
+              "count": {
+                "min": 2,
+                "max": 5
+              },
+              "countModifiers": [
+                {
+                  "when": {
+                    "type": "hasItem",
+                    "target": "anyInGroup",
+                    "itemId": "torch"
+                  },
+                  "add": -2
+                },
+                {
+                  "when": {
+                    "type": "hasTag",
+                    "target": "game",
+                    "tagId": "wolves-enraged"
+                  },
+                  "add": 2
+                }
+              ]
+            }
+          ],
+          "node": {
+            "id": "enc-wolves",
+            "type": "encounter",
+            "title": "Wolf pack",
+            "text": "{enemies.wolf} wolves circle the party.",
+            "position": {
+              "x": -600,
+              "y": 500
+            },
+            "tags": [],
+            "choices": [
+              {
+                "id": "c-wolves-fight",
+                "label": "Fight",
+                "takenBy": "some",
+                "resolution": {
+                  "type": "check",
+                  "chance": {
+                    "base": 40,
+                    "modifiers": [
+                      {
+                        "type": "perStatPoint",
+                        "target": "actors",
+                        "statId": "STR",
+                        "perPoint": 5,
+                        "above": 2,
+                        "aggregate": "sum",
+                        "label": "Fighters' STR"
+                      },
+                      {
+                        "type": "formula",
+                        "formula": "-5 * encounter.enemies.wolf",
+                        "label": "Pack size"
+                      }
+                    ]
+                  },
+                  "success": {
+                    "to": "$return",
+                    "text": "The wolves scatter.",
+                    "effects": [
+                      {
+                        "type": "addTag",
+                        "target": "game",
+                        "tagId": "wolves-enraged"
+                      }
+                    ]
+                  },
+                  "failure": {
+                    "to": "$return",
+                    "text": "You drive them off, bloodied.",
+                    "effects": [
+                      {
+                        "type": "damage",
+                        "target": "actors",
+                        "amount": {
+                          "min": 1,
+                          "max": 4
+                        }
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "id": "c-wolves-flee",
+                "label": "Run",
+                "takenBy": "group",
+                "resolution": {
+                  "type": "weighted",
+                  "outcomes": [
+                    {
+                      "to": "$return",
+                      "weight": 60,
+                      "text": "You outrun them."
+                    },
+                    {
+                      "to": "$return",
+                      "weight": 40,
+                      "text": "One wolf catches the slowest of you.",
+                      "effects": [
+                        {
+                          "type": "damage",
+                          "target": {
+                            "type": "select",
+                            "pick": "worst",
+                            "from": "group",
+                            "by": {
+                              "type": "stat",
+                              "statId": "DEX"
+                            }
+                          },
+                          "amount": 3
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "e-chief",
+          "name": "The Goblin Chief returns",
+          "weight": 100,
+          "unique": true,
+          "eligibleIf": {
+            "type": "hasTag",
+            "target": "game",
+            "tagId": "fled-goblin-chief"
+          },
+          "resolution": "combat",
+          "enemies": [
+            {
+              "enemyId": "goblin-chief",
+              "count": 1
+            },
+            {
+              "enemyId": "goblin",
+              "count": {
+                "min": 1,
+                "max": 3
+              }
+            }
+          ],
+          "node": {
+            "id": "enc-chief",
+            "type": "encounter",
+            "title": "Revenge",
+            "text": "The goblin chief you let escape is back, with friends.",
+            "position": {
+              "x": -300,
+              "y": 500
+            },
+            "tags": [],
+            "choices": [
+              {
+                "id": "c-chief-win",
+                "label": "(Combat stub) You win",
+                "resolution": {
+                  "type": "goto",
+                  "to": "$return"
+                },
+                "effects": [
+                  {
+                    "type": "removeTag",
+                    "target": "game",
+                    "tagId": "fled-goblin-chief"
+                  },
+                  {
+                    "type": "giveItem",
+                    "target": "initiator",
+                    "itemId": "gold",
+                    "qty": 10
+                  }
+                ]
+              },
+              {
+                "id": "c-chief-lose",
+                "label": "(Combat stub) You lose",
+                "resolution": {
+                  "type": "goto",
+                  "to": "$return"
+                },
+                "effects": [
+                  {
+                    "type": "damage",
+                    "target": {
+                      "type": "select",
+                      "pick": "all",
+                      "from": "encounter"
+                    },
+                    "amount": {
+                      "type": "percentOf",
+                      "of": "currentHp",
+                      "value": 50
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "e-merchant",
+          "name": "Wandering merchant",
+          "weight": 20,
+          "resolution": "probabilistic",
+          "node": {
+            "id": "enc-merchant",
+            "type": "encounter",
+            "title": "A merchant",
+            "text": "A cheerful merchant blocks the path. 'Charm? Only 5 gold!'",
+            "position": {
+              "x": 0,
+              "y": 500
+            },
+            "tags": [],
+            "choices": [
+              {
+                "id": "c-buy",
+                "label": "Buy the charm (5 gold)",
+                "enabledIf": {
+                  "type": "hasItem",
+                  "target": "actingCharacter",
+                  "itemId": "gold",
+                  "minQty": 5
+                },
+                "lockedText": "Needs 5 gold",
+                "effects": [
+                  {
+                    "type": "removeItem",
+                    "target": "actingCharacter",
+                    "itemId": "gold",
+                    "qty": 5
+                  },
+                  {
+                    "type": "giveItem",
+                    "target": "actingCharacter",
+                    "itemId": "lucky-charm",
+                    "qty": 1
+                  }
+                ],
+                "resolution": {
+                  "type": "goto",
+                  "to": "$return"
+                }
+              },
+              {
+                "id": "c-decline",
+                "label": "No thanks",
+                "resolution": {
+                  "type": "goto",
+                  "to": "$return"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "title": "Village of Fenmoor",
+      "text": "The village elder begs you to recover the relic from the Sunken Shrine. The forest road is quick but dangerous; the river road is slow.",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "tags": [
+        {
+          "tagId": "allow-split"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c-forest",
+          "label": "Take the forest road",
+          "resolution": {
+            "type": "goto",
+            "to": "forest-road"
+          },
+          "encounterRoll": {
+            "poolId": "forest",
+            "chance": {
+              "base": 60,
+              "min": 0,
+              "max": 100
+            }
+          }
+        },
+        {
+          "id": "c-river",
+          "label": "Take the river road",
+          "resolution": {
+            "type": "goto",
+            "to": "river"
+          }
+        },
+        {
+          "id": "c-goblin",
+          "label": "Investigate the goblin camp",
+          "resolution": {
+            "type": "goto",
+            "to": "goblin-camp"
+          }
+        }
+      ],
+      "onEnter": [
+        {
+          "type": "message",
+          "text": "Tip: you can split the party here."
+        }
+      ]
+    },
+    {
+      "id": "goblin-camp",
+      "type": "story",
+      "title": "Goblin camp",
+      "text": "The goblin chief sneers from his fire.",
+      "position": {
+        "x": -450,
+        "y": 150
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-intimidate",
+          "label": "Intimidate him",
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 30,
+              "modifiers": [
+                {
+                  "type": "perStatPoint",
+                  "target": "actingCharacter",
+                  "statId": "STR",
+                  "perPoint": 8,
+                  "above": 3
+                }
+              ]
+            },
+            "success": {
+              "to": "forest-road",
+              "text": "He flees into the woods, swearing revenge.",
+              "effects": [
+                {
+                  "type": "addTag",
+                  "target": "game",
+                  "tagId": "fled-goblin-chief"
+                },
+                {
+                  "type": "giveItem",
+                  "target": "actingCharacter",
+                  "itemId": "gold",
+                  "qty": 6
+                }
+              ]
+            },
+            "failure": {
+              "to": "forest-road",
+              "text": "He laughs and his goblins pelt you with stones.",
+              "effects": [
+                {
+                  "type": "damage",
+                  "target": "allInGroup",
+                  "amount": 2
+                },
+                {
+                  "type": "modifyTag",
+                  "target": "game",
+                  "tagId": "alarm",
+                  "add": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "c-leave-camp",
+          "label": "Leave quietly",
+          "resolution": {
+            "type": "goto",
+            "to": "forest-road"
+          }
+        }
+      ]
+    },
+    {
+      "id": "forest-road",
+      "type": "story",
+      "title": "Forest road",
+      "text": "The trees thin out near a ruined gate. Beyond it, stairs lead down into dark water-stained stone.",
+      "position": {
+        "x": -200,
+        "y": 300
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-gate-key",
+          "label": "Unlock the gate with the Iron Key",
+          "visibleIf": {
+            "type": "hasItem",
+            "target": "anyInGroup",
+            "itemId": "iron-key"
+          },
+          "resolution": {
+            "type": "goto",
+            "to": "shrine"
+          }
+        },
+        {
+          "id": "c-gate-pick",
+          "label": "Pick the lock",
+          "enabledIf": {
+            "type": "hasTag",
+            "target": "actingCharacter",
+            "tagId": "lockpicking"
+          },
+          "lockedText": "Requires Lockpicking",
+          "actorFilter": {
+            "type": "hasTag",
+            "target": "self",
+            "tagId": "lockpicking"
+          },
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 35,
+              "modifiers": [
+                {
+                  "type": "perStatPoint",
+                  "target": "actingCharacter",
+                  "statId": "DEX",
+                  "perPoint": 6,
+                  "above": 3,
+                  "label": "DEX"
+                },
+                {
+                  "type": "ifCondition",
+                  "when": {
+                    "type": "hasTag",
+                    "target": "actingCharacter",
+                    "tagId": "cursed"
+                  },
+                  "add": -20,
+                  "label": "Cursed"
+                },
+                {
+                  "type": "formula",
+                  "formula": "-10 * game.alarm",
+                  "label": "Alarm"
+                }
+              ]
+            },
+            "success": {
+              "to": "shrine",
+              "text": "Click."
+            },
+            "failure": {
+              "to": "forest-road",
+              "text": "The pick snaps. Someone may have heard that.",
+              "effects": [
+                {
+                  "type": "modifyTag",
+                  "target": "game",
+                  "tagId": "alarm",
+                  "add": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "c-gate-force",
+          "label": "Force the gate together",
+          "takenBy": {
+            "min": 2,
+            "max": 3
+          },
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 10,
+              "modifiers": [
+                {
+                  "type": "formula",
+                  "formula": "actors.sum(STR) * 4",
+                  "label": "Combined STR"
+                }
+              ]
+            },
+            "success": {
+              "to": "shrine"
+            },
+            "failure": {
+              "to": "forest-road",
+              "effects": [
+                {
+                  "type": "damage",
+                  "target": "actors",
+                  "amount": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "c-forest-back",
+          "label": "Head back to the village",
+          "resolution": {
+            "type": "goto",
+            "to": "start"
+          }
+        }
+      ]
+    },
+    {
+      "id": "river",
+      "type": "story",
+      "title": "River road",
+      "text": "A rickety bridge crosses the river. On the far bank, something glints.",
+      "position": {
+        "x": 250,
+        "y": 250
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-cross",
+          "label": "Cross the bridge",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "bridge-burned"
+            }
+          },
+          "resolution": {
+            "type": "weighted",
+            "outcomes": [
+              {
+                "to": "far-bank",
+                "weight": 70,
+                "label": "Safe"
+              },
+              {
+                "to": "far-bank",
+                "weight": 30,
+                "label": "Plank breaks",
+                "modifiers": [
+                  {
+                    "type": "perStatPoint",
+                    "target": "bestInGroup",
+                    "statId": "DEX",
+                    "perPoint": -3
+                  }
+                ],
+                "text": "A plank breaks. Someone takes a cold, painful dunk.",
+                "effects": [
+                  {
+                    "type": "damage",
+                    "target": {
+                      "type": "select",
+                      "pick": "random",
+                      "from": "group"
+                    },
+                    "amount": 2
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "c-burn",
+          "label": "Burn the bridge behind you (so nothing follows)",
+          "effects": [
+            {
+              "type": "addTag",
+              "target": {
+                "type": "node",
+                "nodeId": "river"
+              },
+              "tagId": "bridge-burned"
+            }
+          ],
+          "resolution": {
+            "type": "goto",
+            "to": "river"
+          },
+          "visibleIf": {
+            "type": "hasItem",
+            "target": "anyInGroup",
+            "itemId": "torch"
+          }
+        },
+        {
+          "id": "c-river-back",
+          "label": "Back to the village",
+          "resolution": {
+            "type": "goto",
+            "to": "start"
+          }
+        }
+      ]
+    },
+    {
+      "id": "far-bank",
+      "type": "story",
+      "title": "Far bank",
+      "text": "Half-buried in the mud: an iron key, and a ghostly figure who whispers that the shrine 'drinks the living'.",
+      "position": {
+        "x": 500,
+        "y": 400
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-take-key",
+          "label": "Take the key and go on to the shrine",
+          "resolution": {
+            "type": "goto",
+            "to": "shrine"
+          },
+          "effects": [
+            {
+              "type": "giveItem",
+              "target": "actingCharacter",
+              "itemId": "iron-key",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "id": "c-ghost-talk",
+          "label": "(Ghosts only) Speak with the spirit",
+          "resolution": {
+            "type": "goto",
+            "to": "far-bank"
+          },
+          "ghostAllowed": true,
+          "visibleIf": {
+            "type": "hasTag",
+            "target": "anyInGroup",
+            "tagId": "ghost"
+          },
+          "effects": [
+            {
+              "type": "message",
+              "text": "The spirit tells you the altar wants a relic, or a price in blood."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shrine",
+      "type": "story",
+      "title": "The Sunken Shrine",
+      "text": "Water drips onto a cracked altar. A silver chalice sits beside it. Somewhere below, something stirs.",
+      "position": {
+        "x": 0,
+        "y": 650
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-altar",
+          "label": "Use the altar",
+          "resolution": {
+            "type": "goto",
+            "to": "shrine-after"
+          },
+          "effects": [
+            {
+              "type": "if",
+              "when": {
+                "type": "hasItem",
+                "target": "anyInGroup",
+                "itemId": "holy-relic"
+              },
+              "then": [
+                {
+                  "type": "removeItem",
+                  "target": "anyInGroup",
+                  "itemId": "holy-relic",
+                  "qty": 1
+                },
+                {
+                  "type": "if",
+                  "when": {
+                    "type": "hasTag",
+                    "target": {
+                      "type": "select",
+                      "pick": "all",
+                      "from": "party",
+                      "includeDead": true
+                    },
+                    "tagId": "dead"
+                  },
+                  "then": [
+                    {
+                      "type": "revive",
+                      "target": {
+                        "type": "select",
+                        "pick": "firstDied",
+                        "from": "party",
+                        "includeDead": true
+                      },
+                      "hp": {
+                        "type": "percentOf",
+                        "of": "maxHp",
+                        "value": 50
+                      },
+                      "as": "revived"
+                    },
+                    {
+                      "type": "message",
+                      "text": "Light floods the shrine. {revived.name} gasps back to life."
+                    }
+                  ],
+                  "else": [
+                    {
+                      "type": "addTag",
+                      "target": "allInGroup",
+                      "tagId": "blessed"
+                    },
+                    {
+                      "type": "message",
+                      "text": "Nobody needs saving. The relic's light blesses you instead."
+                    }
+                  ]
+                }
+              ],
+              "else": [
+                {
+                  "type": "damage",
+                  "target": {
+                    "type": "select",
+                    "pick": "all",
+                    "from": "encounter"
+                  },
+                  "amount": {
+                    "type": "percentOf",
+                    "of": "currentHp",
+                    "value": 50
+                  },
+                  "categories": [
+                    "necrotic"
+                  ]
+                },
+                {
+                  "type": "message",
+                  "text": "The altar drinks. Everyone feels half their life drain away."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c-chalice",
+          "label": "Drink from the chalice",
+          "resolution": {
+            "type": "goto",
+            "to": "shrine-after"
+          },
+          "effects": [
+            {
+              "type": "bind",
+              "target": {
+                "type": "choose",
+                "by": "dmOrPlayer",
+                "from": "group",
+                "prompt": "Who drinks from the chalice?"
+              },
+              "as": "drinker"
+            },
+            {
+              "type": "random",
+              "options": [
+                {
+                  "weight": 50,
+                  "label": "Blessing",
+                  "effects": [
+                    {
+                      "type": "heal",
+                      "target": {
+                        "type": "ref",
+                        "name": "drinker"
+                      },
+                      "amount": {
+                        "type": "formula",
+                        "formula": "drinker.maxHp - drinker.hp"
+                      }
+                    },
+                    {
+                      "type": "message",
+                      "text": "{drinker.name} feels wonderful."
+                    }
+                  ]
+                },
+                {
+                  "weight": 50,
+                  "label": "Curse",
+                  "modifiers": [
+                    {
+                      "type": "formula",
+                      "formula": "10 * game.alarm"
+                    }
+                  ],
+                  "effects": [
+                    {
+                      "type": "addTag",
+                      "target": {
+                        "type": "ref",
+                        "name": "drinker"
+                      },
+                      "tagId": "cursed",
+                      "categories": [
+                        "curse"
+                      ]
+                    },
+                    {
+                      "type": "message",
+                      "text": "The wine turns to ash in {drinker.name}'s mouth."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c-curse-random",
+          "label": "Read the inscription aloud",
+          "resolution": {
+            "type": "goto",
+            "to": "shrine-after"
+          },
+          "effects": [
+            {
+              "type": "roll",
+              "label": "Arcana",
+              "chance": {
+                "base": 30,
+                "modifiers": [
+                  {
+                    "type": "formula",
+                    "formula": "acting.arcana * 15",
+                    "label": "Arcana"
+                  },
+                  {
+                    "type": "perStatPoint",
+                    "target": "actingCharacter",
+                    "statId": "INT",
+                    "perPoint": 5,
+                    "above": 3
+                  }
+                ]
+              },
+              "success": [
+                {
+                  "type": "giveItem",
+                  "target": "actingCharacter",
+                  "itemId": "holy-relic",
+                  "qty": 1
+                },
+                {
+                  "type": "message",
+                  "text": "The inscription opens a hidden niche: a Holy Relic!"
+                }
+              ],
+              "failure": [
+                {
+                  "type": "addTag",
+                  "target": {
+                    "type": "select",
+                    "pick": "random",
+                    "from": "group"
+                  },
+                  "tagId": "cursed",
+                  "categories": [
+                    "curse"
+                  ],
+                  "as": "victim"
+                },
+                {
+                  "type": "message",
+                  "text": "The words twist. {victim.name} is cursed."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shrine-after",
+      "type": "story",
+      "title": "Below the altar",
+      "text": "Stairs spiral further down. The relic chamber must be close.",
+      "position": {
+        "x": 0,
+        "y": 850
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-final",
+          "label": "Descend",
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 50,
+              "modifiers": [
+                {
+                  "type": "ifCondition",
+                  "when": {
+                    "type": "hasTag",
+                    "target": "anyInGroup",
+                    "tagId": "blessed"
+                  },
+                  "add": 30,
+                  "label": "Blessed"
+                },
+                {
+                  "type": "ifCondition",
+                  "when": {
+                    "type": "hasTag",
+                    "target": "anyInGroup",
+                    "tagId": "cursed"
+                  },
+                  "add": -15,
+                  "label": "Cursed"
+                }
+              ]
+            },
+            "success": {
+              "to": "victory"
+            },
+            "failure": {
+              "to": "defeat",
+              "effects": [
+                {
+                  "type": "damage",
+                  "target": "allInGroup",
+                  "amount": {
+                    "min": 2,
+                    "max": 6
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "victory",
+      "type": "ending",
+      "title": "The Relic Recovered",
+      "text": "You return to Fenmoor as heroes.",
+      "position": {
+        "x": -150,
+        "y": 1050
+      },
+      "tags": [],
+      "choices": [],
+      "ending": {
+        "kind": "victory"
+      }
+    },
+    {
+      "id": "defeat",
+      "type": "ending",
+      "title": "Lost Below",
+      "text": "The shrine keeps its secrets, and you.",
+      "position": {
+        "x": 150,
+        "y": 1050
+      },
+      "tags": [],
+      "choices": [],
+      "ending": {
+        "kind": "defeat"
+      }
+    },
+    {
+      "id": "game-over",
+      "type": "ending",
+      "title": "Game Over",
+      "text": "The whole party has fallen.",
+      "position": {
+        "x": 450,
+        "y": 1050
+      },
+      "tags": [],
+      "choices": [],
+      "ending": {
+        "kind": "defeat"
+      }
+    }
+  ]
+}

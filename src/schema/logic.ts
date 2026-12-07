@@ -1,0 +1,427 @@
+/**
+ * The logic language: targets, conditions, amounts, odds, effects and reactions.
+ *
+ * These types are mutually recursive (an `if` effect contains effects, a selector
+ * filter is a condition, a reaction runs effects), so they are written as explicit
+ * TypeScript types with matching zod schemas built through z.lazy.
+ *
+ * Every effect, condition, target and so on uses a `type` discriminator.
+ */
+import { z } from 'zod'
+import { Cmp, Id, Range } from './common'
+
+// ---------------------------------------------------------------------------
+// Targets
+// ---------------------------------------------------------------------------
+
+/**
+ * Shorthand targets.
+ * - actingCharacter: the first actor of the current choice
+ * - actors: everyone who took the current choice
+ * - initiator / initiators: first actor / all actors of the choice that started the active encounter
+ *   (outside an encounter these equal actingCharacter / actors)
+ * - self: context-dependent: the candidate being tested inside a selector `filter`,
+ *   the owner of a reaction, or the character using an item (onUse)
+ * - effectSource: inside a reaction, the character(s) whose effect triggered it (the initiator of that chain)
+ * - anyInGroup / allInGroup: in CONDITIONS these are quantifiers (any member / every living member passes);
+ *   in EFFECTS both mean every living member of the active group
+ * - bestInGroup: the living member with the highest value of the stat being checked
+ *   (in an effect with no stat, it falls back to actingCharacter)
+ * - game: world/game scope (tags only)
+ * - currentNode: the active group's current node (tags only)
+ */
+export const TARGET_SHORTHANDS = [
+  'actingCharacter',
+  'actors',
+  'initiator',
+  'initiators',
+  'self',
+  'effectSource',
+  'anyInGroup',
+  'allInGroup',
+  'bestInGroup',
+  'game',
+  'currentNode',
+] as const
+export type TargetShorthand = (typeof TARGET_SHORTHANDS)[number]
+
+export type SelectPick =
+  | 'all'
+  | 'random'
+  | 'first'
+  | 'best'
+  | 'worst'
+  | 'firstDied'
+  | 'lastDied'
+  | 'firstJoined'
+  | 'lastActed'
+
+export type SelectBy =
+  | { type: 'stat'; statId: string }
+  | { type: 'hp' }
+  | { type: 'maxHp' }
+  | { type: 'hpPercent' }
+  | { type: 'tagValue'; tagId: string }
+  | { type: 'itemQty'; itemId: string }
+  | { type: 'formula'; formula: string } // evaluated per candidate; `self.*` is the candidate
+
+export type CharacterPool = 'group' | 'party' | 'encounter'
+
+export type Target =
+  | TargetShorthand
+  | { type: 'character'; characterId: string }
+  | { type: 'ref'; name: string } // a binding made earlier in this chain via `as`
+  | {
+      type: 'select'
+      pick: SelectPick
+      from: CharacterPool
+      filter?: Condition
+      by?: SelectBy // required for best/worst
+      count?: number | Range // default 1 for random/first/best/worst/*Died/*Joined/lastActed; ignored for 'all'
+      includeDead?: boolean // default false
+    }
+  | {
+      type: 'choose' // pauses the engine and asks a human
+      by: 'actingPlayer' | 'dm' | 'dmOrPlayer'
+      from: CharacterPool
+      filter?: Condition
+      includeDead?: boolean
+      count?: number | Range // default 1
+      prompt: string
+    }
+  | { type: 'node'; nodeId: string } // tags only
+  | { type: 'encounterEntry'; entryId: string } // tags only
+  | { type: 'pool'; poolId: string } // tags only
+
+// ---------------------------------------------------------------------------
+// Conditions
+// ---------------------------------------------------------------------------
+
+/** How a condition treats a target that resolves to several characters. Default 'any'. */
+export type Quantifier = 'any' | 'all'
+
+export type Condition =
+  | { type: 'always' }
+  | { type: 'all'; conditions: Condition[] }
+  | { type: 'any'; conditions: Condition[] }
+  | { type: 'not'; condition: Condition }
+  | { type: 'hasTag'; target: Target; tagId: string; minValue?: number; quantifier?: Quantifier }
+  | { type: 'tagValue'; target: Target; tagId: string; op: Cmp; value: number; quantifier?: Quantifier }
+  | { type: 'stat'; target: Target; statId: string; op: Cmp; value: number; quantifier?: Quantifier }
+  | { type: 'hasItem'; target: Target; itemId: string; minQty?: number; quantifier?: Quantifier }
+  | { type: 'isClass'; target: Target; classId: string; quantifier?: Quantifier }
+  | {
+      type: 'health'
+      target: Target
+      op: Cmp
+      value: number
+      percent?: boolean // compare current/max * 100 instead of current HP
+      quantifier?: Quantifier
+    }
+  | { type: 'actorCount'; op: Cmp; value: number }
+  | { type: 'actorsInclude'; characterId?: string; classId?: string; tagId?: string }
+  | { type: 'formula'; formula: string } // true when the result is non-zero
+
+// ---------------------------------------------------------------------------
+// Amounts, modifiers, chance
+// ---------------------------------------------------------------------------
+
+export type Amount =
+  | number
+  | Range
+  | { type: 'percentOf'; of: 'currentHp' | 'maxHp'; value: number; round?: 'down' | 'up' | 'nearest' }
+  | { type: 'stat'; target: Target; statId: string; multiplier?: number }
+  | { type: 'formula'; formula: string }
+
+export type Aggregate = 'sum' | 'avg' | 'max' | 'min'
+
+export type Modifier =
+  | {
+      type: 'perStatPoint'
+      target: Target
+      statId: string
+      perPoint: number
+      above?: number // only points above this count (default 0)
+      aggregate?: Aggregate // when target resolves to several characters (default 'max')
+      label?: string
+    }
+  | { type: 'ifCondition'; when: Condition; add: number; label?: string }
+  | { type: 'formula'; formula: string; label?: string }
+
+export type Chance = {
+  base: number | { type: 'formula'; formula: string } // 0–100
+  modifiers?: Modifier[]
+  min?: number // default 5
+  max?: number // default 95
+}
+
+// ---------------------------------------------------------------------------
+// Effects
+// ---------------------------------------------------------------------------
+
+/** Fields every effect may carry. */
+export type EffectBase = {
+  id?: string // editor-stable id for drag/reorder/copy; optional in files
+  categories?: string[] // author categories used by reactions (e.g. 'curse', 'fire')
+  as?: string // bind the characters this effect targeted, for later { type: 'ref' } targets in the same chain
+  note?: string // author comment, shown in the editor only
+}
+
+export type WeightedEffects = { weight: number; modifiers?: Modifier[]; effects: Effect[]; label?: string }
+
+export type Effect = EffectBase &
+  (
+    | { type: 'addTag'; target: Target; tagId: string; value?: number }
+    | { type: 'removeTag'; target: Target; tagId: string }
+    | { type: 'modifyTag'; target: Target; tagId: string; add: Amount } // adds the tag at 0 first if absent
+    | { type: 'modifyStat'; target: Target; statId: string; add: Amount }
+    | { type: 'setStat'; target: Target; statId: string; value: Amount }
+    | { type: 'damage'; target: Target; amount: Amount }
+    | { type: 'heal'; target: Target; amount: Amount }
+    | { type: 'revive'; target: Target; hp: Amount }
+    | { type: 'giveItem'; target: Target; itemId: string; qty: Amount }
+    | { type: 'removeItem'; target: Target; itemId: string; qty: Amount } // multi-candidate target: taken from the first holder
+    | { type: 'transferItem'; from: Target; to: Target; itemId: string; qty: Amount }
+    | { type: 'bind'; target: Target } // just resolves a target and binds it via `as`
+    | { type: 'message'; text: string } // narration shown to players and logged
+    | { type: 'if'; when: Condition; then: Effect[]; else?: Effect[] }
+    | { type: 'random'; options: WeightedEffects[] }
+    | { type: 'roll'; chance: Chance; success: Effect[]; failure?: Effect[]; label?: string }
+    | { type: 'gotoNode'; nodeId: string; group?: 'active' | 'all' } // applied after the chain finishes; last one wins
+    | { type: 'triggerEncounter'; poolId?: string; entryId?: string }
+    | { type: 'endGame'; endingNodeId?: string }
+    // ---- INTERNAL: generated by the engine, never authored. Validation rejects them in adventure files;
+    //      they exist in the schema only so paused chains in save files (execStack) stay valid JSON.
+    | { type: '__resolveChoice'; choiceId: string }
+    | { type: '__enterNode'; target: string; groupId?: string }
+  )
+
+export const INTERNAL_EFFECT_TYPES = ['__resolveChoice', '__enterNode'] as const
+
+export type EffectType = Effect['type']
+
+// ---------------------------------------------------------------------------
+// Reactions
+// ---------------------------------------------------------------------------
+
+export type ReactionDo =
+  | { type: 'block' }
+  | { type: 'modifyAmount'; multiply?: number; add?: number; formula?: string } // formula may use `amount`
+  | { type: 'redirect'; target: Target }
+  | { type: 'effects'; effects: Effect[] }
+
+export type Reaction = {
+  id: string
+  name: string
+  on: 'targeted' | 'beforeEffect' | 'afterEffect'
+  match: { categories?: string[]; effectTypes?: EffectType[] }
+  when?: Condition
+  chance?: Chance
+  do: ReactionDo
+  consume?: { itemQty?: number; removeTag?: boolean }
+  priority?: number // lower runs first; ties: item → tag → class
+}
+
+/** Built-in categories the engine adds automatically. */
+export const BUILTIN_CATEGORIES = ['damage', 'heal', 'revive', 'itemLoss', 'itemGain', 'tagAdd', 'tagRemove', 'statChange', 'targeted'] as const
+
+// ===========================================================================
+// zod schemas
+// ===========================================================================
+
+const num = z.number()
+const optStr = z.string().optional()
+
+export const TargetSchema: z.ZodType<Target> = z.lazy(() =>
+  z.union([
+    z.enum(TARGET_SHORTHANDS),
+    z.object({ type: z.literal('character'), characterId: Id }),
+    z.object({ type: z.literal('ref'), name: z.string().min(1) }),
+    z.object({
+      type: z.literal('select'),
+      pick: z.enum(['all', 'random', 'first', 'best', 'worst', 'firstDied', 'lastDied', 'firstJoined', 'lastActed']),
+      from: z.enum(['group', 'party', 'encounter']),
+      filter: ConditionSchema.optional(),
+      by: SelectBySchema.optional(),
+      count: z.union([z.number().int().min(1), Range]).optional(),
+      includeDead: z.boolean().optional(),
+    }),
+    z.object({
+      type: z.literal('choose'),
+      by: z.enum(['actingPlayer', 'dm', 'dmOrPlayer']),
+      from: z.enum(['group', 'party', 'encounter']),
+      filter: ConditionSchema.optional(),
+      includeDead: z.boolean().optional(),
+      count: z.union([z.number().int().min(1), Range]).optional(),
+      prompt: z.string(),
+    }),
+    z.object({ type: z.literal('node'), nodeId: Id }),
+    z.object({ type: z.literal('encounterEntry'), entryId: Id }),
+    z.object({ type: z.literal('pool'), poolId: Id }),
+  ]),
+)
+
+export const SelectBySchema: z.ZodType<SelectBy> = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('stat'), statId: Id }),
+  z.object({ type: z.literal('hp') }),
+  z.object({ type: z.literal('maxHp') }),
+  z.object({ type: z.literal('hpPercent') }),
+  z.object({ type: z.literal('tagValue'), tagId: Id }),
+  z.object({ type: z.literal('itemQty'), itemId: Id }),
+  z.object({ type: z.literal('formula'), formula: z.string() }),
+])
+
+const quant = z.enum(['any', 'all']).optional()
+
+export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
+  z.discriminatedUnion('type', [
+    z.object({ type: z.literal('always') }),
+    z.object({ type: z.literal('all'), conditions: z.array(ConditionSchema) }),
+    z.object({ type: z.literal('any'), conditions: z.array(ConditionSchema) }),
+    z.object({ type: z.literal('not'), condition: ConditionSchema }),
+    z.object({ type: z.literal('hasTag'), target: TargetSchema, tagId: Id, minValue: num.optional(), quantifier: quant }),
+    z.object({ type: z.literal('tagValue'), target: TargetSchema, tagId: Id, op: Cmp, value: num, quantifier: quant }),
+    z.object({ type: z.literal('stat'), target: TargetSchema, statId: Id, op: Cmp, value: num, quantifier: quant }),
+    z.object({ type: z.literal('hasItem'), target: TargetSchema, itemId: Id, minQty: num.optional(), quantifier: quant }),
+    z.object({ type: z.literal('isClass'), target: TargetSchema, classId: Id, quantifier: quant }),
+    z.object({
+      type: z.literal('health'),
+      target: TargetSchema,
+      op: Cmp,
+      value: num,
+      percent: z.boolean().optional(),
+      quantifier: quant,
+    }),
+    z.object({ type: z.literal('actorCount'), op: Cmp, value: num }),
+    z.object({ type: z.literal('actorsInclude'), characterId: optStr, classId: optStr, tagId: optStr }),
+    z.object({ type: z.literal('formula'), formula: z.string() }),
+  ]),
+)
+
+export const AmountSchema: z.ZodType<Amount> = z.lazy(() =>
+  z.union([
+    num,
+    z.object({
+      type: z.literal('percentOf'),
+      of: z.enum(['currentHp', 'maxHp']),
+      value: num,
+      round: z.enum(['down', 'up', 'nearest']).optional(),
+    }),
+    z.object({ type: z.literal('stat'), target: TargetSchema, statId: Id, multiplier: num.optional() }),
+    z.object({ type: z.literal('formula'), formula: z.string() }),
+    Range,
+  ]),
+)
+
+const aggregate = z.enum(['sum', 'avg', 'max', 'min'])
+
+export const ModifierSchema: z.ZodType<Modifier> = z.lazy(() =>
+  z.discriminatedUnion('type', [
+    z.object({
+      type: z.literal('perStatPoint'),
+      target: TargetSchema,
+      statId: Id,
+      perPoint: num,
+      above: num.optional(),
+      aggregate: aggregate.optional(),
+      label: optStr,
+    }),
+    z.object({ type: z.literal('ifCondition'), when: ConditionSchema, add: num, label: optStr }),
+    z.object({ type: z.literal('formula'), formula: z.string(), label: optStr }),
+  ]),
+)
+
+const FormulaRef = z.object({ type: z.literal('formula'), formula: z.string() })
+
+export const ChanceSchema: z.ZodType<Chance> = z.lazy(() =>
+  z.object({
+    base: z.union([num, FormulaRef]),
+    modifiers: z.array(ModifierSchema).optional(),
+    min: num.optional(),
+    max: num.optional(),
+  }),
+)
+
+const effectBase = {
+  id: optStr,
+  categories: z.array(z.string()).optional(),
+  as: optStr,
+  note: optStr,
+}
+
+const WeightedEffectsSchema: z.ZodType<WeightedEffects> = z.lazy(() =>
+  z.object({
+    weight: num,
+    modifiers: z.array(ModifierSchema).optional(),
+    effects: z.array(EffectSchema),
+    label: optStr,
+  }),
+)
+
+export const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
+  z.discriminatedUnion('type', [
+    z.object({ ...effectBase, type: z.literal('addTag'), target: TargetSchema, tagId: Id, value: num.optional() }),
+    z.object({ ...effectBase, type: z.literal('removeTag'), target: TargetSchema, tagId: Id }),
+    z.object({ ...effectBase, type: z.literal('modifyTag'), target: TargetSchema, tagId: Id, add: AmountSchema }),
+    z.object({ ...effectBase, type: z.literal('modifyStat'), target: TargetSchema, statId: Id, add: AmountSchema }),
+    z.object({ ...effectBase, type: z.literal('setStat'), target: TargetSchema, statId: Id, value: AmountSchema }),
+    z.object({ ...effectBase, type: z.literal('damage'), target: TargetSchema, amount: AmountSchema }),
+    z.object({ ...effectBase, type: z.literal('heal'), target: TargetSchema, amount: AmountSchema }),
+    z.object({ ...effectBase, type: z.literal('revive'), target: TargetSchema, hp: AmountSchema }),
+    z.object({ ...effectBase, type: z.literal('giveItem'), target: TargetSchema, itemId: Id, qty: AmountSchema }),
+    z.object({ ...effectBase, type: z.literal('removeItem'), target: TargetSchema, itemId: Id, qty: AmountSchema }),
+    z.object({
+      ...effectBase,
+      type: z.literal('transferItem'),
+      from: TargetSchema,
+      to: TargetSchema,
+      itemId: Id,
+      qty: AmountSchema,
+    }),
+    z.object({ ...effectBase, type: z.literal('bind'), target: TargetSchema }),
+    z.object({ ...effectBase, type: z.literal('message'), text: z.string() }),
+    z.object({
+      ...effectBase,
+      type: z.literal('if'),
+      when: ConditionSchema,
+      then: z.array(EffectSchema),
+      else: z.array(EffectSchema).optional(),
+    }),
+    z.object({ ...effectBase, type: z.literal('random'), options: z.array(WeightedEffectsSchema).min(1) }),
+    z.object({
+      ...effectBase,
+      type: z.literal('roll'),
+      chance: ChanceSchema,
+      success: z.array(EffectSchema),
+      failure: z.array(EffectSchema).optional(),
+      label: optStr,
+    }),
+    z.object({ ...effectBase, type: z.literal('gotoNode'), nodeId: Id, group: z.enum(['active', 'all']).optional() }),
+    z.object({ ...effectBase, type: z.literal('triggerEncounter'), poolId: optStr, entryId: optStr }),
+    z.object({ ...effectBase, type: z.literal('endGame'), endingNodeId: optStr }),
+    z.object({ ...effectBase, type: z.literal('__resolveChoice'), choiceId: Id }),
+    z.object({ ...effectBase, type: z.literal('__enterNode'), target: z.string(), groupId: optStr }),
+  ]),
+)
+
+export const ReactionSchema: z.ZodType<Reaction> = z.lazy(() =>
+  z.object({
+    id: Id,
+    name: z.string(),
+    on: z.enum(['targeted', 'beforeEffect', 'afterEffect']),
+    match: z.object({
+      categories: z.array(z.string()).optional(),
+      effectTypes: z.array(z.string() as z.ZodType<EffectType>).optional(),
+    }),
+    when: ConditionSchema.optional(),
+    chance: ChanceSchema.optional(),
+    do: z.discriminatedUnion('type', [
+      z.object({ type: z.literal('block') }),
+      z.object({ type: z.literal('modifyAmount'), multiply: num.optional(), add: num.optional(), formula: optStr }),
+      z.object({ type: z.literal('redirect'), target: TargetSchema }),
+      z.object({ type: z.literal('effects'), effects: z.array(EffectSchema) }),
+    ]),
+    consume: z.object({ itemQty: num.optional(), removeTag: z.boolean().optional() }).optional(),
+    priority: num.optional(),
+  }),
+)

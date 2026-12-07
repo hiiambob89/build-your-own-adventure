@@ -1,0 +1,65 @@
+/**
+ * Every change to a run is an Action passed to engine/applyAction.
+ * UI code never mutates RunState directly.
+ */
+import { z } from 'zod'
+import { Id, TagInstance } from './common'
+import { PendingOverride, RunState } from './run'
+
+/** Partial edits a DM can make live. Each field is optional; applied in order listed. */
+export const StatePatch = z.object({
+  characters: z
+    .record(
+      z.string(),
+      z.object({
+        stats: z.record(z.string(), z.number()).optional(),
+        hp: z.object({ current: z.number().int().optional(), max: z.number().int().optional() }).optional(),
+        tags: z.array(TagInstance).optional(), // replaces the tag list
+        items: z.record(z.string(), z.number().int()).optional(), // replaces the inventory
+      }),
+    )
+    .optional(),
+  sharedItems: z.record(z.string(), z.number().int()).optional(),
+  gameTags: z.array(TagInstance).optional(),
+  nodeTags: z.record(z.string(), z.array(TagInstance)).optional(),
+  groups: z.array(z.object({ id: Id, characterIds: z.array(Id) })).optional(),
+})
+export type StatePatch = z.infer<typeof StatePatch>
+
+export const Action = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('setActingCharacter'), characterId: Id }),
+  z.object({ type: z.literal('takeChoice'), choiceId: Id, actorIds: z.array(Id).optional() }),
+  z.object({ type: z.literal('useItem'), characterId: Id, itemId: Id }),
+  z.object({
+    type: z.literal('transferItem'),
+    fromCharacterId: Id,
+    toCharacterId: Id,
+    itemId: Id,
+    qty: z.number().int().min(1),
+  }),
+  z.object({ type: z.literal('splitParty'), characterIds: z.array(Id).min(1) }),
+  z.object({ type: z.literal('switchGroup'), groupId: Id }),
+  z.object({ type: z.literal('provideInput'), resumeToken: z.string(), characterIds: z.array(Id) }),
+  z.object({ type: z.literal('resolveCombatManually'), outcomeIndex: z.number().int() }),
+  // ---- DM only ----
+  z.object({ type: z.literal('dmForceRoll'), override: PendingOverride }),
+  z.object({ type: z.literal('dmJump'), groupId: Id, nodeId: Id, runOnEnter: z.boolean() }),
+  z.object({ type: z.literal('dmEditState'), patch: StatePatch }),
+  z.object({ type: z.literal('dmSetMode'), mode: z.enum(['normal', 'dm']) }),
+])
+export type Action = z.infer<typeof Action>
+
+/** Actions only allowed in DM mode / for the DM role. */
+export const DM_ACTIONS: ReadonlySet<Action['type']> = new Set(['dmForceRoll', 'dmJump', 'dmEditState'])
+
+/**
+ * Not actions: these are handled outside the reducer by the store.
+ * - startRun: engine/createRun(adventure, options) builds the initial RunState
+ * - undo/redo: store keeps a stack of past RunStates (cap ~200)
+ */
+export type CreateRunOptions = {
+  seed?: number
+  mode?: 'normal' | 'dm'
+  startNodeId?: string // 'play from here'
+  stateOverrides?: Partial<Pick<RunState, 'characters' | 'gameTags' | 'sharedItems'>>
+}

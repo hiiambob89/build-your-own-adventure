@@ -1,0 +1,30 @@
+import { z } from 'zod'
+
+/** Stable random id (nanoid). Never use array indices as ids. */
+export const Id = z.string().min(1)
+export type Id = z.infer<typeof Id>
+
+export const Cmp = z.enum(['<', '<=', '==', '!=', '>=', '>'])
+export type Cmp = z.infer<typeof Cmp>
+
+/** Inclusive integer range. */
+export const Range = z.object({ min: z.number().int(), max: z.number().int() })
+export type Range = z.infer<typeof Range>
+
+export const TagInstance = z.object({ tagId: Id, value: z.number().optional() })
+export type TagInstance = z.infer<typeof TagInstance>
+
+/** A node id, or '$return' to pop the group's return stack (used inside inserted encounters). */
+export const NodeRef = z.string().min(1)
+export type NodeRef = string
+export const RETURN_REF = '$return'
+
+export const ItemStack = z.object({ itemId: Id, qty: z.number().int().min(1) })
+export type ItemStack = z.infer<typeof ItemStack>
+
+/** Built-in tag ids. They always exist and cannot be deleted in the editor. */
+export const SYSTEM_TAGS = {
+  dead: 'dead',
+  ghost: 'ghost',
+  allowSplit: 'allow-split',
+} as const

@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "kind": "adventure",
+  "id": "sample-minimal",
+  "title": "The Fork in the Road",
+  "description": "Plain choose-your-own-adventure: no stats, items, or dice.",
+  "settings": {
+    "inventoryMode": "shared",
+    "partyMode": "together",
+    "defaultShowOdds": "hidden",
+    "healthEnabled": false,
+    "defaultMaxHp": 10,
+    "deathAtZeroHealth": true,
+    "ghostsEnabled": false,
+    "allowPlayerCharacterCreation": false,
+    "defaultChanceMin": 5,
+    "defaultChanceMax": 95,
+    "reactionDepthLimit": 10
+  },
+  "stats": [],
+  "tags": [
+    {
+      "id": "dead",
+      "name": "Dead",
+      "kind": "status",
+      "scopes": [
+        "character",
+        "enemy"
+      ],
+      "system": true,
+      "description": "Cannot act. Applied at 0 HP when death is enabled."
+    },
+    {
+      "id": "ghost",
+      "name": "Ghost",
+      "kind": "status",
+      "scopes": [
+        "character"
+      ],
+      "system": true,
+      "description": "Dead but may take choices marked ghost-allowed."
+    },
+    {
+      "id": "allow-split",
+      "name": "Allow split",
+      "kind": "plain",
+      "scopes": [
+        "node"
+      ],
+      "system": true,
+      "description": "The party may split up at this node."
+    }
+  ],
+  "classes": [],
+  "characters": [],
+  "items": [],
+  "enemies": [],
+  "pools": [],
+  "nodes": [
+    {
+      "id": "start",
+      "type": "start",
+      "title": "The Fork",
+      "text": "You reach a fork in the road. A signpost has rotted away.",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-left",
+          "label": "Take the left path",
+          "resolution": {
+            "type": "goto",
+            "to": "forest"
+          }
+        },
+        {
+          "id": "c-right",
+          "label": "Take the right path",
+          "resolution": {
+            "type": "goto",
+            "to": "river"
+          }
+        }
+      ]
+    },
+    {
+      "id": "forest",
+      "type": "story",
+      "title": "The Forest",
+      "text": "Tall pines close in. You hear a stream somewhere to the east.",
+      "position": {
+        "x": -250,
+        "y": 180
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-stream",
+          "label": "Follow the sound of water",
+          "resolution": {
+            "type": "goto",
+            "to": "river"
+          }
+        },
+        {
+          "id": "c-deeper",
+          "label": "Push deeper into the trees",
+          "resolution": {
+            "type": "goto",
+            "to": "cabin"
+          }
+        }
+      ]
+    },
+    {
+      "id": "river",
+      "type": "story",
+      "title": "The River",
+      "text": "A wide, slow river. A ferryman waits by his boat.",
+      "position": {
+        "x": 250,
+        "y": 180
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-ferry",
+          "label": "Pay the ferryman",
+          "resolution": {
+            "type": "goto",
+            "to": "town"
+          }
+        },
+        {
+          "id": "c-back",
+          "label": "Go back to the fork",
+          "resolution": {
+            "type": "goto",
+            "to": "start"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cabin",
+      "type": "ending",
+      "title": "The Cabin",
+      "text": "You find an abandoned cabin and decide to stay. Not every adventure needs a dragon.",
+      "position": {
+        "x": -250,
+        "y": 380
+      },
+      "tags": [],
+      "choices": [],
+      "ending": {
+        "kind": "neutral"
+      }
+    },
+    {
+      "id": "town",
+      "type": "ending",
+      "title": "Riverside Town",
+      "text": "The ferry drops you at a lively town. Warm bread, a soft bed, and rumors of adventure for tomorrow.",
+      "position": {
+        "x": 250,
+        "y": 380
+      },
+      "tags": [],
+      "choices": [],
+      "ending": {
+        "kind": "victory"
+      }
+    }
+  ]
+}

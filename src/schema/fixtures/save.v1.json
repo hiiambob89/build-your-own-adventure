@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "kind": "save",
+  "adventureId": "sample-minimal",
+  "adventureHash": "00000000",
+  "mode": "normal",
+  "rng": { "seed": 42, "state": 42 },
+  "seq": 1,
+  "gameTags": [],
+  "nodeTags": {},
+  "entryTags": {},
+  "poolTags": {},
+  "characters": {},
+  "sharedItems": {},
+  "groups": [{ "id": "g1", "characterIds": [], "nodeId": "start", "returnStack": [] }],
+  "activeGroupId": "g1",
+  "currentActorIds": [],
+  "usedUniqueEncounters": [],
+  "encounterStack": [],
+  "execStack": [],
+  "status": "playing",
+  "log": [{ "seq": 0, "actionType": "startRun", "kind": "system", "message": "Started The Fork in the Road" }]
+}
