@@ -1,12 +1,9 @@
-import { z } from 'zod'
-import { EffectSchema, newId, TriggerSchema, type Adventure, type Beat, type StoryNode } from '../../schema'
-import { CheckField, JsonField, Section, SelectField, TextField } from '../fields'
+import { newId, type Adventure, type Beat, type StoryNode } from '../../schema'
+import { CheckField, Section, SelectField, TextField } from '../fields'
+import { ConditionField, EffectsField, TriggersField } from '../logic/fields'
 import { choiceKindOf, poolOfNode } from '../util'
 import { useEditor } from '../store'
 
-const Effects = z.array(EffectSchema)
-const Triggers = z.array(TriggerSchema)
-const EFFECT_EXAMPLE = [{ type: 'message', text: 'A cold wind blows.' }]
 
 export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adventure; node: StoryNode; onPlayFromHere: (nodeId: string) => void }) {
   const { updateNode, addChoice, select, moveChoice, deleteNodes } = useEditor()
@@ -16,6 +13,7 @@ export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adve
   const setBeat = (i: number, patch: Partial<Beat>) => set({ beats: beats.map((b, k) => (k === i ? { ...b, ...patch } : b)) }, `beat:${node.id}:${i}:${Object.keys(patch)}`)
   const nodeTags = adventure.tags.filter((t) => t.scopes.includes('node'))
   const hasTag = (id: string) => node.tags.some((t) => t.tagId === id)
+  const ctx = { adventure, inEncounter: !!enc }
 
   return (
     <div>
@@ -75,7 +73,8 @@ export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adve
               </span>
             </div>
             <TextField label="Text" value={b.text} multiline onChange={(v) => setBeat(i, { text: v })} />
-            <JsonField label="Effects when reached" value={b.effects} schema={Effects} onChange={(v) => setBeat(i, { effects: v })} example={EFFECT_EXAMPLE} rows={3} />
+            <EffectsField title="When reached" value={b.effects} onChange={(v) => setBeat(i, { effects: v })} ctx={ctx} nodeId={node.id} />
+            <ConditionField title="Only show if" value={b.showIf} onChange={(v) => setBeat(i, { showIf: v })} ctx={ctx} addLabel="+ Only show this beat if…" />
           </div>
         ))}
       </Section>
@@ -128,15 +127,8 @@ export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adve
       )}
 
       <Section title="Logic">
-        <JsonField label="On enter (runs on arrival, with the first slide)" value={node.onEnter} schema={Effects} onChange={(v) => set({ onEnter: v })} example={EFFECT_EXAMPLE} rows={4} />
-        <JsonField
-          label="Triggers while the party is here"
-          value={node.triggers}
-          schema={Triggers}
-          onChange={(v) => set({ triggers: v })}
-          example={[{ id: 't1', name: 'Rising water', on: 'afterChoice', effects: [{ type: 'modifyTag', target: 'currentNode', tagId: 'flood', add: 1 }] }]}
-          rows={4}
-        />
+        <EffectsField title="On enter (with the first slide)" value={node.onEnter} onChange={(v) => set({ onEnter: v })} ctx={ctx} nodeId={node.id} />
+        <TriggersField title="Triggers while the party is here" value={node.triggers} onChange={(v) => set({ triggers: v })} ctx={ctx} />
       </Section>
 
       <div className="inline" style={{ marginTop: 16 }}>

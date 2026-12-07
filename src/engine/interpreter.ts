@@ -15,7 +15,7 @@
  */
 import { BUILTIN_CATEGORIES, SYSTEM_TAGS, type Effect, type ExecFrame } from '../schema'
 import { evalAmount } from './amounts'
-import { describeTarget, evaluate, type NameLookup } from './conditions'
+import { describeCondition, describeTarget, evaluate, type NameLookup } from './conditions'
 import { log, type EngineContext } from './context'
 import { resolveChoice } from './choices'
 import { insertEncounter } from './encounters'
@@ -579,12 +579,14 @@ export function summarizeEffect(e: Effect, n: NameLookup): string {
       return `remember ${who(e.target)} as ${e.as ?? '?'}`
     case 'message':
       return `say "${e.text.length > 40 ? e.text.slice(0, 40) + '…' : e.text}"`
-    case 'if':
-      return `if … (${e.then.length} then${e.else ? `, ${e.else.length} otherwise` : ''})`
+    case 'if': {
+      const c = describeCondition(e.when, n)
+      return `if ${c.length > 60 ? c.slice(0, 60) + '…' : c} → ${e.then.length} step${e.then.length === 1 ? '' : 's'}${e.else?.length ? `, otherwise ${e.else.length}` : ''}`
+    }
     case 'random':
       return `random (${e.options.length} options)`
     case 'roll':
-      return `roll ${e.label ?? 'a check'}`
+      return `roll ${e.label ?? 'a check'}${typeof e.chance.base === 'number' ? ` (${e.chance.base}%${e.chance.modifiers?.length ? ' ± modifiers' : ''})` : ''}`
     case 'gotoNode':
       return `go to "${n('node', e.nodeId)}"`
     case 'triggerEncounter':

@@ -7,13 +7,11 @@ import { findUsages, type RefKind } from '../../engine'
 import {
   CharacterDef,
   ClassDef,
-  ConditionSchema,
   CurrencyDef,
   EnemyDef,
   EnemyGroup,
   ItemDef,
   LoreEntry,
-  ModifierSchema,
   newId,
   newNode,
   ScatterRule,
@@ -25,6 +23,7 @@ import {
   type EncounterEntry,
 } from '../../schema'
 import { CheckField, JsonField, NumberField, SelectField, TextField } from '../fields'
+import { ConditionField, ModifiersField, TriggersField } from '../logic/fields'
 import { useEditor, type LibraryTab } from '../store'
 
 type Key = 'stats' | 'tags' | 'classes' | 'characters' | 'items' | 'enemies' | 'lore' | 'currencies' | 'shops' | 'scatter' | 'triggers'
@@ -75,6 +74,7 @@ const nameOf = (x: Record<string, unknown>) => String(x.name ?? x.title ?? x.id)
 
 export function LibraryPanel({ adventure, tab, selectedId }: { adventure: Adventure; tab: LibraryTab; selectedId?: string }) {
   if (tab === 'pools') return <PoolsPanel adventure={adventure} selectedId={selectedId} />
+  if (tab === 'triggers') return <GlobalRules adventure={adventure} />
   return <GenericList adventure={adventure} def={TABS[tab]} selectedId={selectedId} />
 }
 
@@ -150,9 +150,7 @@ function GenericList({ adventure, def, selectedId }: { adventure: Adventure; def
   )
 }
 
-const Mods = z.array(ModifierSchema)
 const Enemies = z.array(EnemyGroup)
-const Triggers = z.array(TriggerSchema)
 
 function PoolsPanel({ adventure, selectedId }: { adventure: Adventure; selectedId?: string }) {
   const { update, select } = useEditor()
@@ -201,10 +199,10 @@ function PoolsPanel({ adventure, selectedId }: { adventure: Adventure; selectedI
                 ]}
                 onChange={(v) => v && setEntry(e.id, { resolution: v })}
               />
-              <JsonField label="Only if (eligibility)" value={e.eligibleIf} schema={ConditionSchema} onChange={(v) => setEntry(e.id, { eligibleIf: v })} rows={2} example={{ type: 'hasTag', target: 'game', tagId: 'fled-goblin-chief' }} />
+              <ConditionField title="Only if (eligibility)" value={e.eligibleIf} onChange={(v) => setEntry(e.id, { eligibleIf: v })} ctx={{ adventure }} addLabel="+ Only possible if…" />
               <JsonField label="Enemies" value={e.enemies} schema={Enemies} onChange={(v) => setEntry(e.id, { enemies: v })} rows={3} example={[{ enemyId: 'wolf', count: { min: 2, max: 4 } }]} />
-              <JsonField label="Weight modifiers" value={e.modifiers} schema={Mods} onChange={(v) => setEntry(e.id, { modifiers: v })} rows={2} />
-              <JsonField label="Triggers while active" value={e.triggers} schema={Triggers} onChange={(v) => setEntry(e.id, { triggers: v })} rows={2} />
+              <ModifiersField title="Weight modifiers" value={e.modifiers} onChange={(v) => setEntry(e.id, { modifiers: v })} ctx={{ adventure }} unit="" />
+              <TriggersField title="Triggers while active" value={e.triggers} onChange={(v) => setEntry(e.id, { triggers: v })} ctx={{ adventure }} />
               <div className="inline">
                 <button className="btn small primary" onClick={() => select({ kind: 'node', id: e.node.id })}>
                   Edit its scene
@@ -241,6 +239,19 @@ function PoolsPanel({ adventure, selectedId }: { adventure: Adventure; selectedI
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function GlobalRules({ adventure }: { adventure: Adventure }) {
+  const { update } = useEditor()
+  return (
+    <div>
+      <h2>Global rules</h2>
+      <p className="hint" style={{ fontSize: 12, color: 'var(--muted)' }}>
+        {TABS.triggers.help}
+      </p>
+      <TriggersField title="Rules" value={adventure.triggers} onChange={(v) => update((a) => ({ ...a, triggers: v }), 'global-triggers')} ctx={{ adventure }} />
     </div>
   )
 }

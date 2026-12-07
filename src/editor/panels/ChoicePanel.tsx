@@ -1,22 +1,31 @@
-import { z } from 'zod'
-import { ConditionSchema, EffectSchema, ModifierSchema, type Adventure, type Choice, type Outcome, type StoryNode, type WeightedOutcome } from '../../schema'
-import { CheckField, JsonField, NumberField, Section, SelectField, TargetSelect, TextField } from '../fields'
+import type { Adventure, Choice, Effect, Outcome, StoryNode, WeightedOutcome } from '../../schema'
+import { CheckField, NumberField, Section, SelectField, TargetSelect, TextField } from '../fields'
+import { ChanceField, ConditionField, EffectsField, ModifiersField } from '../logic/fields'
 import { useEditor } from '../store'
 import { poolOfNode } from '../util'
 
-const Effects = z.array(EffectSchema)
-const Mods = z.array(ModifierSchema)
-const COND_EXAMPLE = { type: 'hasItem', target: 'anyInGroup', itemId: 'iron-key' }
-const EFFECT_EXAMPLE = [{ type: 'giveItem', target: 'actingCharacter', itemId: 'torch', qty: 1 }]
-const MOD_EXAMPLE = [{ type: 'perStatPoint', target: 'actingCharacter', statId: 'DEX', perPoint: 5, above: 3 }]
+/** Names bound with `as` in a chain (so outcome effects can target them). */
+function boundNames(effects: Effect[] | undefined): string[] {
+  const out = new Set<string>()
+  const walk = (es: Effect[]) => {
+    for (const e of es) {
+      if (e.as) out.add(e.as)
+      if (e.type === 'if') walk([...e.then, ...(e.else ?? [])])
+      if (e.type === 'random') e.options.forEach((o) => walk(o.effects))
+      if (e.type === 'roll') walk([...e.success, ...(e.failure ?? [])])
+    }
+  }
+  walk(effects ?? [])
+  return [...out]
+}
 
-function OutcomeEditor({ adventure, title, value, onChange, allowReturn }: { adventure: Adventure; title: string; value: Outcome; onChange: (o: Outcome) => void; allowReturn: boolean }) {
+function OutcomeEditor({ adventure, title, value, onChange, allowReturn, bindings = [], nodeId }: { adventure: Adventure; title: string; value: Outcome; onChange: (o: Outcome) => void; allowReturn: boolean; bindings?: string[]; nodeId?: string }) {
   return (
     <div className="subcard">
       <b>{title}</b>
       <TargetSelect adventure={adventure} value={value.to} onChange={(to) => onChange({ ...value, to })} allowReturn={allowReturn} />
       <TextField label="Text shown" value={value.text ?? ''} onChange={(t) => onChange({ ...value, text: t || undefined })} />
-      <JsonField label="Effects" value={value.effects} schema={Effects} onChange={(e) => onChange({ ...value, effects: e })} example={EFFECT_EXAMPLE} rows={3} />
+      <EffectsField title="Effects" value={value.effects} onChange={(e) => onChange({ ...value, effects: e })} ctx={{ adventure, inEncounter: allowReturn, bindings }} nodeId={nodeId} />
     </div>
   )
 }
@@ -27,6 +36,9 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
   const r = choice.resolution
   const allowReturn = !!poolOfNode(adventure, node.id)
   const takenBy = typeof choice.takenBy === 'object' ? 'range' : (choice.takenBy ?? 'one')
+  const ctx = { adventure, inEncounter: allowReturn }
+  const bindings = boundNames(choice.effects)
+  const oProps = { adventure, allowReturn, bindings, nodeId: node.id }
 
   return (
     <div>
@@ -57,10 +69,9 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
       {r.type === 'goto' && <TargetSelect adventure={adventure} value={r.to} onChange={(to) => set({ resolution: { type: 'goto', to } })} allowReturn={allowReturn} />}
       {r.type === 'check' && (
         <>
-          <NumberField label="Base chance %" value={typeof r.chance.base === 'number' ? r.chance.base : undefined} min={0} max={100} onChange={(v) => set({ resolution: { ...r, chance: { ...r.chance, base: v ?? 0 } } })} />
-          <JsonField label="Chance modifiers" value={r.chance.modifiers} schema={Mods} onChange={(m) => set({ resolution: { ...r, chance: { ...r.chance, modifiers: m } } })} example={MOD_EXAMPLE} rows={3} />
-          <OutcomeEditor adventure={adventure} title="✓ Success" value={r.success} onChange={(o) => set({ resolution: { ...r, success: o } })} allowReturn={allowReturn} />
-          <OutcomeEditor adventure={adventure} title="✗ Failure" value={r.failure} onChange={(o) => set({ resolution: { ...r, failure: o } })} allowReturn={allowReturn} />
+          <ChanceField title="Odds" value={r.chance} onChange={(chance) => set({ resolution: { ...r, chance } })} ctx={ctx} />
+          <OutcomeEditor {...oProps} title="✓ Success" value={r.success} onChange={(o) => set({ resolution: { ...r, success: o } })} />
+          <OutcomeEditor {...oProps} title="✗ Failure" value={r.failure} onChange={(o) => set({ resolution: { ...r, failure: o } })} />
         </>
       )}
       {r.type === 'weighted' && (
@@ -79,8 +90,8 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
                 <NumberField label="Weight" value={o.weight} min={0} onChange={(v) => setO({ weight: v ?? 0 })} />
                 <TargetSelect adventure={adventure} value={o.to} onChange={(to) => setO({ to })} allowReturn={allowReturn} />
                 <TextField label="Text shown" value={o.text ?? ''} onChange={(v) => setO({ text: v || undefined })} />
-                <JsonField label="Effects" value={o.effects} schema={Effects} onChange={(e) => setO({ effects: e })} rows={3} />
-                <JsonField label="Weight modifiers" value={o.modifiers} schema={Mods} onChange={(m) => setO({ modifiers: m })} rows={2} />
+                <EffectsField title="Effects" value={o.effects} onChange={(e) => setO({ effects: e })} ctx={{ ...ctx, bindings }} nodeId={node.id} />
+                <ModifiersField title="Weight modifiers" value={o.modifiers} onChange={(m) => setO({ modifiers: m })} ctx={ctx} unit="" />
               </div>
             )
           })}
@@ -134,8 +145,8 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
       </Section>
 
       <Section title="Requirements">
-        <JsonField label="Visible only if" value={choice.visibleIf} schema={ConditionSchema} onChange={(v) => set({ visibleIf: v })} example={COND_EXAMPLE} rows={3} />
-        <JsonField label="Requires (gate)" value={choice.enabledIf} schema={ConditionSchema} onChange={(v) => set({ enabledIf: v })} example={COND_EXAMPLE} rows={3} />
+        <ConditionField title="Visible only if" value={choice.visibleIf} onChange={(v) => set({ visibleIf: v })} ctx={ctx} addLabel="+ Only show this choice if…" />
+        <ConditionField title="Requires (gate)" value={choice.enabledIf} onChange={(v) => set({ enabledIf: v })} ctx={ctx} addLabel="+ Add a requirement" />
         {choice.enabledIf && (
           <>
             <SelectField
@@ -152,15 +163,15 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
             />
             <TextField label="Locked text" value={choice.lockedText ?? ''} onChange={(v) => set({ lockedText: v || undefined })} placeholder="Auto from the requirement" />
             {choice.gateDisplay === 'tryAndFail' && (
-              <OutcomeEditor adventure={adventure} title="When they try and fail" value={choice.gateFailOutcome ?? { to: '$stay', text: "That didn't work." }} onChange={(o) => set({ gateFailOutcome: o })} allowReturn={allowReturn} />
+              <OutcomeEditor {...oProps} bindings={[]} title="When they try and fail" value={choice.gateFailOutcome ?? { to: '$stay', text: "That didn't work." }} onChange={(o) => set({ gateFailOutcome: o })} />
             )}
           </>
         )}
-        <JsonField label="Who may do it (filter on self)" value={choice.actorFilter} schema={ConditionSchema} onChange={(v) => set({ actorFilter: v })} example={{ type: 'hasTag', target: 'self', tagId: 'lockpicking' }} rows={2} />
+        <ConditionField title="Who may do it" value={choice.actorFilter} onChange={(v) => set({ actorFilter: v })} ctx={{ ...ctx, hasSelf: true }} addLabel="+ Only characters who… (use “self”)" />
       </Section>
 
       <Section title="Logic">
-        <JsonField label="Effects (before the result)" value={choice.effects} schema={Effects} onChange={(v) => set({ effects: v })} example={EFFECT_EXAMPLE} rows={5} hint="if / random / roll blocks, targets, formulas: see docs/SPEC.md. The visual wizard comes later." />
+        <EffectsField title="Effects (before the result)" value={choice.effects} onChange={(v) => set({ effects: v })} ctx={ctx} nodeId={node.id} defaultOpen />
         {adventure.pools.length > 0 && (
           <>
             <SelectField
@@ -169,15 +180,7 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
               options={[{ value: '', label: '(none)' }, ...adventure.pools.map((p) => ({ value: p.id, label: p.name }))]}
               onChange={(v) => set({ encounterRoll: v ? { poolId: v, chance: choice.encounterRoll?.chance ?? { base: 30 } } : undefined })}
             />
-            {choice.encounterRoll && (
-              <NumberField
-                label="Encounter chance %"
-                value={typeof choice.encounterRoll.chance.base === 'number' ? choice.encounterRoll.chance.base : undefined}
-                min={0}
-                max={100}
-                onChange={(v) => set({ encounterRoll: { ...choice.encounterRoll!, chance: { ...choice.encounterRoll!.chance, base: v ?? 0 } } })}
-              />
-            )}
+            {choice.encounterRoll && <ChanceField title="Encounter chance" value={choice.encounterRoll.chance} onChange={(chance) => set({ encounterRoll: { ...choice.encounterRoll!, chance } })} ctx={ctx} />}
           </>
         )}
       </Section>

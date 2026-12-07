@@ -47,18 +47,24 @@ describe('NodePanel', () => {
     expect(n.choices).toHaveLength(1)
   })
 
-  it('JSON fields reject invalid logic and accept valid logic', () => {
+  it('visual logic: add a "Say something" block to On enter; JSON escape hatch validates', () => {
     useEditor.getState().open(createEmptyAdventure('T'))
     const id = adv().nodes[0].id
-    renderNode(id)
-    const box = screen.getByLabelText(/On enter/)
+    const rerender = renderNode(id)
+    fireEvent.click(screen.getByRole('button', { name: /On enter/ }))
+    fireEvent.click(screen.getAllByRole('button', { name: '+ Add' })[0])
+    fireEvent.click(screen.getByRole('button', { name: 'Say something (narration)' }))
+    rerender()
+    fireEvent.change(screen.getByPlaceholderText(/A stone clips/), { target: { value: 'A cold wind.' } })
+    expect(adv().nodes[0].onEnter).toEqual([{ type: 'message', text: 'A cold wind.' }])
+    rerender()
+    // JSON escape hatch rejects nonsense
+    fireEvent.click(screen.getAllByTitle('Edit as JSON')[0])
+    const box = document.querySelector('textarea.code') as HTMLTextAreaElement
     fireEvent.change(box, { target: { value: '[{"type":"explode"}]' } })
     fireEvent.blur(box)
     expect(document.querySelector('.field .err')?.textContent).toMatch(/type/)
-    expect(adv().nodes[0].onEnter).toBeUndefined()
-    fireEvent.change(box, { target: { value: '[{"type":"message","text":"hi"}]' } })
-    fireEvent.blur(box)
-    expect(adv().nodes[0].onEnter).toEqual([{ type: 'message', text: 'hi' }])
+    expect(adv().nodes[0].onEnter).toEqual([{ type: 'message', text: 'A cold wind.' }])
   })
 })
 

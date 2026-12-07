@@ -58,3 +58,30 @@
 .react-flow__edge-text { font-size: 11px; }
 
 .field textarea.code::placeholder { color: var(--muted); opacity: 0.6; font-style: italic; }
+
+/* logic wizard */
+.logic-field { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; margin-bottom: 10px; background: var(--panel); }
+.logic-head { display: flex; justify-content: space-between; align-items: center; }
+.logic-toggle { border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; padding: 2px 0; }
+.effects { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.block { border: 1px solid var(--border); border-radius: 6px; background: var(--bg); }
+.block.open { border-color: var(--accent); }
+.block-head { display: flex; align-items: center; gap: 6px; padding: 5px 6px; cursor: pointer; font-size: 13px; }
+.block-num { font-size: 10px; color: var(--muted); min-width: 14px; }
+.block-sum { flex: 1; min-width: 0; }
+.block-tools { display: flex; gap: 0; opacity: 0.5; }
+.block:hover .block-tools, .block.open .block-tools { opacity: 1; }
+.block-tools .btn { padding: 1px 5px; }
+.block-body { padding: 6px 8px 8px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 2px; }
+.branch { border-left: 3px solid color-mix(in srgb, var(--accent) 35%, transparent); padding-left: 8px; margin: 2px 0 6px; }
+.branch-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); margin-top: 4px; }
+.indent { border-left: 2px solid var(--border); padding-left: 8px; margin: 2px 0 4px; }
+.cond, .target-picker, .chance, .mods { display: flex; flex-direction: column; gap: 0; }
+.subcond { border: 1px dashed var(--border); border-radius: 6px; padding: 4px 6px; margin-bottom: 4px; }
+.inline select, .inline input:not([type='checkbox']) { width: auto; min-width: 0; flex: 0 1 auto; }
+.inline .hint, .hint { font-size: 11px; color: var(--muted); }
+.add-menu { border: 1px solid var(--border); border-radius: 8px; padding: 8px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; }
+.add-group { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+.add-items { display: flex; flex-wrap: wrap; gap: 4px; }
+.test-box { margin-top: 6px; }
+.amount { flex-wrap: wrap; }

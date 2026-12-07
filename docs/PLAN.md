@@ -19,7 +19,11 @@
 > with outcome editors, Stay here / Return to the path targets, kind/once/fromBeat/takenBy/ghosts/odds, gates + gate display + try-and-fail outcome, actor filter,
 > effects, random encounter), library tabs for every list (validated JSON per entry + delete warns with usages; pools have a real form), settings form,
 > live problems panel, autosave, undo/redo (Ctrl+Z/Y), Ctrl+S export, Play / Run as DM / Play from here. Tests: `src/editor/*.test.ts(x)`.
-> **Logic is edited as validated JSON** until the wizard (ED-10/11/12) exists. **Next:** ED-10/11/12 (visual logic), ED-23 folders, ED-09 forms, ED-21 state dialog.
+> **Visual logic (Dec 7):** effects, conditions, odds/modifiers and triggers are edited visually everywhere in the scene/choice/pool panels and Global rules
+> (`src/editor/logic/`): readable sentence blocks, categorized "+ Add" menu, recipes, nested if/random/roll, "remember as", a target picker covering every
+> target form, amount editor, "Test this" sandbox (`src/engine/sandbox.ts`), and a `{ }` JSON escape hatch on every field.
+> Still JSON: tag/item/class reactions and their triggers inside library entries (ED-17, and ED-25 for library entries).
+> **Next:** TH-01 theme, ED-23 folders, ED-09 forms, ED-17 reaction editor, ED-21 state dialog, P-02 polish.
 
 Read `AGENTS.md` first. Do tickets **in order**. Each ticket: read the listed files' outline comments, implement,
 write the listed tests, make `npm test && npm run typecheck && npm run build` pass, tick the box, commit with the ticket id.
@@ -174,11 +178,11 @@ Milestones:
 
 ## Phase 6: Logic wizard and full authoring UI + problem checking (M3: campaign-ready)
 
-- [ ] **ED-12 Pickers: target, amount, chance.** Files: `src/editor/logic/{TargetPicker,AmountEditor,ChanceEditor,FormulaInput}.tsx`. TargetPicker offers shorthands in plain words ("the acting character", "everyone in the group", "a random party member", "let the player choose"...) plus select/choose sub-forms and "remember as". AmountEditor: Fixed / Range / % of HP / Stat × / Formula. ChanceEditor: base + modifier list + min/max + live preview vs the test party. FormulaInput: autocomplete names, inline errors via `checkFormula`.
+- [x] **ED-12 Pickers: target, amount, chance.** Files: `src/editor/logic/{TargetPicker,AmountEditor,ChanceEditor,FormulaInput}.tsx`. TargetPicker offers shorthands in plain words ("the acting character", "everyone in the group", "a random party member", "let the player choose"...) plus select/choose sub-forms and "remember as". AmountEditor: Fixed / Range / % of HP / Stat × / Formula. ChanceEditor: base + modifier list + min/max + live preview vs the test party. FormulaInput: autocomplete names, inline errors via `checkFormula`.
 
-- [ ] **ED-10 Condition editor.** Files: `src/editor/logic/ConditionEditor.tsx`. Sentence-style rows ("[anyone in the group] [has item] [Holy Relic]"), AND/OR groups, NOT toggle, nesting.
+- [x] **ED-10 Condition editor.** Files: `src/editor/logic/ConditionEditor.tsx`. Sentence-style rows ("[anyone in the group] [has item] [Holy Relic]"), AND/OR groups, NOT toggle, nesting.
 
-- [ ] **ED-11 Logic wizard + effect list.** Files: `src/editor/logic/{EffectListEditor,LogicWizard}.tsx`. Add-block flow per SPEC "Logic wizard" (pick block → who/what → how much → remember as). Indented sentence tree, drag to reorder, edit in place, copy/paste blocks (internal clipboard), categories field. Used for choice effects, outcome effects, node onEnter, item onUse, reaction effects.
+- [x] **ED-11 Logic wizard + effect list.** Files: `src/editor/logic/{EffectListEditor,LogicWizard}.tsx`. Add-block flow per SPEC "Logic wizard" (pick block → who/what → how much → remember as). Indented sentence tree, drag to reorder, edit in place, copy/paste blocks (internal clipboard), categories field. Used for choice effects, outcome effects, node onEnter, item onUse, reaction effects.
 
 - [x] **ED-13 summarizeEffect.** Files: `engine/interpreter.ts` (`summarizeEffect`) used by tree, badges, logs.
   Tests: one summary per effect type incl. nested.
@@ -210,7 +214,7 @@ Milestones:
 
 - [ ] **ED-23 Folders.** Visual folders on the canvas (`adventure.editor.folders`: name, color, collapsed, nodeIds, parentId for nesting). Select nodes → "New folder" (name it); rename inline; drag nodes in/out; collapse to one labeled box (edges to/from inside nodes attach to the box); color picker. Editor-only: no gameplay effect.
 - [x] **ED-24 Beats & explore editing.** NodePanel: beats list (text, effects, showIf; reorder); ChoicePanel: kind (action/explore), once, fromBeat, target dropdown offers "Stay here" ($stay) and "Return to the path" ($return); gateDisplay (show reason / hide reason / hide choice / let them try and fail) + gateFailOutcome editor.
-- [ ] **ED-25 Triggers editor.** Trigger list editor (event, when, chance, every, maxFires, effects via the wizard) in: adventure settings (global rules), NodePanel, encounter entries, tags (+ decay countdown), items, classes.
+- [x] **ED-25 Triggers editor.** Trigger list editor (event, when, chance, every, maxFires, effects via the wizard) in: adventure settings (global rules), NodePanel, encounter entries, tags (+ decay countdown), items, classes.
 - [ ] **ED-26 Lore & scatter.** Library tab: lore entries (title, text, category); scatter rules (things → lore/item + label, rooms by list or tag, spread, chance); items get "Readable note" (text + lore link).
 - [ ] **ED-27 Currencies & shops.** Library tabs: currencies (name, symbol); shops (greeting, stock lines with price override / limited qty / visibleIf, price multiplier, price modifiers, buyback rate); items get Value; classes/characters get starting money; NodePanel gets "Shop here".
 - [x] **ED-16 Encounter pool editor.** *(Pools tab with a form per entry + Edit its scene on the canvas.)* Library tab: pools → entries (weight, modifiers, eligibleIf, unique, tags, enemies with count/range and countModifiers, resolution). Each entry's node opens in a mini canvas or a focused node panel (its choices typically use `$return`, offered as "Return to the path" in target dropdowns).
@@ -233,15 +237,17 @@ Milestones:
 
 ## Nice to have (do in any order once M4 is done; ask Kaden which first)
 
+- [ ] **TH-01 Theme: worn map / notes on a table.** Kaden's direction: the editor canvas looks like a worn map or a tabletop, and scene cards look like worn paper notes (torn/rough edges, slight rotation, pinned or taped, handwritten-style title font, ink-colored edges/strings for connections). Player/DM screens get a matching parchment look; the TV display stays high-contrast for readability. Keep everything CSS-variable driven with a plain theme toggle for accessibility. Check legibility at 80% zoom and in the TV display before marking done.
+
 - [ ] **DSP-02 Display polish.** Fade transition between scenes; "roll" animation (number ticking to the result + success/fail flash) when a roll log entry arrives; dramatic ending screen per ending kind; fullscreen button; hide cursor after inactivity.
 
 - [x] **V-03 Quality warnings.** emptyBranch, zeroWeights, badChanceRange, tagScope, healthDisabled, targetedReactionNotBlock.
 
 - [ ] **DM-06 Confirm targets (optional setting).** When on, random/best/etc. target picks become a confirm prompt the DM can change before they apply (implement as converting select → choose with `by: 'dm'` and preselected candidates in the UI; engine change limited to a run-level flag `dmConfirmTargets` → add optional field to RunState v1).
 
-- [ ] **ED-19 Recipes.** Files: `src/templates/recipes/*.json` + picker in the wizard: altar/sacrifice, trap (DEX roll or damage), shop (gold → item), locked door with fallback, blessing/curse (random), returning enemy (set game tag on flee + pool entry eligible on that tag). Inserting a recipe remaps ids and lets the author pick the items/stats/tags it references.
+- [x] **ED-19 Recipes.** Files: `src/templates/recipes/*.json` + picker in the wizard: altar/sacrifice, trap (DEX roll or damage), shop (gold → item), locked door with fallback, blessing/curse (random), returning enemy (set game tag on flee + pool entry eligible on that tag). Inserting a recipe remaps ids and lets the author pick the items/stats/tags it references.
 
-- [ ] **ED-20 Test this block.** Button on any effect list: runs it against the "play from here" test party in a throwaway run with a chosen seed and shows the resulting log + state diff.
+- [x] **ED-20 Test this block.** Button on any effect list: runs it against the "play from here" test party in a throwaway run with a chosen seed and shows the resulting log + state diff.
 
 - [ ] **T-01 Starter pack.** Files: `src/templates/starter.json` (stats STR/DEX/CON/INT/WIS/CHA, classes fighter/rogue/cleric/wizard, ~15 common items, statuses poisoned/stunned/blessed/cursed). "New from starter pack" + "Add from starter pack" per category (remaps ids on clash).
 
