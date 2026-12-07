@@ -78,6 +78,10 @@ export function DmPanel({ view }: { view: PlayView }) {
           Open TV display
         </button>
       </div>
+      <label className="actor-picker" title="Random, best, first-died… picks pause so you can confirm or change them">
+        <input type="checkbox" checked={!!run.dmConfirmTargets} onChange={(e) => dispatch({ type: 'dmSetConfirmTargets', on: e.target.checked })} />
+        Confirm automatic target picks
+      </label>
 
       <div>
         <h3>Next roll</h3>

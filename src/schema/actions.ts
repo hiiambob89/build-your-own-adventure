@@ -53,11 +53,12 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('dmJump'), groupId: Id, nodeId: Id, runOnEnter: z.boolean() }),
   z.object({ type: z.literal('dmEditState'), patch: StatePatch }),
   z.object({ type: z.literal('dmSetMode'), mode: z.enum(['normal', 'dm']) }),
+  z.object({ type: z.literal('dmSetConfirmTargets'), on: z.boolean() }),
 ])
 export type Action = z.infer<typeof Action>
 
 /** Actions only allowed in DM mode / for the DM role. */
-export const DM_ACTIONS: ReadonlySet<Action['type']> = new Set(['dmForceRoll', 'dmJump', 'dmEditState'])
+export const DM_ACTIONS: ReadonlySet<Action['type']> = new Set(['dmForceRoll', 'dmJump', 'dmEditState', 'dmSetConfirmTargets'])
 
 /**
  * Not actions: these are handled outside the reducer by the store.

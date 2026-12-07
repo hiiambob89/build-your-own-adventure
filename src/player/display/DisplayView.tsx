@@ -2,8 +2,8 @@
  * TV / table display: a clean, big-text, player-facing view synced from the DM (or player) window.
  * Never shows DM-only info (odds breakdowns, log, controls).
  */
-import { useEffect, useMemo, useState } from 'react'
-import type { Adventure, RunState } from '../../schema'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { Adventure, LogEntry, RunState } from '../../schema'
 import { AUTOSAVE_SLOT, getAdventure, getPrefs, readSave } from '../../storage'
 import { openChannel } from '../sync'
 import { buildView, playerLog } from '../viewModel'
@@ -43,6 +43,25 @@ export function DisplayView() {
     return buildView(data.adventure, run)
   }, [data])
 
+  const roll = useRollFlash(data?.run.log)
+  const lore = useLoreCard(data?.adventure, data?.run.discoveredLore)
+  const idle = useIdleCursor()
+  const chrome = (
+    <>
+      <button className="d-fullscreen" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())} title="Fullscreen">
+        ⛶
+      </button>
+      {roll && <RollOverlay entry={roll} showNumbers={!!data?.showOdds} />}
+      {lore && (
+        <div className="d-lore" key={lore.id}>
+          <div className="d-lore-kicker">Lore found</div>
+          <h2>{lore.title}</h2>
+          <p>{lore.text}</p>
+        </div>
+      )}
+    </>
+  )
+
   if (!data || !view) {
     return (
       <div className="display">
@@ -54,11 +73,21 @@ export function DisplayView() {
     )
   }
   if (view.ending) {
+    const k = view.ending.kind
     return (
-      <div className="display">
-        <div className="d-ending">
+      <div className={`display${idle ? ' idle' : ''}`}>
+        {chrome}
+        <div className={`d-ending ${k}`}>
+          <div className="d-ending-kicker">{k === 'victory' ? 'Victory' : k === 'defeat' ? 'Defeat' : 'The End'}</div>
           <h1>{view.ending.title}</h1>
           <p className="d-slide">{view.ending.text}</p>
+          <div className="d-party end">
+            {view.party.map((c) => (
+              <span key={c.id} className={`d-member${c.dead ? ' dead' : ''}`}>
+                {c.name}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
     )
@@ -66,7 +95,9 @@ export function DisplayView() {
   const lines = playerLog(view.recent, data.showOdds).filter((l) => l.kind !== 'system')
   const p = view.pendingInput
   return (
-    <div className="display">
+    <div className={`display${idle ? ' idle' : ''}`}>
+      {chrome}
+      <div className="d-scene" key={view.node.id}>
       <h1>{view.node.title}</h1>
       {view.slides.map((s, i) => (
         <div key={i} className={`d-slide${i < view.slides.length - 1 ? ' prev' : ''}`}>
@@ -103,6 +134,21 @@ export function DisplayView() {
           ))}
         </div>
       )}
+      {view.shop && !p && (
+        <div className="d-shop">
+          <div className="d-shop-title">🪙 {view.shop.shop.name}</div>
+          <div className="d-shop-items">
+            {view.shop.items.filter((i) => i.price).map((i) => (
+              <span key={i.itemId} className={i.remaining === 0 ? 'sold' : ''}>
+                {i.name} <b>{view.fmtMoney(i.price)}</b>
+                {i.remaining === 0 ? ' (sold out)' : ''}
+              </span>
+            ))}
+          </div>
+          {view.purse && <div className="d-purse">Purse: {view.purse.map((m) => m.label).join(' · ')}</div>}
+        </div>
+      )}
+      </div>
       {view.party.length > 0 && (
         <div className="d-party">
           {view.party.map((c) => (
@@ -117,4 +163,77 @@ export function DisplayView() {
       )}
     </div>
   )
+}
+
+/** The newest roll log entry, shown for a few seconds after it arrives (not on first load). */
+function useRollFlash(log: LogEntry[] | undefined): LogEntry | undefined {
+  const seen = useRef<number | undefined>(undefined)
+  const [entry, setEntry] = useState<LogEntry>()
+  useEffect(() => {
+    if (!log?.length) return
+    const last = log[log.length - 1].seq
+    const first = seen.current === undefined
+    const fresh = first ? [] : log.filter((l) => l.seq > seen.current! && l.kind === 'roll' && l.detail?.roll !== undefined)
+    seen.current = last
+    if (!fresh.length) return
+    setEntry(fresh[fresh.length - 1])
+    const t = setTimeout(() => setEntry(undefined), 3200)
+    return () => clearTimeout(t)
+  }, [log])
+  return entry
+}
+
+function RollOverlay({ entry, showNumbers }: { entry: LogEntry; showNumbers: boolean }) {
+  const [n, setN] = useState(() => Math.ceil(Math.random() * 100))
+  const [done, setDone] = useState(false)
+  useEffect(() => {
+    const tick = setInterval(() => setN(Math.ceil(Math.random() * 100)), 55)
+    const stop = setTimeout(() => (clearInterval(tick), setDone(true)), 900)
+    return () => (clearInterval(tick), clearTimeout(stop))
+  }, [entry.seq])
+  const ok = entry.detail?.outcome === 'success'
+  const label = entry.message.split(':')[0]
+  return (
+    <div className={`d-roll${done ? (ok ? ' ok' : ' bad') : ''}`} key={entry.seq}>
+      <div className="d-roll-label">{label}</div>
+      <div className="d-roll-num">{done ? (showNumbers ? entry.detail!.roll : ok ? '✓' : '✗') : showNumbers ? n : '🎲'}</div>
+      {done && <div className="d-roll-out">{ok ? 'Success!' : 'Failed'}</div>}
+      {done && showNumbers && entry.detail?.chance !== undefined && <div className="d-roll-sub">needed ≤ {entry.detail.chance}</div>}
+    </div>
+  )
+}
+
+/** Shows a newly discovered lore entry as a card for a few seconds. */
+function useLoreCard(adv: Adventure | undefined, found: string[] | undefined) {
+  const seen = useRef<Set<string> | undefined>(undefined)
+  const [card, setCard] = useState<{ id: string; title: string; text: string }>()
+  useEffect(() => {
+    if (!adv || !found) return
+    const first = !seen.current
+    const fresh = first ? [] : found.filter((id) => !seen.current!.has(id))
+    seen.current = new Set(found)
+    const entry = fresh.length ? adv.lore?.find((l) => l.id === fresh[fresh.length - 1]) : undefined
+    if (!entry) return
+    setCard({ id: entry.id, title: entry.title, text: entry.text })
+    const t = setTimeout(() => setCard(undefined), 7000)
+    return () => clearTimeout(t)
+  }, [adv, found])
+  return card
+}
+
+/** True after 3s without mouse movement (hides the cursor and the fullscreen button). */
+function useIdleCursor() {
+  const [idle, setIdle] = useState(false)
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>
+    const wake = () => {
+      setIdle(false)
+      clearTimeout(t)
+      t = setTimeout(() => setIdle(true), 3000)
+    }
+    wake()
+    window.addEventListener('mousemove', wake)
+    return () => (window.removeEventListener('mousemove', wake), clearTimeout(t))
+  }, [])
+  return idle
 }

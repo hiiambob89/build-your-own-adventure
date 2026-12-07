@@ -92,7 +92,7 @@ export function ShopPanel({ view, dispatch, disabled }: { view: PlayView; dispat
 
 export function InputPrompt({ view, dm, onAnswer }: { view: PlayView; dm: boolean; onAnswer: (ids: string[]) => void }) {
   const p = view.pendingInput
-  const [sel, setSel] = useState<string[]>([])
+  const [sel, setSel] = useState<string[]>(p?.preselected ?? [])
   if (!p) return null
   const min = typeof p.count === 'number' ? p.count : p.count.min
   const max = typeof p.count === 'number' ? p.count : p.count.max
@@ -116,8 +116,9 @@ export function InputPrompt({ view, dm, onAnswer }: { view: PlayView; dm: boolea
         <div className="choices">
           {p.candidates.map((id) =>
             single ? (
-              <button key={id} className="btn choice" onClick={() => onAnswer([id])}>
+              <button key={id} className={`btn choice${p.preselected?.includes(id) ? ' primary' : ''}`} onClick={() => onAnswer([id])}>
                 {p.candidateNames[id]}
+                {p.preselected?.includes(id) ? ' (picked)' : ''}
               </button>
             ) : (
               <label key={id} className="actor-picker">

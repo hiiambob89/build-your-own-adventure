@@ -113,6 +113,38 @@ details.lore p { white-space: pre-wrap; margin: 6px 0 0; color: var(--muted); }
 .display .d-waiting { margin: auto; opacity: 0.6; text-align: center; }
 .display .d-ending { margin: auto; text-align: center; }
 
+/* display polish */
+.display { position: relative; overflow: hidden; }
+.display.idle { cursor: none; }
+.display .d-scene { display: flex; flex-direction: column; gap: 3vh; animation: d-fade 0.7s ease both; }
+@keyframes d-fade { from { opacity: 0; transform: translateY(0.4em); } to { opacity: 1; transform: none; } }
+.d-fullscreen { position: absolute; top: 1vh; right: 1vw; background: transparent; border: 1px solid #5b4a36; color: #e8d9b8; border-radius: 6px; font-size: 20px; padding: 2px 8px; cursor: pointer; transition: opacity 0.3s; }
+.display.idle .d-fullscreen { opacity: 0; }
+.d-roll { position: absolute; inset: 0; margin: auto; width: min(60vw, 14em); height: fit-content; padding: 0.8em 1em; text-align: center; background: #1b1713; border: 4px solid #c79a3c; border-radius: 0.6em; box-shadow: 0 0 4em rgb(0 0 0 / 0.8); animation: d-pop 0.25s ease both; z-index: 5; }
+.d-roll.ok { border-color: #4ade80; box-shadow: 0 0 4em rgb(74 222 128 / 0.45); }
+.d-roll.bad { border-color: #f87171; box-shadow: 0 0 4em rgb(248 113 113 / 0.45); }
+.d-roll-label { font-size: 0.7em; opacity: 0.8; }
+.d-roll-num { font-size: 3em; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.d-roll-out { font-size: 1.1em; font-weight: 700; }
+.d-roll.ok .d-roll-out { color: #4ade80; } .d-roll.bad .d-roll-out { color: #f87171; }
+.d-roll-sub { font-size: 0.55em; opacity: 0.6; }
+@keyframes d-pop { from { transform: scale(0.8); opacity: 0; } to { transform: none; opacity: 1; } }
+.d-lore { position: absolute; right: 4vw; bottom: 12vh; width: min(40vw, 18em); background: #efe3c8; color: #2b2116; font-family: Georgia, serif; padding: 0.8em 1em; border-radius: 0.2em; box-shadow: 0 1em 3em rgb(0 0 0 / 0.6); transform: rotate(-1.5deg); animation: d-pop 0.4s ease both; z-index: 4; font-size: 0.8em; }
+.d-lore h2 { margin: 0.1em 0 0.3em; font-size: 1.2em; }
+.d-lore p { margin: 0; white-space: pre-wrap; line-height: 1.4; }
+.d-lore-kicker { font-size: 0.6em; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.6; }
+.d-shop { border: 2px solid #5b4a36; border-radius: 0.4em; padding: 0.5em 0.8em; font-size: 0.8em; }
+.d-shop-title { font-weight: 700; margin-bottom: 0.3em; }
+.d-shop-items { display: flex; flex-wrap: wrap; gap: 0.3em 1.2em; }
+.d-shop-items .sold { opacity: 0.4; text-decoration: line-through; }
+.d-purse { margin-top: 0.4em; opacity: 0.75; font-size: 0.85em; }
+.display .d-ending { animation: d-fade 1.6s ease both; max-width: 40em; }
+.d-ending-kicker { letter-spacing: 0.4em; text-transform: uppercase; font-size: 0.7em; opacity: 0.7; }
+.d-ending.victory h1 { color: #f4c95d; text-shadow: 0 0 0.6em rgb(244 201 93 / 0.5); }
+.d-ending.defeat h1 { color: #f87171; }
+.d-ending.defeat { filter: saturate(0.7); }
+.d-party.end { justify-content: center; margin-top: 2em; }
+
 @media (max-width: 600px) { .app-header .member-sub, .app-header .brand { display: none; } }
 
 .test-banner { border: 2px dashed var(--accent); border-radius: 10px; padding: 10px; margin-bottom: 6px; }

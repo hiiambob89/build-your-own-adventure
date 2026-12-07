@@ -137,6 +137,10 @@ export function applyAction(adventure: Adventure, state: RunState, action: Actio
     case 'dmEditState':
       applyPatch(ctx, action.patch)
       break
+    case 'dmSetConfirmTargets':
+      draft.dmConfirmTargets = action.on || undefined
+      log(ctx, { kind: 'system', message: action.on ? 'DM confirms automatic target picks.' : 'Automatic target picks apply directly.' })
+      break
     case 'dmSetMode':
       draft.mode = action.mode
       log(ctx, { kind: 'system', message: action.mode === 'dm' ? 'DM mode on.' : 'DM mode off.' })

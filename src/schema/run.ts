@@ -53,6 +53,7 @@ export const PendingInput = z.object({
   candidates: z.array(Id),
   count: z.union([z.number().int(), Range]),
   by: z.enum(['actingPlayer', 'dm', 'dmOrPlayer']),
+  preselected: z.array(Id).optional(), // DM-06: the engine's own pick, shown pre-checked
   resumeToken: z.string(),
 })
 export type PendingInput = z.infer<typeof PendingInput>
@@ -100,6 +101,7 @@ export const RunState = z.object({
   adventureId: Id,
   adventureHash: z.string(),
   mode: z.enum(['normal', 'dm']),
+  dmConfirmTargets: z.boolean().optional(), // DM-06: automatic target picks become a DM confirm prompt
   rng: z.object({ seed: z.number().int(), state: z.number().int() }),
   seq: z.number().int(), // next log/death sequence number
   gameTags: z.array(TagInstance),

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { validateAdventure } from '../engine'
 import { createEmptyAdventure } from '../schema'
 import { usePlayer } from '../player/store'
-import { exportAdventure, getAdventure, getPrefs, listAdventures } from '../storage'
+import { exportAdventure, getAdventure, getPrefs, listAdventures, STORAGE_WARN_BYTES, storageUsed } from '../storage'
 import { Canvas } from './Canvas'
 import { ChoicePanel } from './panels/ChoicePanel'
 import { LibraryPanel, TABS } from './panels/LibraryPanel'
@@ -14,6 +14,7 @@ import { NodePanel } from './panels/NodePanel'
 import { SettingsPanel } from './panels/SettingsPanel'
 import { TestLab } from './panels/TestLab'
 import { FolderPanel } from './panels/FolderPanel'
+import { SceneSearch } from './SceneSearch'
 import { findNodeAnywhere, LIBRARY_TABS, useEditor } from './store'
 import './editor.css'
 import '../player/play.css'
@@ -89,10 +90,17 @@ function EditorInner() {
       if (e.key === 'z' && !e.shiftKey) (e.preventDefault(), undo())
       if (e.key === 'y' || (e.key === 'z' && e.shiftKey)) (e.preventDefault(), redo())
       if (e.key === 's') (e.preventDefault(), adventure && exportAdventure(adventure))
+      if (e.key === 'k') (e.preventDefault(), setSearching(true))
+      if (e.key === 'd') {
+        const sel = useEditor.getState().selection
+        if (sel?.kind === 'node') (e.preventDefault(), useEditor.getState().duplicateNode(sel.id))
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [undo, redo, adventure])
+  const [searching, setSearching] = useState(false)
+  const nearlyFull = useMemo(() => storageUsed() > STORAGE_WARN_BYTES, [savedAt])
 
   const problems = useMemo(() => (adventure ? validateAdventure(adventure) : []), [adventure])
   const errors = problems.filter((p) => p.severity === 'error').length
@@ -168,6 +176,9 @@ function EditorInner() {
           <button className={`btn small${errors ? ' danger' : ''}`} onClick={() => setShowProblems(!showProblems)}>
             {errors ? `⚠ ${errors} error${errors > 1 ? 's' : ''}` : '✓'} {problems.length - errors ? `· ${problems.length - errors} warnings` : 'No problems'}
           </button>
+          <button className="btn small ghost" onClick={() => setSearching(true)} title="Ctrl+K">
+            🔍
+          </button>
           <span className="grow" />
           <span className="saved">{saveError ? `⚠ ${saveError}` : savedAt ? 'Saved' : ''}</span>
           <button className="btn small" onClick={() => play(false)}>
@@ -180,7 +191,9 @@ function EditorInner() {
             Export
           </button>
         </div>
+        {nearlyFull && <div className="banner warn">Browser storage is almost full. Export your adventures (Ctrl+S) and delete ones you don’t need from Home.</div>}
         <Canvas problems={problems} />
+        {searching && <SceneSearch adventure={adventure} onClose={() => setSearching(false)} />}
         {showProblems && (
           <div className="problems" aria-label="Problems">
             {problems.length === 0 && <div>No problems found. (Checks are structural: locked paths count as paths.)</div>}

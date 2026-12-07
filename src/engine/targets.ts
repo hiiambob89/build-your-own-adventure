@@ -36,6 +36,7 @@ export type Resolved =
       candidates: string[]
       count: number | Range
       by: 'actingPlayer' | 'dm' | 'dmOrPlayer'
+      preselected?: string[]
     }
 
 export interface ResolveOptions {
@@ -43,6 +44,7 @@ export interface ResolveOptions {
   statHint?: string
   includeDead?: boolean // e.g. revive
   answer?: string[] // human answer for a `choose` target
+  confirmable?: boolean // caller can pause: DM-06 may turn a `select` into a confirm prompt
 }
 
 const chars = (ids: (string | undefined)[], extra: Partial<Extract<Resolved, { kind: 'characters' }>> = {}): Resolved => ({
@@ -105,7 +107,17 @@ export function resolveTarget(ctx: EngineContext, target: Target, scope: Scope, 
     case 'pool':
       return { kind: 'holders', holders: [{ scope: 'pool', id: target.poolId }] }
     case 'select': {
+      if (opts.answer) {
+        // DM-06 resume: the DM confirmed (or changed) the pick
+        let all = poolMembers(ctx, target.from)
+        if (!(target.includeDead || opts.includeDead)) all = all.filter((id) => !isDead(ctx, id))
+        const valid = opts.answer.filter((id) => all.includes(id))
+        return chars(valid, { selected: true, remaining: all.filter((c) => !valid.includes(c)) })
+      }
       const { picked, remaining } = selectCharacters(ctx, target, scope, opts.includeDead)
+      if (opts.confirmable && s.dmConfirmTargets && s.mode === 'dm' && picked.length && remaining.length) {
+        return { kind: 'needsInput', prompt: `Confirm target: ${picked.map((id) => s.characters[id]?.name ?? id).join(', ')}`, candidates: sortByParty(ctx, [...picked, ...remaining]), count: picked.length, by: 'dm', preselected: picked }
+      }
       return chars(picked, { selected: true, remaining })
     }
     case 'choose': {

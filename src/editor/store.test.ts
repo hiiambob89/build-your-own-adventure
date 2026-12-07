@@ -69,3 +69,23 @@ describe('folders', () => {
     expect(s().adventure!.nodes).toHaveLength(2)
   })
 })
+
+describe('duplicateNode / remapIds', () => {
+  it('copies a scene with fresh ids, keeps outside targets, rewrites internal refs', () => {
+    const s = () => useEditor.getState()
+    const a = s().adventure!.nodes[0].id
+    const b = s().addNode('story', { x: 300, y: 0 }, 'B')
+    s().addChoice(a, b)
+    s().updateNode(a, { beats: [{ id: 'beat1', text: 'beat1' }] } as never)
+    const c = s().adventure!.nodes.find((n) => n.id === a)!.choices[0]
+    s().updateNode(a, { choices: [{ ...c, fromBeat: 'beat1' }] } as never)
+    const copyId = s().duplicateNode(a)!
+    const copy = s().adventure!.nodes.find((n) => n.id === copyId)!
+    expect(copy.type).toBe('story')
+    expect(copy.choices[0].id).not.toBe(c.id)
+    expect(copy.choices[0].resolution).toMatchObject({ to: b })
+    expect(copy.beats![0].id).not.toBe('beat1')
+    expect(copy.beats![0].text).toBe('beat1') // prose untouched
+    expect(copy.choices[0].fromBeat).toBe(copy.beats![0].id)
+  })
+})

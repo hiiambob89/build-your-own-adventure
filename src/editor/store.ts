@@ -53,6 +53,8 @@ export interface EditorState {
   addNode(type: StoryNode['type'], position: { x: number; y: number }, title?: string): string
   updateNode(id: string, patch: Partial<StoryNode>, key?: string): void
   deleteNodes(ids: string[]): void
+  /** Copy a main-graph scene (new ids for it and everything inside it), offset on the canvas. Returns the new id. */
+  duplicateNode(id: string): string | undefined
   moveNode(id: string, position: { x: number; y: number }): void
   addChoice(nodeId: string, to?: string): string
   updateChoice(nodeId: string, choiceId: string, patch: Partial<Choice>, key?: string): void
@@ -183,6 +185,25 @@ export const useEditor = create<EditorState>((set, get) => ({
       return next
     }, key ?? `node:${id}:${Object.keys(patch).join(',')}`)
   },
+  duplicateNode(id) {
+    const a = get().adventure
+    const src = a?.nodes.find((n) => n.id === id)
+    if (!a || !src) return undefined
+    const copy = remapIds(structuredClone(src)) as StoryNode
+    copy.position = { x: src.position.x + 40, y: src.position.y + 40 }
+    copy.title = `${src.title || 'Scene'} (copy)`
+    if (copy.type === 'start') copy.type = 'story'
+    get().update((x) => {
+      const folder = x.editor?.folders?.find((f) => f.nodeIds.includes(id))
+      return {
+        ...x,
+        nodes: [...x.nodes, copy],
+        editor: folder ? { ...x.editor, folders: x.editor!.folders!.map((f) => (f.id === folder.id ? { ...f, nodeIds: [...f.nodeIds, copy.id] } : f)) } : x.editor,
+      }
+    })
+    set({ selection: { kind: 'node', id: copy.id } })
+    return copy.id
+  },
   deleteNodes(ids) {
     // dangling references are left for the problems panel to report (so nothing disappears silently)
     get().update((a) => ({
@@ -236,4 +257,27 @@ export function choiceTargets(c: Choice): { to: string; label?: string; kind: 'g
       { to: r.failure.to, kind: 'failure', label: '✗' },
     ]
   return r.outcomes.map((o) => ({ to: o.to, kind: 'weighted' as const, label: `${o.label ? o.label + ' ' : ''}${o.weight}` }))
+}
+
+/** Give every `id` inside a value a fresh id and rewrite internal references to those ids. */
+export function remapIds<T>(value: T): T {
+  const map = new Map<string, string>()
+  const collect = (v: unknown) => {
+    if (Array.isArray(v)) v.forEach(collect)
+    else if (v && typeof v === 'object') {
+      for (const [k, x] of Object.entries(v)) {
+        if (k === 'id' && typeof x === 'string' && !map.has(x)) map.set(x, newId())
+        collect(x)
+      }
+    }
+  }
+  collect(value)
+  const PROSE = new Set(['label', 'text', 'title', 'description', 'prompt', 'name', 'message', 'formula', 'note'])
+  const rewrite = (v: unknown): unknown => {
+    if (typeof v === 'string') return map.get(v) ?? v
+    if (Array.isArray(v)) return v.map(rewrite)
+    if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, PROSE.has(k) ? x : rewrite(x)]))
+    return v
+  }
+  return rewrite(value) as T
 }

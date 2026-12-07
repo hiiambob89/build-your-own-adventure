@@ -310,6 +310,7 @@ function characterEffect(ctx: EngineContext, e: CharacterEffect, frame: ExecFram
     statHint,
     includeDead: e.type === 'revive',
     answer: frame.answer,
+    confirmable: true,
   })
   if (r.kind === 'needsInput') return pauseForInput(ctx, r)
   delete frame.answer
@@ -357,6 +358,7 @@ function pauseForInput(ctx: EngineContext, r: Extract<ReturnType<typeof resolveT
     candidates: r.candidates,
     count: r.count,
     by: r.by,
+    ...(r.preselected ? { preselected: r.preselected } : {}),
     resumeToken: String(ctx.state.seq),
   }
   ctx.state.status = 'awaitingInput'
@@ -406,7 +408,7 @@ export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): 
       revealLore(ctx, e.loreId, e.show ?? true)
       return 'next'
     case 'removeTaggedItems': {
-      const r = resolveTarget(ctx, e.target, scope, { purpose: 'effect', answer: frame.answer })
+      const r = resolveTarget(ctx, e.target, scope, { purpose: 'effect', answer: frame.answer, confirmable: true })
       if (r.kind === 'needsInput') return pauseForInput(ctx, r)
       delete frame.answer
       let ids = r.kind === 'characters' ? r.ids : []
@@ -428,7 +430,7 @@ export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): 
     }
     case 'giveMoney':
     case 'takeMoney': {
-      const r = resolveTarget(ctx, e.target, scope, { purpose: 'effect', answer: frame.answer })
+      const r = resolveTarget(ctx, e.target, scope, { purpose: 'effect', answer: frame.answer, confirmable: true })
       if (r.kind === 'needsInput') return pauseForInput(ctx, r)
       delete frame.answer
       let ids = r.kind === 'characters' ? r.ids : []
@@ -449,7 +451,7 @@ export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): 
       return 'next'
     }
     case 'teleport': {
-      const r = resolveTarget(ctx, e.target, scope, { purpose: 'effect', answer: frame.answer })
+      const r = resolveTarget(ctx, e.target, scope, { purpose: 'effect', answer: frame.answer, confirmable: true })
       if (r.kind === 'needsInput') return pauseForInput(ctx, r)
       delete frame.answer
       const ids = r.kind === 'characters' ? r.ids : []
