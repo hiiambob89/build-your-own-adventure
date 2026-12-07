@@ -347,3 +347,28 @@ describe('folders (editor-only)', () => {
     expect(hashAdventure(adv)).toBe(h1)
   })
 })
+
+describe('counting tagged items and lore', () => {
+  it('turn in 2 torn pages to upgrade the strongest fighter', () => {
+    const d = new Driver(showcase(), 1)
+    expect(d.views().find((v) => v.choice.label.startsWith('Ask the smith'))!.enabled).toBe(false)
+    d.state.characters.mira.items['note-1'] = 1
+    d.state.characters.osric.items['note-3'] = 1
+    expect(d.views().find((v) => v.choice.label.startsWith('Ask the smith'))!.enabled).toBe(true)
+    const ctx = ctxFor(d.adv, d.state)
+    expect(evalFormula(ctx, 'party.tagged.lore-note', { bindings: {} })).toBe(2)
+    d.choose(/Ask the smith/)
+    expect(d.char('mira').items['note-1']).toBeUndefined()
+    expect(d.char('osric').items['note-3']).toBeUndefined()
+    expect(d.char('brann').stats.STR).toBe(7)
+    expect(d.node).toBe('start')
+  })
+
+  it('loreCount condition and lore.count formula', () => {
+    const d = new Driver(showcase(), 1)
+    d.state.discoveredLore = ['lore-password', 'lore-altar']
+    const ctx = ctxFor(d.adv, d.state)
+    expect(evalFormula(ctx, 'lore.count', { bindings: {} })).toBe(2)
+    expect(evalFormula(ctx, 'lore.riddles', { bindings: {} })).toBe(1)
+  })
+})

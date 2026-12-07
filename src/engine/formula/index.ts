@@ -348,6 +348,10 @@ export function checkFormula(src: string, known: KnownNames): { pos: number; mes
       if (!known.items.includes(rest[0])) problems.push({ pos, message: `Unknown item "${rest[0]}"` })
       return
     }
+    if (field === 'tagged' && rest.length === 1) {
+      if (!tags.has(rest[0])) problems.push({ pos, message: `Unknown tag "${rest[0]}"` })
+      return
+    }
     if (field === 'money' && rest.length === 1) {
       if (!(known.currencies ?? []).includes(rest[0])) problems.push({ pos, message: `Unknown currency "${rest[0]}"` })
       return
@@ -395,6 +399,10 @@ export function checkFormula(src: string, known: KnownNames): { pos: number; mes
           return
         }
         if ((AGG_ROOTS as readonly string[]).includes(root)) {
+          if (field === 'tagged') {
+            if (!rest[0] || !tags.has(rest[0])) problems.push({ pos: a.pos, message: `Use ${root}.tagged.<item tag>` })
+            return
+          }
           if (root === 'party' && field === 'money') {
             if (!rest[0] || !(known.currencies ?? []).includes(rest[0])) problems.push({ pos: a.pos, message: `Use party.money.<currency>` })
             return
@@ -403,6 +411,7 @@ export function checkFormula(src: string, known: KnownNames): { pos: number; mes
           return
         }
         if (root === 'amount' && a.parts.length === 1) return
+        if (root === 'lore') return // lore.count or lore.<category>
         problems.push({ pos: a.pos, message: `Unknown variable "${full}"` })
       }
     }

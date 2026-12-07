@@ -123,6 +123,11 @@ export type Condition =
   | { type: 'formula'; formula: string } // true when the result is non-zero
   | { type: 'knowsLore'; loreId: string } // the party has discovered this lore entry
   | { type: 'hasMoney'; target: Target; currencyId: string; min: number; quantifier?: Quantifier }
+  // count of items carrying an item tag (qty-weighted). Default 'sum' across everyone the target resolves to
+  // (shared inventory counted once); 'each' applies the quantifier per character instead.
+  | { type: 'itemTagCount'; target: Target; tagId: string; op: Cmp; value: number; mode?: 'sum' | 'each'; quantifier?: Quantifier }
+  // discovered lore entries, optionally only one category
+  | { type: 'loreCount'; category?: string; op: Cmp; value: number }
 
 // ---------------------------------------------------------------------------
 // Amounts, modifiers, chance
@@ -189,6 +194,8 @@ export type Effect = EffectBase &
     | { type: 'revealLore'; loreId: string; show?: boolean } // add to the journal; show = display the text now (default true)
     | { type: 'giveMoney'; target: Target; currencyId: string; amount: Amount }
     | { type: 'takeMoney'; target: Target; currencyId: string; amount: Amount } // never below 0; shared purse when inventory is shared
+    // take `qty` items carrying an item tag from the target(s), in party order then item order (e.g. spend 3 lore notes)
+    | { type: 'removeTaggedItems'; target: Target; tagId: string; qty: Amount }
     // move characters to a room; a subset of a group splits off into its own group there
     | { type: 'teleport'; target: Target; nodeId: string }
     // put an item or lore entry into a room (fixed, or random from nodeIds / nodeTag); `from` takes the item from a character first
@@ -365,6 +372,16 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.object({ type: z.literal('formula'), formula: z.string() }),
     z.object({ type: z.literal('knowsLore'), loreId: Id }),
     z.object({ type: z.literal('hasMoney'), target: TargetSchema, currencyId: Id, min: num, quantifier: quant }),
+    z.object({
+      type: z.literal('itemTagCount'),
+      target: TargetSchema,
+      tagId: Id,
+      op: Cmp,
+      value: num,
+      mode: z.enum(['sum', 'each']).optional(),
+      quantifier: quant,
+    }),
+    z.object({ type: z.literal('loreCount'), category: optStr, op: Cmp, value: num }),
   ]),
 )
 
@@ -454,6 +471,7 @@ export const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
     z.object({ ...effectBase, type: z.literal('teleport'), target: TargetSchema, nodeId: Id }),
     z.object({ ...effectBase, type: z.literal('giveMoney'), target: TargetSchema, currencyId: Id, amount: AmountSchema }),
     z.object({ ...effectBase, type: z.literal('takeMoney'), target: TargetSchema, currencyId: Id, amount: AmountSchema }),
+    z.object({ ...effectBase, type: z.literal('removeTaggedItems'), target: TargetSchema, tagId: Id, qty: AmountSchema }),
     z.object({
       ...effectBase,
       type: z.literal('placeThing'),

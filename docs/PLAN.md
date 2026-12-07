@@ -5,7 +5,7 @@
 > **Engine status (Dec 7):** the whole runtime engine is implemented and tested (54 tests): every E-*, F-*, ED-13 and ED-14 ticket is done,
 > including features added after the first plan: **beats/slides**, **explore choices + `$stay`**, **once-only choices**, **gate display modes (incl. try-and-fail)**,
 > **triggers** (DoTs, room hazards, global rules, tag decay), **lore** (journal, readable notes, scatter), **teleport / placeThing**, **currencies + shops**,
-> **DM physical dice entry**. Remaining non-UI work: **V-01..V-03 validation** (`src/engine/validate.ts` outline). Everything else is UI. Public engine API: `src/engine/index.ts`.
+> **DM physical dice entry**. Validation (V-01..V-03) is done too, plus `walk.ts` (`findUsages` for the editor), a fuzz test and coverage thresholds. **Everything left is UI.** Testing rules: `docs/TESTING.md`. Public engine API: `src/engine/index.ts`.
 > Behavior reference: `src/engine/scenarios.test.ts` (read it before building UI; it shows how every feature is driven).
 
 Read `AGENTS.md` first. Do tickets **in order**. Each ticket: read the listed files' outline comments, implement,
@@ -115,7 +115,7 @@ Milestones:
 - [x] **E-22 DM actions & permissions.** Files: `engine/applyAction.ts` (dmForceRoll, dmJump, dmEditState, dmSetMode, DM bypass of takenBy/gates with 'override' logs), `engine/permissions.ts`.
   Tests: each DM action; non-DM rejected; bypass logged.
 
-- [ ] **ED-08 Library: stats & tags.** CRUD tables; system tags read-only; tag kind/scopes/hasValue; "find usages" + delete-in-use warning come later (add them in V-01 once `walkLogic` exists; for now deleting asks a plain confirm).
+- [ ] **ED-08 Library: stats & tags.** CRUD tables; system tags read-only; tag kind/scopes/hasValue; "find usages" + delete-in-use warning via `findUsages()` from `src/engine/walk.ts`.
 
 - [ ] **ED-09 Library: classes, characters, items, enemies.** Forms incl. passive modifiers, consumable, onUse (uses ED-11 once available, JSON textarea before), starting items/tags.
 
@@ -179,12 +179,13 @@ Milestones:
 
 - [ ] **ED-21 Play from here.** Right-click node → "Play from here": dialog to set seed, party state (HP, items, tags, game tags) → opens player with `createRun({ startNodeId, stateOverrides, seed })`.
 
-- [ ] **V-01 Graph checks.** Files: `engine/validate.ts` (+ `engine/walk.ts` generic `walkLogic`). noStart/multipleStarts/unreachable/cannotFinish/deadEnd/trappedLoop with the edge rules in the outline.
+- [x] **V-01 Graph checks.** Files: `engine/validate.ts` (+ `engine/walk.ts` generic `walkLogic`). noStart/multipleStarts/unreachable/cannotFinish/deadEnd/trappedLoop with the edge rules in the outline.
   Tests: one tiny adventure per problem; both samples produce zero errors.
 
-- [ ] **V-02 Reference checks.** brokenRef, returnOutsideEncounter, internalEffect, badFormula, chooseInCondition, unbound ref.
+- [x] **V-02 Reference checks.** brokenRef, returnOutsideEncounter, internalEffect, badFormula, chooseInCondition, unbound ref.
   Tests: one case each.
 
+- [ ] **QA-01 Test tooling for UI.** Add React Testing Library + jsdom (component tests) and Playwright (E2E) per `docs/TESTING.md` §3; one passing example of each; E2E job on main only.
 - [ ] **ED-15 Problems panel.** Files: `src/editor/ProblemsPanel.tsx`. Debounced (300 ms) validation, count badge in top bar, click → select & center node, canvas outlines nodes with errors (red) / warnings (amber). Tooltip noting checks are structural only (gates ignored).
 
 **Milestone M3:** Kaden can author a full campaign (characters, items, tags, gates, odds, logic via the wizard) and the problems panel catches broken paths.
@@ -221,7 +222,7 @@ Milestones:
 
 - [ ] **DSP-02 Display polish.** Fade transition between scenes; "roll" animation (number ticking to the result + success/fail flash) when a roll log entry arrives; dramatic ending screen per ending kind; fullscreen button; hide cursor after inactivity.
 
-- [ ] **V-03 Quality warnings.** emptyBranch, zeroWeights, badChanceRange, tagScope, healthDisabled, targetedReactionNotBlock.
+- [x] **V-03 Quality warnings.** emptyBranch, zeroWeights, badChanceRange, tagScope, healthDisabled, targetedReactionNotBlock.
 
 - [ ] **DM-06 Confirm targets (optional setting).** When on, random/best/etc. target picks become a confirm prompt the DM can change before they apply (implement as converting select → choose with `by: 'dm'` and preselected candidates in the UI; engine change limited to a run-level flag `dmConfirmTargets` → add optional field to RunState v1).
 

@@ -4,7 +4,7 @@
 import type { Cmp, Condition, Target } from '../schema'
 import type { EngineContext } from './context'
 import { evalFormula } from './formula/env'
-import { effectiveStat, getTagValue, hp, inventoryOf, moneyOf, type TagHolder } from './state'
+import { effectiveStat, getTagValue, hp, inventoryOf, loreCount, moneyOf, taggedItemCount, taggedItemTotal, type TagHolder } from './state'
 import { resolveTarget, type Scope } from './targets'
 
 export function compare(a: number, op: Cmp, b: number): boolean {
@@ -114,6 +114,19 @@ export function evaluate(ctx: EngineContext, cond: Condition | undefined, scope:
         const id = charId(h)
         return !!id && (moneyOf(ctx, id)[cond.currencyId] ?? 0) >= cond.min
       })
+    case 'itemTagCount': {
+      if (cond.mode === 'each') {
+        return quantified(ctx, cond, scope, (h) => {
+          const id = charId(h)
+          return !!id && compare(taggedItemCount(ctx, id, cond.tagId), cond.op, cond.value)
+        })
+      }
+      const r = resolveTarget(ctx, cond.target, scope, { purpose: 'condition' })
+      const ids = r.kind === 'characters' ? r.ids : []
+      return compare(taggedItemTotal(ctx, ids, cond.tagId), cond.op, cond.value)
+    }
+    case 'loreCount':
+      return compare(loreCount(ctx, cond.category), cond.op, cond.value)
   }
 }
 
@@ -225,6 +238,10 @@ export function describeCondition(cond: Condition, names: NameLookup): string {
       return `the party knows "${names('lore', cond.loreId)}"`
     case 'hasMoney':
       return `${tgt(cond.target)} has ${cond.min} ${names('currency', cond.currencyId)}`
+    case 'itemTagCount':
+      return `${tgt(cond.target)} ${cond.mode === 'each' ? 'each have' : 'have'} ${OP_WORDS[cond.op]} ${cond.value} ${names('tag', cond.tagId)} items`
+    case 'loreCount':
+      return `${cond.category ? `${cond.category} lore` : 'lore'} found ${OP_WORDS[cond.op]} ${cond.value}`
   }
 }
 

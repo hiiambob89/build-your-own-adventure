@@ -10,7 +10,7 @@
  *   amount  (reaction modifyAmount only; pass extras.amount)
  */
 import type { EngineContext } from '../context'
-import { activeGroup, effectiveStat, getTagValue, hp, inventoryOf, isDead, livingMembers, moneyOf, partyOrder } from '../state'
+import { activeGroup, effectiveStat, getTagValue, hp, inventoryOf, isDead, livingMembers, loreCount, moneyOf, partyOrder, taggedItemCount, taggedItemTotal } from '../state'
 import type { Scope } from '../targets'
 import { evaluateFormula, type FormulaEnv } from './index'
 
@@ -38,6 +38,7 @@ function charField(ctx: EngineContext, id: string | undefined, field: string | u
   if (field === 'alive') return isDead(ctx, id) ? 0 : 1
   if (field === 'items') return rest[0] ? (inventoryOf(ctx, id)[rest[0]] ?? 0) : undefined
   if (field === 'money') return rest[0] ? (moneyOf(ctx, id)[rest[0]] ?? 0) : undefined
+  if (field === 'tagged') return rest[0] ? taggedItemCount(ctx, id, rest[0]) : undefined
   if (ctx.idx.stats.has(field)) return effectiveStat(ctx, id, field)
   if (ctx.idx.tags.has(field)) return getTagValue(ctx, { scope: 'character', id }, field) ?? 0
   return undefined
@@ -66,6 +67,13 @@ export function makeEnv(ctx: EngineContext, scope: Scope, extras: { amount?: num
       }
       if (root === 'actors' && field === 'count') return ctx.state.currentActorIds.length
       if ((root === 'group' || root === 'party') && field === 'count') return membersOf(ctx, root, false).length
+      if (root === 'lore') {
+        if (field === 'count' || field === undefined) return loreCount(ctx)
+        return loreCount(ctx, [field, ...rest].join('.').replace(/-/g, ' '))
+      }
+      if ((root === 'party' || root === 'group' || root === 'actors') && field === 'tagged' && rest[0]) {
+        return taggedItemTotal(ctx, membersOf(ctx, root, false), rest[0])
+      }
       if (root === 'party' && field === 'money' && rest[0]) {
         if (ctx.idx.adventure.settings.inventoryMode === 'shared') return ctx.state.sharedMoney?.[rest[0]] ?? 0
         return Object.values(ctx.state.characters).reduce((a, c) => a + (c.money?.[rest[0]] ?? 0), 0)

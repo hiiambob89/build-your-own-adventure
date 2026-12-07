@@ -6,7 +6,7 @@ When the spec and the code in `src/schema/` disagree, **the code in `src/schema/
 ## Workflow
 1. Do ONE ticket at a time, in order unless the ticket says otherwise. The ticket id goes in the commit message: `E-06: evaluate conditions`.
 2. Read the ticket, its "Files" list, and the outline comments in those files BEFORE writing code. The outlines are the design; follow them.
-3. Write the tests listed in the ticket. A ticket is done only when `npm test`, `npm run typecheck` and `npm run build` all pass.
+3. Write the tests listed in the ticket, following **`docs/TESTING.md`**. A ticket is done only when **`npm run check`** passes (typecheck + all tests + coverage thresholds + build).
 4. If a ticket is ambiguous or seems wrong, do NOT invent a design. Write the question at the bottom of `docs/QUESTIONS.md` and pick the most conservative option, then continue.
 5. Never mark a ticket done with failing or skipped tests. Never delete or weaken an existing test to make something pass.
 6. Tick the box for the ticket in `docs/PLAN.md` when it's done.
@@ -30,6 +30,11 @@ When the spec and the code in `src/schema/` disagree, **the code in `src/schema/
 - Tests: Vitest, colocated as `*.test.ts`. Engine tests use fixed seeds and the sample adventures in `src/templates/samples/`.
 - Keep user-facing text plain and short. Log messages are full sentences readable by players ("Mira takes 4 damage (10 → 6).").
 
+## Testing
+Read `docs/TESTING.md` before your first ticket. Key points: the engine is the game, so `src/engine/scenarios.test.ts` is the behavior reference;
+`fuzz.test.ts` must stay green (it plays hundreds of random games and checks invariants); new logic types must be added to `coverage.test.ts`,
+`walk.ts`, and the fuzzer; coverage thresholds only go up.
+
 ## Commands
-- `npm run dev` · `npm test` · `npm run typecheck` · `npm run build`
+- `npm run dev` · `npm test` · `npm run test:coverage` · `npm run typecheck` · `npm run build` · **`npm run check`** (all of it)
 - Deploy: push to `main` → GitHub Actions builds and publishes to GitHub Pages (enable Pages → Source: GitHub Actions in repo settings).

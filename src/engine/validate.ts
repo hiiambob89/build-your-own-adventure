@@ -1,67 +1,396 @@
 /**
- * Structural validation of an adventure for the editor's problems panel. Ticket V-01..V-03.
- * Pure function of the Adventure; no RunState.
+ * Structural validation of an adventure for the editor's problems panel.
+ * Pure function of the Adventure; no RunState. Checks are STRUCTURAL: gates and odds are ignored
+ * (a locked path counts as a path).
  */
-import type { Adventure } from '../schema'
+import { INTERNAL_EFFECT_TYPES, type Adventure, type Effect, type StoryNode } from '../schema'
+import { checkFormula } from './formula'
+import { walkAdventure, walkEffects, type RefKind, type WalkCtx } from './walk'
+
+export type ProblemCode =
+  | 'noStart'
+  | 'multipleStarts'
+  | 'unreachable'
+  | 'cannotFinish'
+  | 'deadEnd'
+  | 'trappedLoop'
+  | 'brokenRef'
+  | 'returnOutsideEncounter'
+  | 'internalEffect'
+  | 'badFormula'
+  | 'badPlaceholder'
+  | 'chooseInCondition'
+  | 'unboundRef'
+  | 'emptyBranch'
+  | 'zeroWeights'
+  | 'badChanceRange'
+  | 'tagScope'
+  | 'healthDisabled'
+  | 'targetedReactionNotBlock'
+  | 'beatOutOfRange'
+  | 'noPrice'
+  | 'unusedPool'
+  | 'duplicateId'
 
 export interface Problem {
   severity: 'error' | 'warning'
-  code:
-    | 'noStart'
-    | 'multipleStarts'
-    | 'unreachable'
-    | 'cannotFinish'
-    | 'deadEnd'
-    | 'trappedLoop'
-    | 'brokenRef'
-    | 'returnOutsideEncounter'
-    | 'internalEffect'
-    | 'badFormula'
-    | 'chooseInCondition'
-    | 'emptyBranch'
-    | 'zeroWeights'
-    | 'badChanceRange'
-    | 'tagScope'
-    | 'healthDisabled'
-    | 'targetedReactionNotBlock'
+  code: ProblemCode
   message: string
   nodeId?: string
   choiceId?: string
-  path?: string // e.g. "nodes[3].choices[0].effects[2].then[0]"
+  path?: string
 }
 
-/**
- * OUTLINE
- * GRAPH (V-01). Nodes = adventure.nodes ∪ every pool entry node.
- * Edges from each choice: goto.to; check success/failure .to; weighted outcomes .to;
- *   encounterRoll → edge to every entry node of that pool; effects containing gotoNode/endGame/triggerEncounter
- *   (walk nested if/random/roll) → edges to those nodes / pool entry nodes. Same for node.onEnter effects.
- * '$return' edges: from an encounter entry node, '$return' → connect to every target of every choice that can
- *   insert that entry's pool (approximation; document it in the panel tooltip).
- * Checks:
- *   noStart / multipleStarts — exactly one 'start' node among adventure.nodes
- *   unreachable — BFS from start
- *   cannotFinish — reverse BFS from all 'ending' nodes (and gameOverNodeId); unvisited, non-ending → flag
- *   deadEnd — non-ending node with zero choices (and no onEnter gotoNode/endGame)
- *   trappedLoop — Tarjan SCC; SCC (size>1 or self-loop) with no edge leaving it and no ending inside
- * REFERENCES (V-02). Walk every Condition/Effect/Target/Amount/Modifier/Chance/Reaction recursively (write ONE
- *   generic walker `walkLogic(adventure, visitor)` — the editor reuses it for find-usages and rename):
- *   unknown node/item/tag/stat/class/character/enemy/pool/entry ids → brokenRef
- *   '$return' in a non-encounter node → returnOutsideEncounter
- *   any '__*' effect type in an adventure → internalEffect (error)
- *   formulas → checkFormula → badFormula
- *   'choose' target inside a Condition → chooseInCondition (error)
- *   'ref' targets with no earlier `as` of that name in the same chain → brokenRef (warning)
- * QUALITY (V-03). if with empty then AND no else → emptyBranch (warning); random/weighted all weights 0 →
- *   zeroWeights; chance min > max → badChanceRange; tag used on a scope not in TagDef.scopes → tagScope;
- *   damage/heal/revive/percentOf/health condition while healthEnabled false → healthDisabled (warning);
- *   reaction on:'targeted' with do ≠ block → targetedReactionNotBlock (warning).
- * NEWER FEATURES to cover too: '$stay' targets are fine anywhere (no edge); beats' effects/showIf and
- *   triggers (adventure/node/entry/tag/item/class) are walked like other logic; lore/currency/shop ids in
- *   revealLore/knowsLore/giveMoney/takeMoney/hasMoney/placeThing/shopId/scatter/readable are reference-checked;
- *   choice.fromBeat > node.beats.length → warning; a node whose every choice has fromBeat > beats count → deadEnd.
- * Sort: errors first, then by node title.
- */
-export function validateAdventure(_adventure: Adventure): Problem[] {
-  throw new Error('Not implemented yet (ticket V-01)')
+const CHAR_ROOTS = new Set(['acting', 'initiator', 'self', 'source'])
+
+/** Every node: main nodes + encounter entry nodes. */
+function allNodes(adv: Adventure): { node: StoryNode; entry?: { poolId: string; entryId: string } }[] {
+  return [
+    ...adv.nodes.map((node) => ({ node })),
+    ...adv.pools.flatMap((p) => p.entries.map((e) => ({ node: e.node, entry: { poolId: p.id, entryId: e.id } }))),
+  ]
+}
+
+/** Node ids reachable by story-moving effects in a chain (gotoNode / endGame / teleport) + pools triggered. */
+function chainExits(effects: Effect[] | undefined): { nodes: string[]; pools: string[]; entries: string[] } {
+  const out = { nodes: [] as string[], pools: [] as string[], entries: [] as string[] }
+  walkEffects(effects, { path: '', inEncounterNode: false, bindings: new Set(), where: '' }, {
+    effect(e) {
+      if (e.type === 'gotoNode' || e.type === 'teleport') out.nodes.push(e.nodeId)
+      if (e.type === 'endGame' && e.endingNodeId) out.nodes.push(e.endingNodeId)
+      if (e.type === 'triggerEncounter') {
+        if (e.poolId) out.pools.push(e.poolId)
+        if (e.entryId) out.entries.push(e.entryId)
+      }
+    },
+  })
+  return out
+}
+
+export interface Graph {
+  edges: Map<string, Set<string>>
+  /** nodes that can be reached from anywhere (global/tag/item/class trigger gotos, game-over node) */
+  globalTargets: Set<string>
+}
+
+/** Build the structural story graph (exported for the editor's path highlighting). */
+export function buildGraph(adv: Adventure): Graph {
+  const edges = new Map<string, Set<string>>()
+  const add = (a: string, b: string) => {
+    if (!edges.has(a)) edges.set(a, new Set())
+    edges.get(a)!.add(b)
+  }
+  const poolNodes = new Map(adv.pools.map((p) => [p.id, p.entries.map((e) => e.node.id)]))
+  const entryNode = new Map(adv.pools.flatMap((p) => p.entries.map((e) => [e.id, e.node.id] as const)))
+  const entryPool = new Map(adv.pools.flatMap((p) => p.entries.map((e) => [e.node.id, p.id] as const)))
+  // who can insert each pool, and the normal targets of those choices (for '$return' edges)
+  const returnTargets = new Map<string, Set<string>>()
+  const all = allNodes(adv)
+  for (const { node } of all) edges.set(node.id, edges.get(node.id) ?? new Set())
+
+  const linkExits = (from: string, x: ReturnType<typeof chainExits>, returnTo?: string[]) => {
+    x.nodes.forEach((n) => add(from, n))
+    for (const p of x.pools) {
+      for (const n of poolNodes.get(p) ?? []) add(from, n)
+      for (const r of returnTo ?? [from]) (returnTargets.get(p) ?? returnTargets.set(p, new Set()).get(p)!).add(r)
+    }
+    for (const e of x.entries) {
+      const n = entryNode.get(e)
+      if (n) add(from, n)
+    }
+  }
+  for (const { node } of all) {
+    linkExits(node.id, chainExits(node.onEnter))
+    for (const b of node.beats ?? []) linkExits(node.id, chainExits(b.effects))
+    for (const t of node.triggers ?? []) linkExits(node.id, chainExits(t.effects))
+    for (const ch of node.choices) {
+      const r = ch.resolution
+      const outs = r.type === 'goto' ? [{ to: r.to }] : r.type === 'check' ? [r.success, r.failure] : r.outcomes
+      const targets = outs.map((o) => (o.to === '$stay' ? node.id : o.to)).filter((t) => t !== '$return')
+      for (const o of outs) {
+        if (o.to !== '$stay' && o.to !== '$return') add(node.id, o.to)
+        if ('effects' in o) linkExits(node.id, chainExits(o.effects), targets)
+      }
+      if (ch.gateFailOutcome && ch.gateFailOutcome.to !== '$stay' && ch.gateFailOutcome.to !== '$return') add(node.id, ch.gateFailOutcome.to)
+      linkExits(node.id, chainExits(ch.effects), targets)
+      if (ch.encounterRoll) {
+        for (const n of poolNodes.get(ch.encounterRoll.poolId) ?? []) add(node.id, n)
+        const set = returnTargets.get(ch.encounterRoll.poolId) ?? returnTargets.set(ch.encounterRoll.poolId, new Set()).get(ch.encounterRoll.poolId)!
+        for (const t of targets) set.add(t)
+      }
+    }
+  }
+  // '$return' from an encounter node → every place its pool can return to
+  for (const { node, entry } of all) {
+    if (!entry) continue
+    const usesReturn = node.choices.some((ch) => {
+      const r = ch.resolution
+      const outs = r.type === 'goto' ? [{ to: r.to }] : r.type === 'check' ? [r.success, r.failure] : r.outcomes
+      return outs.some((o) => o.to === '$return') || ch.gateFailOutcome?.to === '$return'
+    })
+    if (usesReturn) for (const t of returnTargets.get(entryPool.get(node.id)!) ?? []) add(node.id, t)
+  }
+  const globalTargets = new Set<string>()
+  const globalChains = [
+    ...(adv.triggers ?? []).map((t) => t.effects),
+    ...adv.tags.flatMap((t) => [...(t.triggers ?? []).map((x) => x.effects), ...(t.reactions ?? []).map((r) => (r.do.type === 'effects' ? r.do.effects : []))]),
+    ...adv.items.flatMap((i) => [i.onUse ?? [], ...(i.triggers ?? []).map((x) => x.effects), ...(i.reactions ?? []).map((r) => (r.do.type === 'effects' ? r.do.effects : []))]),
+    ...adv.classes.flatMap((c) => [...(c.triggers ?? []).map((x) => x.effects), ...(c.reactions ?? []).map((r) => (r.do.type === 'effects' ? r.do.effects : []))]),
+  ]
+  for (const ch of globalChains) {
+    const x = chainExits(ch)
+    x.nodes.forEach((n) => globalTargets.add(n))
+    x.pools.forEach((p) => (poolNodes.get(p) ?? []).forEach((n) => globalTargets.add(n)))
+  }
+  if (adv.settings.gameOverNodeId && adv.settings.healthEnabled) globalTargets.add(adv.settings.gameOverNodeId)
+  return { edges, globalTargets }
+}
+
+/** Tarjan's strongly connected components. */
+function tarjan(nodes: string[], edges: Map<string, Set<string>>): string[][] {
+  let index = 0
+  const idx = new Map<string, number>()
+  const low = new Map<string, number>()
+  const onStack = new Set<string>()
+  const stack: string[] = []
+  const out: string[][] = []
+  const strong = (v: string) => {
+    idx.set(v, index)
+    low.set(v, index)
+    index++
+    stack.push(v)
+    onStack.add(v)
+    for (const w of edges.get(v) ?? []) {
+      if (!idx.has(w)) {
+        strong(w)
+        low.set(v, Math.min(low.get(v)!, low.get(w)!))
+      } else if (onStack.has(w)) low.set(v, Math.min(low.get(v)!, idx.get(w)!))
+    }
+    if (low.get(v) === idx.get(v)) {
+      const comp: string[] = []
+      let w: string
+      do {
+        w = stack.pop()!
+        onStack.delete(w)
+        comp.push(w)
+      } while (w !== v)
+      out.push(comp)
+    }
+  }
+  for (const n of nodes) if (!idx.has(n)) strong(n)
+  return out
+}
+
+export function validateAdventure(adv: Adventure): Problem[] {
+  const problems: Problem[] = []
+  const push = (p: Problem) => problems.push(p)
+  const all = allNodes(adv)
+  const byId = new Map(all.map((x) => [x.node.id, x]))
+  const title = (id: string) => byId.get(id)?.node.title ?? id
+  const isEnding = (id: string) => byId.get(id)?.node.type === 'ending'
+
+  // ---- ids
+  const seen = new Map<string, string>()
+  const idCheck = (kind: string, id: string) => {
+    const k = `${kind}:${id}`
+    if (seen.has(k)) push({ severity: 'error', code: 'duplicateId', message: `Two ${kind}s share the id "${id}".` })
+    seen.set(k, id)
+  }
+  all.forEach((x) => idCheck('scene', x.node.id))
+  all.forEach((x) => x.node.choices.forEach((c) => idCheck('choice', c.id)))
+  adv.items.forEach((i) => idCheck('item', i.id))
+  adv.tags.forEach((t) => idCheck('tag', t.id))
+  adv.stats.forEach((s) => idCheck('stat', s.id))
+
+  // ---- start
+  const starts = adv.nodes.filter((n) => n.type === 'start')
+  if (starts.length === 0) push({ severity: 'error', code: 'noStart', message: 'There is no start scene.' })
+  if (starts.length > 1) for (const s of starts.slice(1)) push({ severity: 'error', code: 'multipleStarts', message: `More than one start scene ("${s.title}").`, nodeId: s.id })
+
+  // ---- graph
+  const g = buildGraph(adv)
+  const reach = new Set<string>()
+  const queue = [...starts.map((s) => s.id), ...g.globalTargets]
+  while (queue.length) {
+    const n = queue.shift()!
+    if (reach.has(n) || !byId.has(n)) continue
+    reach.add(n)
+    for (const m of g.edges.get(n) ?? []) queue.push(m)
+  }
+  if (starts.length) {
+    for (const { node, entry } of all) {
+      if (reach.has(node.id)) continue
+      if (entry) continue // reported as unusedPool below
+      push({ severity: 'warning', code: 'unreachable', message: `"${node.title}" can't be reached from the start.`, nodeId: node.id })
+    }
+  }
+  for (const p of adv.pools) {
+    const used = p.entries.some((e) => reach.has(e.node.id))
+    if (!used && p.entries.length) push({ severity: 'warning', code: 'unusedPool', message: `Encounter pool "${p.name}" is never used.` })
+  }
+  // reverse reachability from endings
+  const rev = new Map<string, Set<string>>()
+  for (const [a, bs] of g.edges) for (const b of bs) (rev.get(b) ?? rev.set(b, new Set()).get(b)!).add(a)
+  const canFinish = new Set<string>()
+  const rq = all.filter((x) => x.node.type === 'ending').map((x) => x.node.id)
+  while (rq.length) {
+    const n = rq.shift()!
+    if (canFinish.has(n)) continue
+    canFinish.add(n)
+    for (const m of rev.get(n) ?? []) rq.push(m)
+  }
+  const hasEnding = all.some((x) => x.node.type === 'ending')
+  if (!hasEnding && adv.nodes.length) push({ severity: 'warning', code: 'cannotFinish', message: 'The adventure has no ending scene.' })
+  // dead ends
+  const deadEnds = new Set<string>()
+  for (const { node } of all) {
+    if (node.type === 'ending') continue
+    const exits = chainExits([...(node.onEnter ?? []), ...(node.beats ?? []).flatMap((b) => b.effects ?? [])])
+    const beats = node.beats?.length ?? 0
+    const usable = node.choices.filter((c) => (c.fromBeat ?? beats) <= beats)
+    if (usable.length === 0 && exits.nodes.length === 0) {
+      deadEnds.add(node.id)
+      push({ severity: 'error', code: 'deadEnd', message: `"${node.title}" has no way forward (no choices and it isn't an ending).`, nodeId: node.id })
+    }
+  }
+  if (hasEnding) {
+    for (const { node } of all) {
+      if (node.type === 'ending' || canFinish.has(node.id) || deadEnds.has(node.id) || !reach.has(node.id)) continue
+      push({ severity: 'warning', code: 'cannotFinish', message: `No path from "${node.title}" leads to an ending.`, nodeId: node.id })
+    }
+  }
+  // trapped loops
+  for (const comp of tarjan([...byId.keys()], g.edges)) {
+    const set = new Set(comp)
+    const selfLoop = comp.length === 1 && (g.edges.get(comp[0])?.has(comp[0]) ?? false)
+    if (comp.length < 2 && !selfLoop) continue
+    if (comp.some(isEnding)) continue
+    const leaves = comp.some((n) => [...(g.edges.get(n) ?? [])].some((m) => !set.has(m)))
+    if (!leaves && comp.some((n) => reach.has(n)))
+      push({
+        severity: 'error',
+        code: 'trappedLoop',
+        message: `These scenes loop with no way out: ${comp.map(title).join(', ')}.`,
+        nodeId: comp[0],
+      })
+  }
+
+  // ---- references, formulas, logic quality
+  const known = {
+    node: new Set(all.map((x) => x.node.id)),
+    item: new Set(adv.items.map((x) => x.id)),
+    tag: new Set(adv.tags.map((x) => x.id)),
+    stat: new Set(adv.stats.map((x) => x.id)),
+    class: new Set(adv.classes.map((x) => x.id)),
+    character: new Set(adv.characters.map((x) => x.id)),
+    enemy: new Set(adv.enemies.map((x) => x.id)),
+    pool: new Set(adv.pools.map((x) => x.id)),
+    entry: new Set(adv.pools.flatMap((p) => p.entries.map((e) => e.id))),
+    lore: new Set((adv.lore ?? []).map((x) => x.id)),
+    currency: new Set((adv.currencies ?? []).map((x) => x.id)),
+    shop: new Set((adv.shops ?? []).map((x) => x.id)),
+  } satisfies Record<RefKind, Set<string>>
+  const tagDefs = new Map(adv.tags.map((t) => [t.id, t]))
+  const health = adv.settings.healthEnabled
+  const loc = (c: WalkCtx) => ({ nodeId: c.nodeId, choiceId: c.choiceId, path: c.path })
+  const formulaNames = (c: WalkCtx) => ({
+    stats: [...known.stat],
+    tags: [...known.tag],
+    items: [...known.item],
+    enemies: [...known.enemy],
+    currencies: [...known.currency],
+    bindings: [...c.bindings],
+  })
+
+  walkAdventure(adv, {
+    ref(kind, id, c) {
+      if (!known[kind].has(id)) push({ severity: 'error', code: 'brokenRef', message: `${c.where}: unknown ${kind} "${id}".`, ...loc(c) })
+    },
+    nodeTarget(to, c) {
+      if (to === '$return' && !c.inEncounterNode)
+        push({ severity: 'error', code: 'returnOutsideEncounter', message: `${c.where}: "Return to the path" only works inside an encounter.`, ...loc(c) })
+      else if (to !== '$return' && to !== '$stay' && !known.node.has(to))
+        push({ severity: 'error', code: 'brokenRef', message: `${c.where}: leads to a missing scene "${to}".`, ...loc(c) })
+    },
+    effect(e, c) {
+      if ((INTERNAL_EFFECT_TYPES as readonly string[]).includes(e.type))
+        push({ severity: 'error', code: 'internalEffect', message: `${c.where}: internal effect "${e.type}" can't be authored.`, ...loc(c) })
+      if (e.type === 'if' && e.then.length === 0 && !(e.else?.length))
+        push({ severity: 'warning', code: 'emptyBranch', message: `${c.where}: an "if" block does nothing.`, ...loc(c) })
+      if (e.type === 'random' && e.options.every((o) => o.weight <= 0 && !o.modifiers?.length))
+        push({ severity: 'warning', code: 'zeroWeights', message: `${c.where}: every random option has zero weight.`, ...loc(c) })
+      if (!health && (e.type === 'damage' || e.type === 'heal' || e.type === 'revive'))
+        push({ severity: 'warning', code: 'healthDisabled', message: `${c.where}: ${e.type} does nothing while health is off.`, ...loc(c) })
+      if ((e.type === 'addTag' || e.type === 'removeTag' || e.type === 'modifyTag') && tagDefs.has(e.tagId)) {
+        const t = e.target
+        const scope =
+          t === 'game' ? 'game' : t === 'currentNode' || (typeof t === 'object' && t.type === 'node') ? 'node' : typeof t === 'object' && (t.type === 'encounterEntry' || t.type === 'pool') ? 'encounter' : 'character'
+        if (!tagDefs.get(e.tagId)!.scopes.includes(scope))
+          push({ severity: 'warning', code: 'tagScope', message: `${c.where}: tag "${tagDefs.get(e.tagId)!.name}" isn't meant for ${scope}s.`, ...loc(c) })
+      }
+    },
+    target(t, c, inCond) {
+      if (typeof t === 'object' && t.type === 'choose' && inCond)
+        push({ severity: 'error', code: 'chooseInCondition', message: `${c.where}: "let someone choose" can't be used inside a condition.`, ...loc(c) })
+      if (typeof t === 'object' && t.type === 'ref' && !c.bindings.has(t.name))
+        push({ severity: 'warning', code: 'unboundRef', message: `${c.where}: "${t.name}" isn't remembered earlier in this logic.`, ...loc(c) })
+    },
+    condition(cond, c) {
+      if (cond.type === 'health' && !health) push({ severity: 'warning', code: 'healthDisabled', message: `${c.where}: health check while health is off.`, ...loc(c) })
+    },
+    amount(a, c) {
+      if (!health && typeof a === 'object' && 'type' in a && a.type === 'percentOf')
+        push({ severity: 'warning', code: 'healthDisabled', message: `${c.where}: % of HP while health is off.`, ...loc(c) })
+    },
+    chance(ch, c) {
+      const min = ch.min ?? adv.settings.defaultChanceMin
+      const max = ch.max ?? adv.settings.defaultChanceMax
+      if (min > max) push({ severity: 'warning', code: 'badChanceRange', message: `${c.where}: odds minimum ${min}% is above maximum ${max}%.`, ...loc(c) })
+    },
+    formula(src, c) {
+      for (const p of checkFormula(src, formulaNames(c)))
+        push({ severity: 'error', code: 'badFormula', message: `${c.where}: formula "${src}": ${p.message} (at ${p.pos}).`, ...loc(c) })
+    },
+    text(src, c) {
+      for (const m of src.matchAll(/\{([^{}]+)\}/g)) {
+        const body = m[1].trim()
+        if (body.startsWith('=')) {
+          for (const p of checkFormula(body.slice(1).trim(), formulaNames(c)))
+            push({ severity: 'warning', code: 'badPlaceholder', message: `${c.where}: {${body}}: ${p.message}.`, ...loc(c) })
+          continue
+        }
+        const [root, field] = body.split('.')
+        if (root === 'enemies') {
+          if (field && !known.enemy.has(field)) push({ severity: 'warning', code: 'badPlaceholder', message: `${c.where}: unknown enemy in {${body}}.`, ...loc(c) })
+          continue
+        }
+        if (field === 'name' && (CHAR_ROOTS.has(root) || c.bindings.has(root))) continue
+        push({ severity: 'warning', code: 'badPlaceholder', message: `${c.where}: {${body}} won't be filled in.`, ...loc(c) })
+      }
+    },
+    reaction(r, c, owner) {
+      if (r.on === 'targeted' && r.do.type !== 'block')
+        push({ severity: 'warning', code: 'targetedReactionNotBlock', message: `${owner}: "${r.name}" on "targeted" only supports blocking.`, path: c.path })
+    },
+  })
+
+  // ---- per-node quality
+  for (const { node } of all) {
+    const beats = node.beats?.length ?? 0
+    for (const ch of node.choices) {
+      if (ch.fromBeat !== undefined && ch.fromBeat > beats)
+        push({ severity: 'warning', code: 'beatOutOfRange', message: `Choice "${ch.label}" waits for beat ${ch.fromBeat}, but "${node.title}" only has ${beats}.`, nodeId: node.id, choiceId: ch.id })
+      if (ch.resolution.type === 'weighted' && ch.resolution.outcomes.every((o) => o.weight <= 0 && !o.modifiers?.length))
+        push({ severity: 'warning', code: 'zeroWeights', message: `Choice "${ch.label}": every outcome has zero weight.`, nodeId: node.id, choiceId: ch.id })
+    }
+  }
+  for (const s of adv.shops ?? []) {
+    for (const l of s.stock) {
+      if (!l.price && !adv.items.find((i) => i.id === l.itemId)?.value)
+        push({ severity: 'warning', code: 'noPrice', message: `Shop "${s.name}": "${adv.items.find((i) => i.id === l.itemId)?.name ?? l.itemId}" has no price.` })
+    }
+  }
+
+  const rank = (p: Problem) => (p.severity === 'error' ? 0 : 1)
+  return problems.sort((a, b) => rank(a) - rank(b) || (a.nodeId ? title(a.nodeId) : '').localeCompare(b.nodeId ? title(b.nodeId) : ''))
 }

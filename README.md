@@ -7,11 +7,12 @@ reactions, party splitting, death and ghosts. Static site on GitHub Pages; LAN m
 - Product spec: [docs/SPEC.md](docs/SPEC.md)
 - Build plan / tickets: [docs/PLAN.md](docs/PLAN.md)
 - Rules for AI agents: [AGENTS.md](AGENTS.md)
+- Testing guide: [docs/TESTING.md](docs/TESTING.md)
 
 ## Status
-Schema, load/migrate pipeline and the full game engine are implemented and tested (54 tests), plus
-two sample adventures (the showcase exercises every feature) and the Pages deploy workflow.
-Next: UI tickets in docs/PLAN.md (start at P-01), and V-01..V-03 validation.
+Schema, load/migrate pipeline, the full game engine and validation are implemented and tested
+(79 tests incl. a 350-game fuzz test, coverage-gated), plus two sample adventures and the Pages deploy workflow.
+Next: UI tickets in docs/PLAN.md (start at P-01). Testing rules: docs/TESTING.md.
 
 ## Develop
 ```

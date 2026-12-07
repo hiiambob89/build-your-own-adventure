@@ -405,6 +405,27 @@ export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): 
     case 'revealLore':
       revealLore(ctx, e.loreId, e.show ?? true)
       return 'next'
+    case 'removeTaggedItems': {
+      const r = resolveTarget(ctx, e.target, scope, { purpose: 'effect', answer: frame.answer })
+      if (r.kind === 'needsInput') return pauseForInput(ctx, r)
+      delete frame.answer
+      let ids = r.kind === 'characters' ? r.ids : []
+      if (ctx.idx.adventure.settings.inventoryMode === 'shared') ids = ids.slice(0, 1)
+      if (e.as) frame.bindings[e.as] = ids
+      let left = evalAmount(ctx, e.qty, scope)
+      const taken: string[] = []
+      for (const id of ids) {
+        for (const [itemId, qty] of Object.entries({ ...inventoryOf(ctx, id) })) {
+          if (left <= 0) break
+          if (qty <= 0 || !ctx.idx.items.get(itemId)?.tags.some((t) => t.tagId === e.tagId)) continue
+          const d = -changeItem(ctx, id, itemId, -Math.min(qty, left))
+          left -= d
+          if (d) taken.push(`${d}× ${itemName(ctx, itemId)} from ${characterName(ctx, id)}`)
+        }
+      }
+      log(ctx, { kind: 'effect', message: taken.length ? `Spent ${taken.join(', ')}.` : `No ${tagName(ctx, e.tagId)} items to spend.` })
+      return 'next'
+    }
     case 'giveMoney':
     case 'takeMoney': {
       const r = resolveTarget(ctx, e.target, scope, { purpose: 'effect', answer: frame.answer })
@@ -572,6 +593,8 @@ export function summarizeEffect(e: Effect, n: NameLookup): string {
       return 'end the adventure'
     case 'revealLore':
       return `reveal "${n('lore', e.loreId)}"`
+    case 'removeTaggedItems':
+      return `spend ${amountText(e.qty)} ${n('tag', e.tagId)} items from ${who(e.target)}`
     case 'giveMoney':
       return `give ${amountText(e.amount)} ${n('currency', e.currencyId)} to ${who(e.target)}`
     case 'takeMoney':

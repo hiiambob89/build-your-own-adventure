@@ -227,3 +227,26 @@ export function currencyLabel(ctx: EngineContext, currencyId: string, amount: nu
   const c = ctx.idx.adventure.currencies?.find((x) => x.id === currencyId)
   return c?.symbol ? `${amount}${c.symbol}` : `${amount} ${c?.name ?? currencyId}`
 }
+
+/** Number of items (qty-weighted) carrying an item tag in a character's effective inventory. */
+export function taggedItemCount(ctx: EngineContext, characterId: string, tagId: string): number {
+  let n = 0
+  for (const [itemId, qty] of Object.entries(inventoryOf(ctx, characterId))) {
+    if (qty > 0 && ctx.idx.items.get(itemId)?.tags.some((t) => t.tagId === tagId)) n += qty
+  }
+  return n
+}
+
+/** Sum over characters, counting the shared inventory only once. */
+export function taggedItemTotal(ctx: EngineContext, characterIds: string[], tagId: string): number {
+  if (ctx.idx.adventure.settings.inventoryMode === 'shared') return characterIds.length ? taggedItemCount(ctx, characterIds[0], tagId) : 0
+  return characterIds.reduce((a, id) => a + taggedItemCount(ctx, id, tagId), 0)
+}
+
+/** Discovered lore count, optionally one category (case-insensitive). */
+export function loreCount(ctx: EngineContext, category?: string): number {
+  const found = ctx.state.discoveredLore ?? []
+  if (!category) return found.length
+  const want = category.toLowerCase()
+  return found.filter((id) => ctx.idx.adventure.lore?.find((l) => l.id === id)?.category?.toLowerCase() === want).length
+}
