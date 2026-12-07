@@ -596,7 +596,7 @@
             "id": "enc-wolves",
             "type": "encounter",
             "title": "Wolf pack",
-            "text": "{enemies.wolf} wolves circle the party.",
+            "text": "Wolves circle the party ({enemies.wolf} of them).",
             "position": {
               "x": -500,
               "y": 700
