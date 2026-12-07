@@ -4,7 +4,8 @@
 import { useRef, useState } from 'react'
 import minimalJson from '../templates/samples/minimal.adventure.json'
 import showcaseJson from '../templates/samples/showcase.adventure.json'
-import { loadAdventure, type Adventure } from '../schema'
+import { createEmptyAdventure, loadAdventure, type Adventure } from '../schema'
+import { useEditor } from '../editor/store'
 import { usePlayer } from '../player/store'
 import {
   AUTOSAVE_SLOT,
@@ -30,6 +31,13 @@ const SAMPLES = [showcaseJson, minimalJson]
 
 export function Home() {
   const { start, resume } = usePlayer()
+  const openEditor = useEditor((s) => s.open)
+  const edit = (adv: Adventure) => {
+    // samples are copied so the originals stay pristine
+    const a = getAdventure(adv.id).ok ? adv : { ...structuredClone(adv) }
+    openEditor(a)
+    location.hash = '#/editor'
+  }
   const [, refresh] = useState(0)
   const [error, setError] = useState<string>()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -110,6 +118,9 @@ export function Home() {
         <button className="btn small primary" disabled={!full} onClick={() => full && play(full, true)}>
           Run as DM
         </button>
+        <button className="btn small" disabled={!full} onClick={() => full && edit(full)}>
+          Edit
+        </button>
         {!sample && full && (
           <>
             <button className="btn small ghost" onClick={() => exportAdventure(full)}>
@@ -142,6 +153,9 @@ export function Home() {
           <AdvRow key={m.id} adv={m} />
         ))}
         <div className="dm-row" style={{ marginTop: 10 }}>
+          <button className="btn primary" onClick={() => edit(createEmptyAdventure('Untitled adventure'))}>
+            New adventure
+          </button>
           <button className="btn" onClick={() => fileRef.current?.click()}>
             Import adventure or save (.json)
           </button>

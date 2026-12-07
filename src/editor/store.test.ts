@@ -1,0 +1,51 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { createEmptyAdventure } from '../schema'
+import { setStorage, type KV } from '../storage'
+import { useEditor } from './store'
+
+function mem(): KV {
+  const m = new Map<string, string>()
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size } }
+}
+
+beforeEach(() => {
+  setStorage(mem())
+  useEditor.getState().open(createEmptyAdventure('T'))
+})
+
+describe('editor store', () => {
+  it('adds nodes and choices, keeps one start node', () => {
+    const s = useEditor.getState()
+    const a = s.addNode('story', { x: 100, y: 0 })
+    const c = useEditor.getState().addChoice(useEditor.getState().adventure!.nodes[0].id, a)
+    expect(useEditor.getState().adventure!.nodes).toHaveLength(2)
+    expect(useEditor.getState().adventure!.nodes[0].choices[0].id).toBe(c)
+    useEditor.getState().addNode('start', { x: 0, y: 200 })
+    expect(useEditor.getState().adventure!.nodes.filter((n) => n.type === 'start')).toHaveLength(1)
+  })
+
+  it('undo/redo, and typing coalesces into one step', () => {
+    const id = useEditor.getState().adventure!.nodes[0].id
+    useEditor.getState().updateNode(id, { text: 'H' })
+    useEditor.getState().updateNode(id, { text: 'He' })
+    useEditor.getState().updateNode(id, { text: 'Hel' })
+    expect(useEditor.getState().past).toHaveLength(1)
+    useEditor.getState().undo()
+    expect(useEditor.getState().adventure!.nodes[0].text).toBe('')
+    useEditor.getState().redo()
+    expect(useEditor.getState().adventure!.nodes[0].text).toBe('Hel')
+  })
+
+  it('reorders and deletes choices; deleting a node leaves refs for the problems panel', () => {
+    const start = useEditor.getState().adventure!.nodes[0].id
+    const b = useEditor.getState().addNode('ending', { x: 0, y: 0 })
+    const c1 = useEditor.getState().addChoice(start, b)
+    const c2 = useEditor.getState().addChoice(start, b)
+    useEditor.getState().moveChoice(start, c2, -1)
+    expect(useEditor.getState().adventure!.nodes[0].choices.map((c) => c.id)).toEqual([c2, c1])
+    useEditor.getState().deleteChoice(start, c2)
+    useEditor.getState().deleteNodes([b])
+    const ch = useEditor.getState().adventure!.nodes[0].choices[0]
+    expect(ch.resolution).toEqual({ type: 'goto', to: b })
+  })
+})

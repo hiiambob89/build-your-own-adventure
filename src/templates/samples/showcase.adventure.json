@@ -598,8 +598,8 @@
             "title": "Wolf pack",
             "text": "{enemies.wolf} wolves circle the party.",
             "position": {
-              "x": -600,
-              "y": 500
+              "x": -500,
+              "y": 700
             },
             "tags": [],
             "choices": [
@@ -723,8 +723,8 @@
             "title": "Revenge",
             "text": "The goblin chief you let escape is back, with friends.",
             "position": {
-              "x": -300,
-              "y": 500
+              "x": -250,
+              "y": 700
             },
             "tags": [],
             "choices": [
@@ -787,7 +787,7 @@
             "text": "A cheerful merchant blocks the path. 'Charm? Only 5 gold!'",
             "position": {
               "x": 0,
-              "y": 500
+              "y": 700
             },
             "tags": [],
             "choices": [
@@ -855,8 +855,8 @@
             "title": "Spider nest",
             "text": "Webs everywhere. Something skitters above.",
             "position": {
-              "x": 300,
-              "y": 500
+              "x": 250,
+              "y": 700
             },
             "tags": [],
             "choices": [
@@ -911,7 +911,7 @@
       "title": "Village of Fenmoor",
       "text": "The village elder begs you to recover the relic from the Sunken Shrine. The forest road is quick but dangerous; the river road is slow.",
       "position": {
-        "x": 0,
+        "x": 600,
         "y": 0
       },
       "tags": [
@@ -1012,8 +1012,8 @@
       "title": "Goblin camp",
       "text": "The goblin chief sneers from his fire.",
       "position": {
-        "x": -450,
-        "y": 150
+        "x": 150,
+        "y": 0
       },
       "tags": [],
       "choices": [
@@ -1086,8 +1086,8 @@
       "title": "Forest road",
       "text": "The trees thin out near a ruined gate. Beyond it, stairs lead down into dark water-stained stone.",
       "position": {
-        "x": -200,
-        "y": 300
+        "x": 350,
+        "y": 330
       },
       "tags": [],
       "choices": [
@@ -1216,8 +1216,8 @@
       "title": "River road",
       "text": "A rickety bridge crosses the river. On the far bank, something glints.",
       "position": {
-        "x": 250,
-        "y": 250
+        "x": 900,
+        "y": 330
       },
       "tags": [],
       "choices": [
@@ -1307,8 +1307,8 @@
       "title": "Far bank",
       "text": "Half-buried in the mud: an iron key, and a ghostly figure who whispers that the shrine 'drinks the living'.",
       "position": {
-        "x": 500,
-        "y": 400
+        "x": 1150,
+        "y": 620
       },
       "tags": [],
       "choices": [
@@ -1356,8 +1356,8 @@
       "title": "The Sunken Shrine",
       "text": "Water drips onto a cracked altar. A silver chalice sits beside it. Somewhere below, something stirs.",
       "position": {
-        "x": 0,
-        "y": 650
+        "x": 650,
+        "y": 950
       },
       "tags": [],
       "choices": [
@@ -1723,8 +1723,8 @@
       "title": "Below the altar",
       "text": "Stairs spiral further down. The relic chamber must be close.",
       "position": {
-        "x": 0,
-        "y": 850
+        "x": 650,
+        "y": 1300
       },
       "tags": [],
       "choices": [
@@ -1807,8 +1807,8 @@
       "title": "The Relic Recovered",
       "text": "You return to Fenmoor as heroes.",
       "position": {
-        "x": -150,
-        "y": 1050
+        "x": 350,
+        "y": 1620
       },
       "tags": [],
       "choices": [],
@@ -1822,8 +1822,8 @@
       "title": "Lost Below",
       "text": "The shrine keeps its secrets, and you.",
       "position": {
-        "x": 150,
-        "y": 1050
+        "x": 650,
+        "y": 1620
       },
       "tags": [],
       "choices": [],
@@ -1837,8 +1837,8 @@
       "title": "Game Over",
       "text": "The whole party has fallen.",
       "position": {
-        "x": 450,
-        "y": 1050
+        "x": 950,
+        "y": 1620
       },
       "tags": [],
       "choices": [],

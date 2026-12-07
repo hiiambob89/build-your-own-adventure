@@ -12,7 +12,14 @@
 > (scenes + beats/Continue, actions vs Look around, pick-ups, narration, actor picker, party panel with use/give/read, groups/split, journal, shop,
 > choose-target prompt), DM screen (force/enter rolls, force/skip encounters, jump, live HP/tag/item/money edits, undo/redo + Ctrl+Z/Y, named saves,
 > filtered log), and the TV display window (BroadcastChannel sync, localStorage fallback). Component tests: `src/player/ui.test.tsx`.
-> View logic lives in `src/player/viewModel.ts` (pure, testable). **Next: the editor (ED-01 onward) and ST-01 editor autosave.**
+> View logic lives in `src/player/viewModel.ts` (pure, testable).
+>
+> **Editor status (Dec 7):** usable editor at `#/editor`: React Flow canvas (main + encounter scenes, drag to connect = new choice, edges labeled ✓/✗/weights,
+> problem outlines), scene panel (title/type/ending/text, beats, choices list, scene tags, shop, on-enter + triggers), choice panel (result goto/check/weighted
+> with outcome editors, Stay here / Return to the path targets, kind/once/fromBeat/takenBy/ghosts/odds, gates + gate display + try-and-fail outcome, actor filter,
+> effects, random encounter), library tabs for every list (validated JSON per entry + delete warns with usages; pools have a real form), settings form,
+> live problems panel, autosave, undo/redo (Ctrl+Z/Y), Ctrl+S export, Play / Run as DM / Play from here. Tests: `src/editor/*.test.ts(x)`.
+> **Logic is edited as validated JSON** until the wizard (ED-10/11/12) exists. **Next:** ED-10/11/12 (visual logic), ED-23 folders, ED-09 forms, ED-21 state dialog.
 
 Read `AGENTS.md` first. Do tickets **in order**. Each ticket: read the listed files' outline comments, implement,
 write the listed tests, make `npm test && npm run typecheck && npm run build` pass, tick the box, commit with the ticket id.
@@ -72,26 +79,26 @@ Milestones:
 - [x] **P-02 Play view (plain).** Files: `src/player/PlayView.tsx` + CSS. Node title, text, choice buttons (enabled/locked with reason), "The End" screen with ending kind, restart button, a collapsible log list. Wire `#/play` route in `App.tsx` to play the adventure currently open in the editor store (or a sample picker if none).
   Done when: minimal sample fully playable in the browser.
 
-- [ ] **ED-01 Editor store.** Files: `src/editor/store.ts`. Holds `adventure`, `selection` ({kind:'node'|'choice'|'edge', id}), editor undo/redo (cap 100, coalesce text typing into one step per 1s), and named mutators: `setTitle, addNode(type, position), updateNode(id, patch), deleteNode(id)` (also removes choices pointing to it? NO: leave dangling refs; validation shows them), `addChoice(nodeId, toNodeId?)`, `updateChoice`, `deleteChoice`, `moveNode`. Every mutator sets `updatedAt`. Immutable updates.
+- [x] **ED-01 Editor store.** Files: `src/editor/store.ts`. Holds `adventure`, `selection` ({kind:'node'|'choice'|'edge', id}), editor undo/redo (cap 100, coalesce text typing into one step per 1s), and named mutators: `setTitle, addNode(type, position), updateNode(id, patch), deleteNode(id)` (also removes choices pointing to it? NO: leave dangling refs; validation shows them), `addChoice(nodeId, toNodeId?)`, `updateChoice`, `deleteChoice`, `moveNode`. Every mutator sets `updatedAt`. Immutable updates.
   Tests: mutators + undo/redo.
 
-- [ ] **ED-02 Canvas.** Files: `src/editor/Canvas.tsx`. React Flow with nodes from `adventure.nodes` (encounter-entry nodes are NOT on the main canvas; they're edited in the pool editor ED-16). Edges: one per choice target (`goto.to`, check success ✓ / failure ✗, weighted outcome with weight label). `$return` targets draw no edge. Drag to move (→ `moveNode`), connect handle → `addChoice`, drop on empty canvas → new node + choice, Delete key deletes selection. Persist viewport in `adventure.editor.viewport`.
+- [x] **ED-02 Canvas.** Files: `src/editor/Canvas.tsx`. React Flow with nodes from `adventure.nodes` (encounter-entry nodes are NOT on the main canvas; they're edited in the pool editor ED-16). Edges: one per choice target (`goto.to`, check success ✓ / failure ✗, weighted outcome with weight label). `$return` targets draw no edge. Drag to move (→ `moveNode`), connect handle → `addChoice`, drop on empty canvas → new node + choice, Delete key deletes selection. Persist viewport in `adventure.editor.viewport`.
 
-- [ ] **ED-03 Node card.** Files: `src/editor/nodes/StoryNodeCard.tsx`. Colored by type (CSS vars), title, first line of text, choice count, badges: onEnter effects, gates (any visibleIf/enabledIf), encounter roll, allow-split, ending kind.
+- [x] **ED-03 Node card.** Files: `src/editor/nodes/StoryNodeCard.tsx`. Colored by type (CSS vars), title, first line of text, choice count, badges: onEnter effects, gates (any visibleIf/enabledIf), encounter roll, allow-split, ending kind.
 
-- [ ] **ED-04 Node panel.** Files: `src/editor/panels/NodePanel.tsx`. Edit title, type (start/story/ending; switching to start demotes the old start to story with a confirm), ending kind, text (textarea), node tags (simple tag picker), choices list (reorder, add, delete, select).
+- [x] **ED-04 Node panel.** Files: `src/editor/panels/NodePanel.tsx`. Edit title, type (start/story/ending; switching to start demotes the old start to story with a confirm), ending kind, text (textarea), node tags (simple tag picker), choices list (reorder, add, delete, select).
 
-- [ ] **ED-05 Choice panel (basic).** Files: `src/editor/panels/ChoicePanel.tsx`. Label, resolution type switcher (goto/check/weighted) with target node dropdowns; for check/weighted show a plain number input for base chance/weights now (full chance editor in ED-12); showOdds override; ghostAllowed. Placeholder sections ("Conditions", "Effects", "Encounter roll") that say "coming in ED-10/11/16".
+- [x] **ED-05 Choice panel (basic).** Files: `src/editor/panels/ChoicePanel.tsx`. Label, resolution type switcher (goto/check/weighted) with target node dropdowns; for check/weighted show a plain number input for base chance/weights now (full chance editor in ED-12); showOdds override; ghostAllowed. Placeholder sections ("Conditions", "Effects", "Encounter roll") that say "coming in ED-10/11/16".
 
-- [ ] **ED-06 Editor layout.** Files: `src/editor/EditorView.tsx`. Three-pane layout: left = library tabs (empty placeholders for now + adventure settings later), center = canvas, right = selection panel. Top bar: title field, New, Open, Import, Export, Play (opens `#/play` with a fresh run), Problems count (placeholder until ED-15).
+- [x] **ED-06 Editor layout.** Files: `src/editor/EditorView.tsx`. Three-pane layout: left = library tabs (empty placeholders for now + adventure settings later), center = canvas, right = selection panel. Top bar: title field, New, Open, Import, Export, Play (opens `#/play` with a fresh run), Problems count (placeholder until ED-15).
 
-- [ ] **ST-01 Autosave & adventure list.** Files: `src/storage/index.ts` (+ `adventures.ts`). Per storage outline: index, load/save adventure, debounced autosave, quota handling. Editor opens the last adventure on load; "Open" lists saved adventures; "New" → `createEmptyAdventure`; first launch offers the two samples.
+- [x] **ST-01 Autosave & adventure list.** Files: `src/storage/index.ts` (+ `adventures.ts`). Per storage outline: index, load/save adventure, debounced autosave, quota handling. Editor opens the last adventure on load; "Open" lists saved adventures; "New" → `createEmptyAdventure`; first launch offers the two samples.
   Tests: with a fake localStorage (`Map`-backed): save/load roundtrip, corrupted entry is reported not thrown.
 
 - [x] **ST-03 JSON import/export.** Files: `src/storage/files.ts`. Export adventure (`<slug>.adventure.json`), import with error list UI, id-clash prompt (replace / copy with new id).
   Done when: export → import roundtrip yields an identical adventure (test the pure parts).
 
-- [ ] **D-01 Deploy check.** Push to main; confirm the Pages site loads at `https://<user>.github.io/<repo>/`, hash routes work, and localStorage persists. Fix any base-path issue. **Milestone M1.**
+- [x] **D-01 Deploy check.** Push to main; confirm the Pages site loads at `https://<user>.github.io/<repo>/`, hash routes work, and localStorage persists. Fix any base-path issue. **Milestone M1.**
 
 ## Phase 3: Numbers: formulas, amounts, odds
 
@@ -121,11 +128,11 @@ Milestones:
 - [x] **E-22 DM actions & permissions.** Files: `engine/applyAction.ts` (dmForceRoll, dmJump, dmEditState, dmSetMode, DM bypass of takenBy/gates with 'override' logs), `engine/permissions.ts`.
   Tests: each DM action; non-DM rejected; bypass logged.
 
-- [ ] **ED-08 Library: stats & tags.** CRUD tables; system tags read-only; tag kind/scopes/hasValue; "find usages" + delete-in-use warning via `findUsages()` from `src/engine/walk.ts`.
+- [ ] **ED-08 Library: stats & tags.** *(Done as validated JSON per entry with delete-in-use warnings; remaining: proper forms.)* CRUD tables; system tags read-only; tag kind/scopes/hasValue; "find usages" + delete-in-use warning via `findUsages()` from `src/engine/walk.ts`.
 
-- [ ] **ED-09 Library: classes, characters, items, enemies.** Forms incl. passive modifiers, consumable, onUse (uses ED-11 once available, JSON textarea before), starting items/tags.
+- [ ] **ED-09 Library: classes, characters, items, enemies.** *(Done as validated JSON per entry; remaining: proper forms.)* Forms incl. passive modifiers, consumable, onUse (uses ED-11 once available, JSON textarea before), starting items/tags.
 
-- [ ] **ED-18 Campaign settings panel.** All `CampaignSettings` fields with short help text.
+- [x] **ED-18 Campaign settings panel.** All `CampaignSettings` fields with short help text.
 
 - [x] **P-08 Journal.** Panel listing `discoveredLore` grouped by category, newest first; click to read. Note items in inventory get a **Read** button (`readItem`).
 - [x] **P-09 Shop panel.** When `shopHere()` returns a shop: greeting, stock with prices (in the acting character's view, with haggling applied), remaining stock, Buy (qty) and Sell (if `buybackRate`), wallet / party purse display. Actions `buyItem` / `sellItem`.
@@ -179,11 +186,11 @@ Milestones:
 - [x] **ED-14 describeCondition + locked text.** `conditions.describeCondition`; ChoicePanel shows auto text unless `lockedText` is set.
   Tests: summaries for each condition type.
 
-- [ ] **ED-05b Choice panel (full).** visibleIf/enabledIf (ED-10), effects (ED-11), takenBy + actorFilter, encounterRoll (pool + chance), check/weighted full editors (ED-12), outcome effects and text.
+- [x] **ED-05b Choice panel (full).** *(Logic fields are JSON until ED-10/11/12.)* visibleIf/enabledIf (ED-10), effects (ED-11), takenBy + actorFilter, encounterRoll (pool + chance), check/weighted full editors (ED-12), outcome effects and text.
 
 - [x] **P-06 Choice UX.** Locked reasons, odds badges, actor picker when `takenBy` ≠ 'one' (checkboxes limited by min/max and actorFilter), narration messages since last move, combat-stub outcome picker.
 
-- [ ] **ED-21 Play from here.** Right-click node → "Play from here": dialog to set seed, party state (HP, items, tags, game tags) → opens player with `createRun({ startNodeId, stateOverrides, seed })`.
+- [ ] **ED-21 Play from here.** *(Button exists and starts a DM test run from the node; remaining: the seed/party-state dialog.)* Right-click node → "Play from here": dialog to set seed, party state (HP, items, tags, game tags) → opens player with `createRun({ startNodeId, stateOverrides, seed })`.
 
 - [x] **V-01 Graph checks.** Files: `engine/validate.ts` (+ `engine/walk.ts` generic `walkLogic`). noStart/multipleStarts/unreachable/cannotFinish/deadEnd/trappedLoop with the edge rules in the outline.
   Tests: one tiny adventure per problem; both samples produce zero errors.
@@ -192,7 +199,7 @@ Milestones:
   Tests: one case each.
 
 - [ ] **QA-01 Test tooling for UI.** *(Component tests with RTL + jsdom are set up — see `src/player/ui.test.tsx`, using `// @vitest-environment jsdom` per file. Still to do: Playwright E2E in the repo.)* Add React Testing Library + jsdom (component tests) and Playwright (E2E) per `docs/TESTING.md` §3; one passing example of each; E2E job on main only.
-- [ ] **ED-15 Problems panel.** Files: `src/editor/ProblemsPanel.tsx`. Debounced (300 ms) validation, count badge in top bar, click → select & center node, canvas outlines nodes with errors (red) / warnings (amber). Tooltip noting checks are structural only (gates ignored).
+- [x] **ED-15 Problems panel.** Files: `src/editor/ProblemsPanel.tsx`. Debounced (300 ms) validation, count badge in top bar, click → select & center node, canvas outlines nodes with errors (red) / warnings (amber). Tooltip noting checks are structural only (gates ignored).
 
 **Milestone M3:** Kaden can author a full campaign (characters, items, tags, gates, odds, logic via the wizard) and the problems panel catches broken paths.
 
@@ -202,11 +209,11 @@ Milestones:
   Tests (showcase): forest road roll hit → in an encounter, returnStack has 'forest-road'; `$return` comes back; enemy counts with torch (−2) and wolves-enraged (+2), floor 0; goblin chief only eligible after `fled-goblin-chief`; unique not repeated; nested encounter via triggerEncounter restores outer activeEncounter; DM override picks a specific entry / noEncounter; no eligible entries → continue normally; initiator = actors of the choice that triggered it.
 
 - [ ] **ED-23 Folders.** Visual folders on the canvas (`adventure.editor.folders`: name, color, collapsed, nodeIds, parentId for nesting). Select nodes → "New folder" (name it); rename inline; drag nodes in/out; collapse to one labeled box (edges to/from inside nodes attach to the box); color picker. Editor-only: no gameplay effect.
-- [ ] **ED-24 Beats & explore editing.** NodePanel: beats list (text, effects, showIf; reorder); ChoicePanel: kind (action/explore), once, fromBeat, target dropdown offers "Stay here" ($stay) and "Return to the path" ($return); gateDisplay (show reason / hide reason / hide choice / let them try and fail) + gateFailOutcome editor.
+- [x] **ED-24 Beats & explore editing.** NodePanel: beats list (text, effects, showIf; reorder); ChoicePanel: kind (action/explore), once, fromBeat, target dropdown offers "Stay here" ($stay) and "Return to the path" ($return); gateDisplay (show reason / hide reason / hide choice / let them try and fail) + gateFailOutcome editor.
 - [ ] **ED-25 Triggers editor.** Trigger list editor (event, when, chance, every, maxFires, effects via the wizard) in: adventure settings (global rules), NodePanel, encounter entries, tags (+ decay countdown), items, classes.
 - [ ] **ED-26 Lore & scatter.** Library tab: lore entries (title, text, category); scatter rules (things → lore/item + label, rooms by list or tag, spread, chance); items get "Readable note" (text + lore link).
 - [ ] **ED-27 Currencies & shops.** Library tabs: currencies (name, symbol); shops (greeting, stock lines with price override / limited qty / visibleIf, price multiplier, price modifiers, buyback rate); items get Value; classes/characters get starting money; NodePanel gets "Shop here".
-- [ ] **ED-16 Encounter pool editor.** Library tab: pools → entries (weight, modifiers, eligibleIf, unique, tags, enemies with count/range and countModifiers, resolution). Each entry's node opens in a mini canvas or a focused node panel (its choices typically use `$return`, offered as "Return to the path" in target dropdowns).
+- [x] **ED-16 Encounter pool editor.** *(Pools tab with a form per entry + Edit its scene on the canvas.)* Library tab: pools → entries (weight, modifiers, eligibleIf, unique, tags, enemies with count/range and countModifiers, resolution). Each entry's node opens in a mini canvas or a focused node panel (its choices typically use `$return`, offered as "Return to the path" in target dropdowns).
 
 ## Phase 8: Reactions and party (M4: full engine)
 

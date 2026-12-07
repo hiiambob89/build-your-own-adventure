@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from 'react'
 import { Home } from './app/Home'
+import { EditorView } from './editor/EditorView'
 import { DisplayView } from './player/display/DisplayView'
 import { PlayScreen } from './player/PlayScreen'
 import { usePlayer } from './player/store'
@@ -57,12 +58,7 @@ export default function App() {
       {route === 'home' && <Home />}
       {route === 'play' && <PlayScreen dm={false} />}
       {route === 'dm' && <PlayScreen dm={true} />}
-      {route === 'editor' && (
-        <div className="home">
-          <h1>Editor</h1>
-          <p>The visual editor is coming next (tickets ED-* in docs/PLAN.md). For now, adventures are written as JSON and imported from the home screen.</p>
-        </div>
-      )}
+      {route === 'editor' && <EditorView />}
     </div>
   )
 }

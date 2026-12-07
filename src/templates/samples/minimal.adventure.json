@@ -63,7 +63,7 @@
       "title": "The Fork",
       "text": "You reach a fork in the road. A signpost has rotted away.",
       "position": {
-        "x": 0,
+        "x": 300,
         "y": 0
       },
       "tags": [],
@@ -92,8 +92,8 @@
       "title": "The Forest",
       "text": "Tall pines close in. You hear a stream somewhere to the east.",
       "position": {
-        "x": -250,
-        "y": 180
+        "x": 0,
+        "y": 280
       },
       "tags": [],
       "choices": [
@@ -121,8 +121,8 @@
       "title": "The River",
       "text": "A wide, slow river. A ferryman waits by his boat.",
       "position": {
-        "x": 250,
-        "y": 180
+        "x": 600,
+        "y": 280
       },
       "tags": [],
       "choices": [
@@ -150,8 +150,8 @@
       "title": "The Cabin",
       "text": "You find an abandoned cabin and decide to stay. Not every adventure needs a dragon.",
       "position": {
-        "x": -250,
-        "y": 380
+        "x": 0,
+        "y": 560
       },
       "tags": [],
       "choices": [],
@@ -165,8 +165,8 @@
       "title": "Riverside Town",
       "text": "The ferry drops you at a lively town. Warm bread, a soft bed, and rumors of adventure for tomorrow.",
       "position": {
-        "x": 250,
-        "y": 380
+        "x": 600,
+        "y": 560
       },
       "tags": [],
       "choices": [],

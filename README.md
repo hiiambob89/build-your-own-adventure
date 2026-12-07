@@ -12,7 +12,7 @@ reactions, party splitting, death and ghosts. Static site on GitHub Pages; LAN m
 ## Status
 Schema, load/migrate pipeline, the full game engine and validation are implemented and tested
 (79 tests incl. a 350-game fuzz test, coverage-gated), plus two sample adventures and the Pages deploy workflow.
-Next: UI tickets in docs/PLAN.md (start at P-01). Testing rules: docs/TESTING.md.
+The play side (home, player, DM, TV display, saves) and a usable editor are built. Next: the visual logic wizard (ED-10/11/12). Testing rules: docs/TESTING.md.
 
 ## Develop
 ```
