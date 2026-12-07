@@ -25,6 +25,7 @@ interface ClientState {
   cancelProposal(id: string): void
   mine(): string[]
   noteToDm(text: string): void
+  createCharacter(c: { name: string; classId?: string; bonus?: Record<string, number> }): void
   markRead(): void
 }
 
@@ -120,6 +121,7 @@ export const useClient = create<ClientState>((set, get) => {
       set({ whispers: [...get().whispers, { id: `mine${++nonce}`, from: get().clientId, to: 'dm', text: t, at: Date.now() }].slice(-100) })
     },
     markRead: () => set({ unread: 0 }),
+    createCharacter: (c) => send({ t: 'create', d: c }),
     mine: () => Object.entries(get().lobby?.claims ?? {}).filter(([, c]) => c === get().clientId).map(([ch]) => ch),
   }
 })

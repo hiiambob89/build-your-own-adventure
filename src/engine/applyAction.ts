@@ -8,6 +8,7 @@
  * - No React/DOM imports anywhere in src/engine.
  */
 import { combatAct, endHeroTurn } from './combat'
+import { buildCharacter } from './createRun'
 import type { Action, Adventure, RunState, StatePatch } from '../schema'
 import { indexAdventure, log, type EngineContext } from './context'
 import { takeChoice } from './choices'
@@ -118,6 +119,11 @@ export function applyAction(adventure: Adventure, state: RunState, action: Actio
       if (err) log(ctx, { kind: 'system', message: err })
       break
     }
+    case 'addCharacter': {
+      const err = addCharacter(ctx, action, isDm)
+      if (err) log(ctx, { kind: 'system', message: err })
+      break
+    }
     case 'combatEndTurn': {
       const err = endHeroTurn(ctx)
       if (err) log(ctx, { kind: 'system', message: err })
@@ -220,4 +226,42 @@ function applyPatch(ctx: EngineContext, p: StatePatch): void {
     changes.push('groups')
   }
   log(ctx, { kind: 'override', message: `DM edited ${changes.join(', ') || 'nothing'}.` })
+}
+
+/** A new party member made from a class (+ bonus points). Joins the active group. Returns an error message or undefined. */
+function addCharacter(ctx: EngineContext, a: Extract<Action, { type: 'addCharacter' }>, isDm: boolean): string | undefined {
+  const adv = ctx.idx.adventure
+  const s = ctx.state
+  if (!isDm && !adv.settings.allowPlayerCharacterCreation) return 'Making new characters is turned off for this adventure.'
+  const name = a.name.trim().slice(0, 40)
+  if (!name) return 'Give your character a name.'
+  if (a.classId && !ctx.idx.classes.has(a.classId)) return 'Unknown class.'
+  const budget = adv.settings.creationPoints ?? 3
+  const bonus = Object.entries(a.bonus ?? {}).filter(([, v]) => v > 0)
+  if (bonus.some(([k]) => !adv.stats.some((st) => st.id === k))) return 'Unknown stat.'
+  const spent = bonus.reduce((n, [, v]) => n + v, 0)
+  if (!isDm && spent > budget) return `You can only spend ${budget} bonus point${budget === 1 ? '' : 's'}.`
+  let id = a.id && /^[A-Za-z0-9_-]{1,40}$/.test(a.id) ? a.id : `pc-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 20) || 'hero'}`
+  if (s.characters[id]) {
+    let n = 2
+    while (s.characters[`${id}-${n}`]) n++
+    id = `${id}-${n}`
+  }
+  const cls = a.classId ? ctx.idx.classes.get(a.classId) : undefined
+  const stats: Record<string, number> = {}
+  for (const st of adv.stats) {
+    const base = cls?.baseStats[st.id] ?? st.default
+    const add = (a.bonus ?? {})[st.id] ?? 0
+    stats[st.id] = st.max !== undefined ? Math.min(st.max, base + add) : base + add
+  }
+  const sharedItems = s.sharedItems
+  const sharedMoney = (s.sharedMoney ??= {})
+  const joinOrder = Math.max(-1, ...Object.values(s.characters).filter((c) => !c.enemy).map((c) => c.joinOrder)) + 1
+  s.characters[id] = buildCharacter(adv, { id, name, classId: a.classId, stats, tags: [], items: [] }, joinOrder, sharedItems, sharedMoney)
+  if (!Object.keys(sharedMoney).length) delete s.sharedMoney
+  const group = s.groups.find((g) => g.id === s.activeGroupId) ?? s.groups[0]
+  group.characterIds.push(id)
+  if (!s.currentActorIds.length) s.currentActorIds = [id]
+  log(ctx, { kind: 'system', message: `${name}${cls ? ` the ${cls.name}` : ''} joins the party.` })
+  return undefined
 }

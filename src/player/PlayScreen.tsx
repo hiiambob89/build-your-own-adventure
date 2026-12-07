@@ -1,9 +1,10 @@
 /**
  * The play screen, used for normal play (#/play) and DM mode (#/dm, with the DM column).
  */
+import { CreateCharacterForm } from './components/CreateCharacter'
 import { DungeonMap } from './components/DungeonMap'
 import { CombatPanel } from './components/Combat'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Action } from '../schema'
 import { ChoiceList } from './components/Choices'
 import { InputPrompt, JournalPanel, ShopPanel } from './components/Panels'
@@ -17,6 +18,7 @@ import './play.css'
 
 export function PlayScreen({ dm }: { dm: boolean }) {
   const { adventure, run, dispatch: raw, start } = usePlayer()
+  const [creating, setCreating] = useState(false)
   const view = useMemo(() => (adventure && run ? buildView(adventure, run) : undefined), [adventure, run])
   const actor = dm ? 'dm' : 'player'
   const dispatch = (a: Action) => raw(a, actor)
@@ -87,6 +89,17 @@ export function PlayScreen({ dm }: { dm: boolean }) {
           </div>
         )}
         <PartyPanel view={view} dispatch={dispatch} disabled={waiting} />
+        {(dm || adventure.settings.allowPlayerCharacterCreation) && run.status !== 'ended' && run.status !== 'gameOver' && (
+          <div className="card">
+            {creating ? (
+              <CreateCharacterForm adventure={adventure} dm={dm} onCancel={() => setCreating(false)} onCreate={(c) => (dispatch({ type: 'addCharacter', name: c.name, classId: c.classId, bonus: c.bonus }), setCreating(false))} />
+            ) : (
+              <button className="btn small ghost" onClick={() => setCreating(true)}>
+                ➕ New character
+              </button>
+            )}
+          </div>
+        )}
         <GroupsPanel view={view} dispatch={dispatch} disabled={waiting} canSplit={canSplit} />
         <JournalPanel view={view} />
       </div>

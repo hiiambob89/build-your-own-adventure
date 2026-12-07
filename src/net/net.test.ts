@@ -90,11 +90,20 @@ describe('hosted session', () => {
     expect(useHost.getState().whispers.at(-1)).toMatchObject({ to: 'dm', text: 'I pocket the gem.' })
     expect(useHost.getState().unread).toBe(1)
 
+    // making a character from a phone (when the adventure allows it) claims it for that phone
+    usePlayer.getState().adventure!.settings.allowPlayerCharacterCreation = true
+    useClient.getState().createCharacter({ name: 'Tess', classId: 'rogue', bonus: { DEX: 1 } })
+    await flush()
+    const tess = c().mine().find((id) => id.startsWith('pc-tess'))
+    expect(tess).toBeTruthy()
+    expect(c().run!.characters[tess!].name).toBe('Tess')
+    usePlayer.getState().adventure!.settings.allowPlayerCharacterCreation = false
+
     // DM reassigns, then kicks
     const id = c().clientId
     useHost.getState().assign('brann', id)
     await flush()
-    expect(c().mine().sort()).toEqual(['brann', 'mira'])
+    expect(c().mine()).toEqual(expect.arrayContaining(['brann', 'mira']))
     useHost.getState().kick(id)
     await flush()
     expect(c().status).toBe('kicked')

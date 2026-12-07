@@ -392,7 +392,8 @@ export const CampaignSettings = z.object({
   deathAtZeroHealth: z.boolean(),
   ghostsEnabled: z.boolean(),
   gameOverNodeId: optStr,
-  allowPlayerCharacterCreation: z.boolean(), // later phase; schema only
+  allowPlayerCharacterCreation: z.boolean(), // players may make characters from classes (phones, play screen)
+  creationPoints: z.number().int().min(0).optional(), // bonus stat points to spend when making a character (default 3)
   defaultChanceMin: z.number(), // default 0
   defaultChanceMax: z.number(), // default 100
   reactionDepthLimit: z.number().int().min(1), // default 10

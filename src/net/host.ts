@@ -94,6 +94,15 @@ export const useHost = create<HostState>((set, get) => {
         })
         return
       }
+      case 'create': {
+        if (!adventure.settings.allowPlayerCharacterCreation) return
+        const slug = String(msg.d.name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 16) || 'hero'
+        let id = `pc-${slug}-${clientId.slice(0, 4)}`
+        for (let n = 2; usePlayer.getState().run?.characters[id]; n++) id = `pc-${slug}-${clientId.slice(0, 4)}-${n}`
+        apply({ type: 'addCharacter', id, name: String(msg.d.name ?? ''), classId: msg.d.classId, bonus: msg.d.bonus })
+        if (usePlayer.getState().run?.characters[id]) setLobby((l) => ({ ...l, claims: { ...l.claims, [id]: clientId } }))
+        return
+      }
       case 'note': {
         const text = String(msg.d.text ?? '').slice(0, 1000).trim()
         if (!text) return

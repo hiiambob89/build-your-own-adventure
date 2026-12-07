@@ -21,6 +21,8 @@ export function SettingsPanel({ adventure }: { adventure: Adventure }) {
       <NumberField label="Default max HP" value={s.defaultMaxHp} min={1} onChange={(v) => set({ defaultMaxHp: v ?? 10 })} />
       <CheckField label="Death at 0 HP" value={s.deathAtZeroHealth} onChange={(v) => set({ deathAtZeroHealth: v })} />
       <CheckField label="Ghosts (dead can take ghost-allowed choices)" value={s.ghostsEnabled} onChange={(v) => set({ ghostsEnabled: v })} />
+      <CheckField label="Players can make their own characters (from classes)" value={s.allowPlayerCharacterCreation} onChange={(v) => set({ allowPlayerCharacterCreation: v })} />
+      {s.allowPlayerCharacterCreation && <NumberField label="Bonus stat points for new characters" value={s.creationPoints ?? 3} min={0} onChange={(v) => set({ creationPoints: v ?? 3 })} />}
       <SelectField
         label="If everyone dies"
         value={s.gameOverNodeId ?? ''}

@@ -11,6 +11,7 @@ import { InputPrompt, ShopPanel } from '../player/components/Panels'
 import { PartyPanel } from '../player/components/Party'
 import { EndingCard, Narration, SceneCard } from '../player/components/Scene'
 import { buildView, type PlayView } from '../player/viewModel'
+import { CreateCharacterForm } from '../player/components/CreateCharacter'
 import { useClient } from './client'
 import { PlayerWhispers } from './Whispers'
 import { normalizeCode } from './transport'
@@ -126,6 +127,15 @@ function Phone() {
 
 function PickCharacter({ view }: { view: PlayView }) {
   const c = useClient()
+  const [making, setMaking] = useState(false)
+  const canMake = !!c.adventure?.settings.allowPlayerCharacterCreation
+  if (making && c.adventure)
+    return (
+      <div className="join card">
+        <h2>New character</h2>
+        <CreateCharacterForm adventure={c.adventure} onCancel={() => setMaking(false)} onCreate={(n) => (c.createCharacter(n), setMaking(false))} />
+      </div>
+    )
   const claims = c.lobby?.claims ?? {}
   const player = (clientId: string) => c.lobby?.players.find((p) => p.clientId === clientId)?.name ?? 'someone'
   return (
@@ -144,6 +154,12 @@ function PickCharacter({ view }: { view: PlayView }) {
           )
         })}
       </div>
+      {canMake && (
+        <button className="btn" onClick={() => setMaking(true)}>
+          ➕ Make a new character
+        </button>
+      )}
+      {!view.party.length && !canMake && <p className="member-sub">This adventure has no characters yet. Ask the DM to add one for you.</p>}
     </div>
   )
 }

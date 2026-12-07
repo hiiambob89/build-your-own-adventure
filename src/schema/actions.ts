@@ -55,7 +55,14 @@ export const Action = z.discriminatedUnion('type', [
     itemId: Id.optional(),
     targetIds: z.array(Id).optional(),
   }),
-  z.object({ type: z.literal('combatEndTurn') }), // DM: skip remaining heroes, enemies act now
+  z.object({ type: z.literal('combatEndTurn') }),
+  z.object({
+    type: z.literal('addCharacter'), // DM any time; players when settings.allowPlayerCharacterCreation
+    id: Id.optional(),
+    name: z.string().min(1).max(40),
+    classId: Id.optional(),
+    bonus: z.record(z.string(), z.number().int().min(0)).optional(), // extra stat points (≤ settings.creationPoints in total)
+  }), // DM: skip remaining heroes, enemies act now
   z.object({ type: z.literal('resolveCombatManually'), outcomeIndex: z.number().int() }),
   // ---- DM only ----
   z.object({ type: z.literal('dmForceRoll'), override: PendingOverride }),

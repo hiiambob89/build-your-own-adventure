@@ -33,6 +33,7 @@ export type ClientMsg =
   | { t: 'act'; d: { action: Action; nonce: string } }
   | { t: 'cancel'; d: { proposalId: string } }
   | { t: 'note'; d: { text: string } } // private message to the DM
+  | { t: 'create'; d: { name: string; classId?: string; bonus?: Record<string, number> } } // make + claim a new character
 
 export type HostMsg =
   | { t: 'welcome'; d: { adventure: Adventure; run: RunState; lobby: Lobby; you: string } }
