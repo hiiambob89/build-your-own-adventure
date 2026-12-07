@@ -14,11 +14,16 @@ import { buildView, type PlayView } from '../player/viewModel'
 import { CreateCharacterForm } from '../player/components/CreateCharacter'
 import { useClient } from './client'
 import { PlayerWhispers } from './Whispers'
-import { normalizeCode } from './transport'
+import { decodeTurn, normalizeCode } from './transport'
 
 function codeFromHash(): string {
   const m = location.hash.match(/#\/join\/([A-Za-z0-9-]+)/)
   return m ? normalizeCode(m[1]) : ''
+}
+/** TURN relay settings from the join link (#/join/CODE?t=…), if the DM set one up. */
+function turnFromHash() {
+  const q = location.hash.split('?')[1]
+  return decodeTurn(q ? new URLSearchParams(q).get('t') : undefined)
 }
 
 export function JoinScreen() {
@@ -41,7 +46,7 @@ export function JoinScreen() {
           <span>Your name</span>
           <input aria-label="Your name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Alex" />
         </label>
-        <button className="btn primary" disabled={code.length !== 6 || !name.trim()} onClick={() => c.join(code, name.trim())}>
+        <button className="btn primary" disabled={code.length !== 6 || !name.trim()} onClick={() => c.join(code, name.trim(), { turn: turnFromHash() })}>
           Join
         </button>
       </div>

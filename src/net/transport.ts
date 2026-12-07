@@ -46,8 +46,30 @@ export function transportKind(): 'local' | 'trystero' {
   return 'trystero'
 }
 
-export async function openTransport(code: string, kind = transportKind()): Promise<Transport> {
-  return kind === 'local' ? localTransport(code) : trysteroTransport(code)
+/** Optional relay for networks where phones can't connect directly (strict Wi-Fi). From a TURN provider. */
+export interface TurnServer {
+  urls: string
+  username?: string
+  credential?: string
+}
+const PUBLIC_STUN: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }]
+
+/** TURN settings travel inside the join link (?t=…) so phones get them from the QR code. */
+export function encodeTurn(t: TurnServer): string {
+  return btoa(JSON.stringify(t)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+export function decodeTurn(s: string | null | undefined): TurnServer | undefined {
+  if (!s) return undefined
+  try {
+    const t = JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/'))) as TurnServer
+    return typeof t.urls === 'string' && /^turns?:/.test(t.urls) ? t : undefined
+  } catch {
+    return undefined
+  }
+}
+
+export async function openTransport(code: string, kind = transportKind(), turn?: TurnServer): Promise<Transport> {
+  return kind === 'local' ? localTransport(code) : trysteroTransport(code, turn)
 }
 
 // ---------------------------------------------------------------------------
@@ -92,9 +114,10 @@ export function localTransport(code: string): Transport {
 
 // ---------------------------------------------------------------------------
 
-async function trysteroTransport(code: string): Promise<Transport> {
+async function trysteroTransport(code: string, turn?: TurnServer): Promise<Transport> {
   const { joinRoom } = await import('trystero') // loaded only when someone hosts or joins
-  const room = joinRoom({ appId: APP_ID, password: `cyoa:${code}` }, code)
+  const rtcConfig = turn ? { iceServers: [...PUBLIC_STUN, turn] } : undefined
+  const room = joinRoom({ appId: APP_ID, password: `cyoa:${code}`, ...(rtcConfig ? { rtcConfig } : {}) }, code)
   const em = new Emitter()
   const action = room.makeAction<string>('msg')
   action.onMessage((data, ctx) => {

@@ -111,3 +111,14 @@ describe('hosted session', () => {
     useHost.getState().stop()
   })
 })
+
+describe('TURN relay settings in join links', () => {
+  it('round-trips and rejects anything that is not a turn: URL', async () => {
+    const { encodeTurn, decodeTurn } = await import('./transport')
+    const t = { urls: 'turns:relay.example.com:443', username: 'u', credential: 'p' }
+    expect(decodeTurn(encodeTurn(t))).toEqual(t)
+    expect(decodeTurn(encodeTurn({ urls: 'https://evil.example' }))).toBeUndefined()
+    expect(decodeTurn('garbage!!')).toBeUndefined()
+    expect(decodeTurn(undefined)).toBeUndefined()
+  })
+})

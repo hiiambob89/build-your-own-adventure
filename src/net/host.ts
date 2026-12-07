@@ -9,6 +9,7 @@ import { usePlayer } from '../player/store'
 import { checkClientAction, describeAction } from './permissions'
 import type { ClientMsg, HostMsg, Lobby, Proposal, Whisper } from './protocol'
 import { trimRun } from './protocol'
+import { getPrefs } from '../storage'
 import { newRoomCode, openTransport, type Transport } from './transport'
 
 interface HostState {
@@ -139,7 +140,7 @@ export const useHost = create<HostState>((set, get) => {
       const code = opts.code ?? newRoomCode()
       set({ status: 'starting', code, error: undefined, lobby: emptyLobby(), peers: {}, whispers: [], unread: 0 })
       try {
-        transport = opts.transport ?? (await openTransport(code))
+        transport = opts.transport ?? (await openTransport(code, undefined, getPrefs().turn))
       } catch (e) {
         set({ status: 'error', error: (e as Error).message })
         return

@@ -294,8 +294,6 @@ Milestones:
 
 ## Later (not planned in detail; ask Kaden before starting)
 
-Everything planned so far is built. Ideas noticed along the way:
-- **TURN relay setting** for players on strict networks (school/office Wi-Fi) where direct WebRTC fails; Trystero accepts `turnConfig` / `rtcConfig`.
-- **Smaller first load:** the main bundle is ~975 KB; split the editor from the play screens.
+Everything planned so far is built (incl. Dec 7: optional TURN relay in the hosting panel, sent to phones inside the join link; the editor is loaded on demand, main bundle 975 → 612 KB). Ideas noticed along the way:
 - **Characters that carry over** between adventures (a campaign of several adventure files).
 - **Sound:** ambient tracks per scene and dice sounds on the TV.

@@ -2,7 +2,7 @@
 import { create } from 'zustand'
 import type { Action, Adventure, RunState } from '../schema'
 import type { ClientMsg, HostMsg, Lobby, Whisper } from './protocol'
-import { openTransport, type Transport } from './transport'
+import { openTransport, type Transport, type TurnServer } from './transport'
 
 interface ClientState {
   status: 'idle' | 'connecting' | 'waiting' | 'joined' | 'kicked' | 'error'
@@ -17,7 +17,7 @@ interface ClientState {
   /** private messages with the DM (this device only) */
   whispers: Whisper[]
   unread: number
-  join(code: string, name: string, opts?: { transport?: Transport }): Promise<void>
+  join(code: string, name: string, opts?: { transport?: Transport; turn?: TurnServer }): Promise<void>
   leave(): void
   claim(characterId: string): void
   unclaim(characterId: string): void
@@ -68,7 +68,7 @@ export const useClient = create<ClientState>((set, get) => {
       }
       set({ status: 'connecting', code, name, error: undefined, notice: undefined, adventure: undefined, run: undefined, lobby: undefined })
       try {
-        transport = opts.transport ?? (await openTransport(code))
+        transport = opts.transport ?? (await openTransport(code, undefined, opts.turn))
       } catch (e) {
         set({ status: 'error', error: (e as Error).message })
         return

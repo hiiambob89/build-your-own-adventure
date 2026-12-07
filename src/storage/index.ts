@@ -31,6 +31,7 @@ export interface SaveMeta {
 export interface Prefs {
   lastAdventureId?: string
   theme?: 'parchment' | 'plain'
+  turn?: { urls: string; username?: string; credential?: string } // optional TURN relay for hosting
 }
 
 export type StoreResult = { ok: true } | { ok: false; error: string }
