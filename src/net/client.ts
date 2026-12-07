@@ -1,0 +1,110 @@
+/** A phone (or second device) joined to a hosted game. It renders what the host sends and sends requests back. */
+import { create } from 'zustand'
+import type { Action, Adventure, RunState } from '../schema'
+import type { ClientMsg, HostMsg, Lobby } from './protocol'
+import { openTransport, type Transport } from './transport'
+
+interface ClientState {
+  status: 'idle' | 'connecting' | 'waiting' | 'joined' | 'kicked' | 'error'
+  code?: string
+  name: string
+  clientId: string
+  adventure?: Adventure
+  run?: RunState
+  lobby?: Lobby
+  notice?: string // last result message ("Waiting for the DM…", rejections)
+  error?: string
+  join(code: string, name: string, opts?: { transport?: Transport }): Promise<void>
+  leave(): void
+  claim(characterId: string): void
+  unclaim(characterId: string): void
+  act(action: Action): void
+  cancelProposal(id: string): void
+  mine(): string[]
+}
+
+function stableClientId(): string {
+  try {
+    const k = 'cyoa:clientId'
+    const v = localStorage.getItem(k) ?? Math.random().toString(36).slice(2, 12)
+    localStorage.setItem(k, v)
+    return v
+  } catch {
+    return Math.random().toString(36).slice(2, 12)
+  }
+}
+
+let transport: Transport | undefined
+let host: string | undefined
+let nonce = 0
+let helloTimer: ReturnType<typeof setInterval> | undefined
+
+export const useClient = create<ClientState>((set, get) => {
+  const send = (m: ClientMsg) => transport?.send(m, host)
+  return {
+    status: 'idle',
+    name: (() => {
+      try {
+        return localStorage.getItem('cyoa:playerName') ?? ''
+      } catch {
+        return ''
+      }
+    })(),
+    clientId: stableClientId(),
+    async join(code, name, opts = {}) {
+      get().leave()
+      try {
+        localStorage.setItem('cyoa:playerName', name)
+      } catch {
+        /* private mode */
+      }
+      set({ status: 'connecting', code, name, error: undefined, notice: undefined, adventure: undefined, run: undefined, lobby: undefined })
+      try {
+        transport = opts.transport ?? (await openTransport(code))
+      } catch (e) {
+        set({ status: 'error', error: (e as Error).message })
+        return
+      }
+      set({ status: 'waiting' })
+      const hello = () => transport?.send({ t: 'hello', d: { clientId: get().clientId, name: get().name } } satisfies ClientMsg, host)
+      // say hello to whoever is there; the host answers with 'welcome' (repeat until it does, in case the host joins late)
+      transport.onJoin(() => hello())
+      helloTimer = setInterval(() => get().status === 'waiting' && hello(), 2000)
+      hello()
+      transport.onLeave((peer) => {
+        if (peer === host) set({ status: 'waiting', notice: 'Lost the DM. Reconnecting…' })
+      })
+      transport.onError((m) => set({ error: m }))
+      transport.onMessage((raw, from) => {
+        const m = raw as HostMsg
+        if (m.t === 'welcome') {
+          host = from
+          set({ status: 'joined', adventure: m.d.adventure, run: m.d.run, lobby: m.d.lobby, notice: undefined })
+        } else if (from !== host) return
+        else if (m.t === 'state') {
+          const stillWaiting = m.d.lobby.proposals.some((p) => p.clientId === get().clientId)
+          set({ run: m.d.run, lobby: m.d.lobby, notice: !stillWaiting && get().notice?.startsWith('Sent to the DM') ? undefined : get().notice })
+        }
+        else if (m.t === 'result') set({ notice: m.d.status === 'proposed' ? 'Sent to the DM for approval…' : m.d.status === 'rejected' ? m.d.reason : undefined })
+        else if (m.t === 'kicked') {
+          set({ status: 'kicked', notice: m.d.reason })
+          get().leave()
+          set({ status: 'kicked' })
+        }
+      })
+    },
+    leave() {
+      if (helloTimer) clearInterval(helloTimer)
+      helloTimer = undefined
+      transport?.leave()
+      transport = undefined
+      host = undefined
+      if (get().status !== 'kicked') set({ status: 'idle' })
+    },
+    claim: (characterId) => send({ t: 'claim', d: { characterId } }),
+    unclaim: (characterId) => send({ t: 'unclaim', d: { characterId } }),
+    act: (action) => send({ t: 'act', d: { action, nonce: `n${++nonce}` } }),
+    cancelProposal: (proposalId) => send({ t: 'cancel', d: { proposalId } }),
+    mine: () => Object.entries(get().lobby?.claims ?? {}).filter(([, c]) => c === get().clientId).map(([ch]) => ch),
+  }
+})

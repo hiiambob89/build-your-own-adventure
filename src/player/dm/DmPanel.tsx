@@ -1,6 +1,7 @@
 /**
  * DM controls: force/enter rolls, jump, live HP/tag/item/money edits, undo/redo, log, display window.
  */
+import { HostPanel } from '../../net/HostPanel'
 import { useEffect, useState } from 'react'
 import { exportSave, listSaves, writeSave } from '../../storage'
 import { diffRuns } from '../../engine/sandbox'
@@ -78,6 +79,7 @@ export function DmPanel({ view }: { view: PlayView }) {
           Open TV display
         </button>
       </div>
+      {!test && <HostPanel run={run} />}
       <label className="actor-picker" title="Random, best, first-died… picks pause so you can confirm or change them">
         <input type="checkbox" checked={!!run.dmConfirmTargets} onChange={(e) => dispatch({ type: 'dmSetConfirmTargets', on: e.target.checked })} />
         Confirm automatic target picks

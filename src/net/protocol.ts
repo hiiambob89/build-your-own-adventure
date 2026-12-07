@@ -1,0 +1,38 @@
+/** Messages between the host (DM screen) and clients (phones). The host owns the game; clients only send requests. */
+import type { Action, Adventure, RunState } from '../schema'
+
+export interface PlayerInfo {
+  clientId: string // stable per device (localStorage), survives reconnects
+  name: string
+  online: boolean
+}
+export interface Proposal {
+  id: string
+  clientId: string
+  label: string // "Wren: Pick the lock"
+  action: Action
+}
+export interface Lobby {
+  players: PlayerInfo[]
+  claims: Record<string, string> // characterId -> clientId
+  proposals: Proposal[]
+  approval: boolean
+}
+
+export type ClientMsg =
+  | { t: 'hello'; d: { clientId: string; name: string } }
+  | { t: 'claim'; d: { characterId: string } }
+  | { t: 'unclaim'; d: { characterId: string } }
+  | { t: 'act'; d: { action: Action; nonce: string } }
+  | { t: 'cancel'; d: { proposalId: string } }
+
+export type HostMsg =
+  | { t: 'welcome'; d: { adventure: Adventure; run: RunState; lobby: Lobby; you: string } }
+  | { t: 'state'; d: { run: RunState; lobby: Lobby } }
+  | { t: 'result'; d: { nonce: string; status: 'done' | 'proposed' | 'rejected'; reason?: string } }
+  | { t: 'kicked'; d: { reason: string } }
+
+/** Keep messages small: phones only need the recent log. */
+export function trimRun(run: RunState, keepLog = 120): RunState {
+  return run.log.length > keepLog ? { ...run, log: run.log.slice(-keepLog) } : run
+}

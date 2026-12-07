@@ -169,6 +169,9 @@ export function Home() {
             }} title="A generated dungeon with the starter pack: tweak the settings, then Play">
             🏰 New dungeon run
           </button>
+          <a className="btn" href={`${location.search}#/join`}>
+            📱 Join a game
+          </a>
           <button className="btn" onClick={() => fileRef.current?.click()}>
             Import adventure or save (.json)
           </button>

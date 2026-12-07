@@ -5,16 +5,18 @@
  *   #/dm        run as DM
  *   #/display   TV window (no header)
  *   #/editor    the editor (tickets ED-*)
+ *   #/join/CODE a phone joining a hosted game (src/net)
  */
 import { useEffect, useState } from 'react'
 import { Home } from './app/Home'
 import { EditorView } from './editor/EditorView'
+import { JoinScreen } from './net/JoinScreen'
 import { DisplayView } from './player/display/DisplayView'
 import { PlayScreen } from './player/PlayScreen'
 import { usePlayer } from './player/store'
 import { getPrefs, setPrefs } from './storage'
 
-type Route = 'home' | 'play' | 'dm' | 'display' | 'editor'
+type Route = 'home' | 'play' | 'dm' | 'display' | 'editor' | 'join'
 
 function readRoute(): Route {
   const h = window.location.hash.replace(/^#\/?/, '')
@@ -22,6 +24,7 @@ function readRoute(): Route {
   if (h.startsWith('dm')) return 'dm'
   if (h.startsWith('display')) return 'display'
   if (h.startsWith('editor')) return 'editor'
+  if (h.startsWith('join')) return 'join'
   return 'home'
 }
 
@@ -48,12 +51,16 @@ export default function App() {
     <div>
       <header className="app-header">
         <span className="brand">Adventure Builder</span>
-        {link('home', 'Home', '#/')}
-        {title && link('play', 'Play', '#/play')}
-        {title && link('dm', 'DM', '#/dm')}
-        {link('editor', 'Editor', '#/editor')}
+        {route !== 'join' && (
+          <>
+            {link('home', 'Home', '#/')}
+            {title && link('play', 'Play', '#/play')}
+            {title && link('dm', 'DM', '#/dm')}
+            {link('editor', 'Editor', '#/editor')}
+          </>
+        )}
         <span className="spacer" />
-        {title && <span className="member-sub">{title}</span>}
+        {title && route !== 'join' && <span className="member-sub">{title}</span>}
         <ThemeToggle />
       </header>
       {storageError && <div className="error" style={{ padding: '6px 18px' }}>{storageError}</div>}
@@ -61,6 +68,7 @@ export default function App() {
       {route === 'play' && <PlayScreen dm={false} />}
       {route === 'dm' && <PlayScreen dm={true} />}
       {route === 'editor' && <EditorView />}
+      {route === 'join' && <JoinScreen />}
     </div>
   )
 }

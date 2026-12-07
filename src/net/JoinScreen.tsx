@@ -1,0 +1,147 @@
+/**
+ * #/join/CODE — the phone side. Join with a name, claim a character, then play:
+ * the scene, your choices (sent to the DM), your turn in fights, your character sheet, and the dungeon map.
+ */
+import { useEffect, useMemo, useState } from 'react'
+import type { Action } from '../schema'
+import { CombatPanel } from '../player/components/Combat'
+import { ChoiceList } from '../player/components/Choices'
+import { DungeonMap } from '../player/components/DungeonMap'
+import { InputPrompt, ShopPanel } from '../player/components/Panels'
+import { PartyPanel } from '../player/components/Party'
+import { EndingCard, Narration, SceneCard } from '../player/components/Scene'
+import { buildView, type PlayView } from '../player/viewModel'
+import { useClient } from './client'
+import { normalizeCode } from './transport'
+
+function codeFromHash(): string {
+  const m = location.hash.match(/#\/join\/([A-Za-z0-9-]+)/)
+  return m ? normalizeCode(m[1]) : ''
+}
+
+export function JoinScreen() {
+  const c = useClient()
+  const [code, setCode] = useState(codeFromHash)
+  const [name, setName] = useState(c.name)
+  useEffect(() => () => useClient.getState().leave(), [])
+
+  if (c.status === 'idle' || c.status === 'error' || c.status === 'kicked')
+    return (
+      <div className="join card">
+        <h2>Join a game</h2>
+        {c.status === 'kicked' && <p className="member-sub">{c.notice}</p>}
+        {c.error && <p className="member-sub" style={{ color: 'var(--danger)' }}>{c.error}</p>}
+        <label className="field">
+          <span>Room code (on the DM’s screen)</span>
+          <input aria-label="Room code" value={code} onChange={(e) => setCode(normalizeCode(e.target.value))} placeholder="ABC234" autoCapitalize="characters" inputMode="text" />
+        </label>
+        <label className="field">
+          <span>Your name</span>
+          <input aria-label="Your name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Alex" />
+        </label>
+        <button className="btn primary" disabled={code.length !== 6 || !name.trim()} onClick={() => c.join(code, name.trim())}>
+          Join
+        </button>
+      </div>
+    )
+  if (c.status !== 'joined' || !c.adventure || !c.run)
+    return (
+      <div className="join card">
+        <h2>Connecting to room {c.code}…</h2>
+        <p className="member-sub">{c.notice ?? 'Looking for the DM. Make sure they pressed “Let players join”.'}</p>
+        <button className="btn small ghost" onClick={() => c.leave()}>
+          Cancel
+        </button>
+      </div>
+    )
+  return <Phone />
+}
+
+function Phone() {
+  const c = useClient()
+  const adventure = c.adventure!
+  const run = c.run!
+  const mine = c.mine()
+  const view = useMemo(() => buildView(adventure, run), [adventure, run])
+  const act = (a: Action) => c.act(a)
+  const myProposal = c.lobby?.proposals.find((p) => p.clientId === c.clientId)
+
+  if (!mine.length) return <PickCharacter view={view} />
+
+  const myView: PlayView = {
+    ...view,
+    party: view.party.filter((p) => mine.includes(p.id)),
+    actions: view.actions
+      .map((v) => ({ ...v, allowedActorIds: (v.allowedActorIds.length ? v.allowedActorIds : view.party.map((p) => p.id)).filter((id) => mine.includes(id)) }))
+      .filter((v) => v.allowedActorIds.length > 0 && !v.hiddenFromPlayers),
+    explore: view.explore
+      .map((v) => ({ ...v, allowedActorIds: (v.allowedActorIds.length ? v.allowedActorIds : view.party.map((p) => p.id)).filter((id) => mine.includes(id)) }))
+      .filter((v) => v.allowedActorIds.length > 0 && !v.hiddenFromPlayers),
+    combat: view.combat && { ...view.combat, heroes: view.combat.heroes.filter((h) => mine.includes(h.id)), enemies: view.combat.enemies },
+  }
+  const choose = (choiceId: string, actorIds?: string[]) => {
+    const v = [...myView.actions, ...myView.explore].find((x) => x.choice.id === choiceId)
+    act({ type: 'takeChoice', choiceId, actorIds: actorIds?.length ? actorIds : (v?.allowedActorIds ?? mine).slice(0, Math.max(1, v?.minActors ?? 1)) })
+  }
+  const askingMe = !!run.pendingInput && run.pendingInput.by !== 'dm' && mine.includes(run.currentActorIds[0])
+  const showOdds = adventure.settings.defaultShowOdds === 'shown'
+
+  return (
+    <div className="phone">
+      {view.ending ? <EndingCard view={view} /> : <SceneCard view={view} canContinue={false} onContinue={() => {}} />}
+      <Narration view={view} showNumbers={showOdds} />
+      {c.notice && !myProposal && !c.notice.startsWith('Sent to the DM') && <div className="phone-notice">{c.notice}</div>}
+      {myProposal && (
+        <div className="phone-notice">
+          Waiting for the DM: {myProposal.label}{' '}
+          <button className="btn small ghost" onClick={() => c.cancelProposal(myProposal.id)}>
+            Take back
+          </button>
+        </div>
+      )}
+      {myView.combat ? (
+        <CombatPanel combat={myView.combat} dm={false} showOdds={showOdds} disabled={false} dispatch={act} />
+      ) : (
+        <ChoiceList view={myView} dm={false} disabled={!!run.pendingInput} onChoose={choose} onTake={(placementId) => act({ type: 'takePlacement', placementId })} />
+      )}
+      {view.dungeonMap && (
+        <div className="card">
+          <DungeonMap map={view.dungeonMap} />
+        </div>
+      )}
+      <PartyPanel view={myView} dispatch={act} disabled={false} />
+      <ShopPanel view={myView} dispatch={act} disabled={false} />
+      {askingMe && <InputPrompt key={view.pendingInput?.resumeToken} view={view} dm={false} onAnswer={(ids) => act({ type: 'provideInput', resumeToken: run.pendingInput!.resumeToken, characterIds: ids })} />}
+      <div className="member-sub" style={{ textAlign: 'center', margin: '12px 0' }}>
+        Room {c.code} · {c.name}{' '}
+        <button className="btn small ghost" onClick={() => mine.forEach((id) => c.unclaim(id))}>
+          Switch character
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function PickCharacter({ view }: { view: PlayView }) {
+  const c = useClient()
+  const claims = c.lobby?.claims ?? {}
+  const player = (clientId: string) => c.lobby?.players.find((p) => p.clientId === clientId)?.name ?? 'someone'
+  return (
+    <div className="join card">
+      <h2>Who are you playing?</h2>
+      <div className="party">
+        {view.party.map((p) => {
+          const taken = claims[p.id] && claims[p.id] !== c.clientId
+          return (
+            <button key={p.id} className="btn choice" disabled={!!taken || p.dead} onClick={() => c.claim(p.id)}>
+              <span>
+                <b>{p.name}</b> {p.className ? `· ${p.className}` : ''}
+              </span>
+              <span className="member-sub">{taken ? `played by ${player(claims[p.id])}` : p.hp ? `HP ${p.hp.current}/${p.hp.max}` : ''}</span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

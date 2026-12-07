@@ -1,0 +1,90 @@
+/** LAN play: permissions + a host and two phones over the in-memory transport. */
+import { describe, expect, it } from 'vitest'
+import { showcase } from '../engine/testkit'
+import { usePlayer } from '../player/store'
+import { useClient } from './client'
+import { useHost } from './host'
+import { checkClientAction } from './permissions'
+import { memoryHub, newRoomCode, normalizeCode } from './transport'
+
+const flush = () => new Promise((r) => setTimeout(r, 0))
+
+describe('permissions', () => {
+  const adv = showcase()
+  usePlayer.getState().start(adv, { seed: 1, mode: 'dm' })
+  const run = usePlayer.getState().run!
+  it('players act only for their own characters; story moves are proposals when approval is on', () => {
+    expect(checkClientAction(run, [], { type: 'useItem', characterId: 'brann', itemId: 'torch' }, true)).toMatchObject({ ok: false })
+    expect(checkClientAction(run, ['mira'], { type: 'useItem', characterId: 'brann', itemId: 'torch' }, true)).toMatchObject({ ok: false })
+    expect(checkClientAction(run, ['brann'], { type: 'useItem', characterId: 'brann', itemId: 'torch' }, true)).toEqual({ ok: true, propose: false })
+    expect(checkClientAction(run, ['brann'], { type: 'takeChoice', choiceId: 'x', actorIds: ['brann'] }, true)).toEqual({ ok: true, propose: true })
+    expect(checkClientAction(run, ['brann'], { type: 'takeChoice', choiceId: 'x', actorIds: ['brann'] }, false)).toEqual({ ok: true, propose: false })
+    expect(checkClientAction(run, ['brann'], { type: 'takeChoice', choiceId: 'x', actorIds: ['mira'] }, false)).toMatchObject({ ok: false })
+    expect(checkClientAction(run, ['brann'], { type: 'advanceBeat' }, false)).toMatchObject({ ok: false })
+    expect(checkClientAction(run, ['brann'], { type: 'dmJump', groupId: 'g1', nodeId: 'start', runOnEnter: true }, false)).toMatchObject({ ok: false })
+    expect(checkClientAction(run, ['brann'], { type: 'combatAct', actorId: 'brann', act: 'defend' }, true)).toEqual({ ok: true, propose: false })
+  })
+  it('room codes are 6 readable characters', () => {
+    const c = newRoomCode()
+    expect(c).toMatch(/^[A-HJ-NP-Z2-9]{6}$/)
+    expect(normalizeCode(' ab-c12 3x ')).toBe('ABC123')
+  })
+})
+
+describe('hosted session', () => {
+  it('join, claim, propose → approve, direct actions, rejections, kick', async () => {
+    const hub = memoryHub()
+    usePlayer.getState().start(showcase(), { seed: 1, mode: 'dm' })
+    await useHost.getState().start({ code: 'TEST42', transport: hub.connect() })
+    expect(useHost.getState().status).toBe('live')
+
+    await useClient.getState().join('TEST42', 'Alex', { transport: hub.connect() })
+    await flush()
+    const c = () => useClient.getState()
+    expect(c().status).toBe('joined')
+    expect(c().run?.groups[0].nodeId).toBe('start')
+    expect(useHost.getState().lobby.players).toMatchObject([{ name: 'Alex', online: true }])
+
+    c().claim('mira')
+    await flush()
+    expect(c().mine()).toEqual(['mira'])
+    c().claim('mira') // already hers; nobody else can take it either
+    await flush()
+
+    // a choice becomes a proposal
+    c().act({ type: 'takeChoice', choiceId: 'c-river', actorIds: ['mira'] })
+    await flush()
+    expect(c().notice).toMatch(/approval/)
+    const prop = useHost.getState().lobby.proposals[0]
+    expect(prop.label).toMatch(/Mira: Take the river road/)
+    expect(c().lobby?.proposals).toHaveLength(1)
+    useHost.getState().approve(prop.id)
+    await flush()
+    expect(usePlayer.getState().run!.groups[0].nodeId).toBe('river')
+    expect(c().run!.groups[0].nodeId).toBe('river')
+
+    // not hers → rejected with a reason
+    c().act({ type: 'useItem', characterId: 'brann', itemId: 'torch' })
+    await flush()
+    expect(c().notice).toMatch(/not your character/)
+
+    // approval off → choices apply at once
+    useHost.getState().setApproval(false)
+    await flush()
+    const back = usePlayer.getState().adventure!.nodes.find((n) => n.id === 'river')!.choices.find((x) => x.resolution.type === 'goto' && x.resolution.to === 'start')!
+    c().act({ type: 'takeChoice', choiceId: back.id, actorIds: ['mira'] })
+    await flush()
+    expect(c().run!.groups[0].nodeId).toBe('start')
+
+    // DM reassigns, then kicks
+    const id = c().clientId
+    useHost.getState().assign('brann', id)
+    await flush()
+    expect(c().mine().sort()).toEqual(['brann', 'mira'])
+    useHost.getState().kick(id)
+    await flush()
+    expect(c().status).toBe('kicked')
+    expect(useHost.getState().lobby.players).toEqual([])
+    useHost.getState().stop()
+  })
+})

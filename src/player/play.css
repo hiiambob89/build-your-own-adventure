@@ -190,3 +190,17 @@ details.lore p { white-space: pre-wrap; margin: 6px 0 0; color: var(--muted); }
 @media (max-width: 600px) { .app-header .member-sub, .app-header .brand { display: none; } }
 
 .test-banner { border: 2px dashed var(--accent); border-radius: 10px; padding: 10px; margin-bottom: 6px; }
+
+/* phones + hosting */
+.join { max-width: 420px; margin: 24px auto; display: flex; flex-direction: column; gap: 12px; }
+.join .party { display: flex; flex-direction: column; gap: 8px; }
+.phone { max-width: 560px; margin: 0 auto; padding: 10px; display: flex; flex-direction: column; gap: 12px; }
+.phone-notice { padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 14px; }
+.host { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; padding: 10px; border: 1px dashed var(--border); border-radius: 10px; }
+.host h3 { margin: 0; }
+.host-join { display: flex; gap: 10px; align-items: center; }
+.host-join img { border-radius: 6px; background: #fff; }
+.host-code { font-size: 28px; font-weight: 800; letter-spacing: 0.15em; font-family: ui-monospace, monospace; }
+.host-assign { display: flex; flex-direction: column; gap: 4px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+.dot.on { background: var(--ok); } .dot.off { background: var(--muted); }
