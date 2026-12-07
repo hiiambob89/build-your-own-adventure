@@ -599,6 +599,10 @@ Run validation debounced (about 300 ms) on edit. Results are `{ severity, nodeId
 
 ---
 
+## TV / table display window (DECIDED, high priority)
+
+The main use is Kaden as DM on his laptop, with players watching a TV or a screen share. `#/display` is a clean, big-text, player-facing view synced from the DM window via BroadcastChannel (a second window dragged to the TV). It shows the scene, narration, visible choices, party HP and player prompts, and never shows DM-only information (odds breakdowns, log, controls). See ticket DSP-01.
+
 ## Editor requirements
 
 - React Flow canvas: create, connect, move and delete nodes; edges come from choices

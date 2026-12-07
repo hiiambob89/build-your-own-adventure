@@ -1,5 +1,5 @@
 /**
- * App shell. Hash routing (GitHub Pages friendly): #/editor (default), #/play, #/play/dm.
+ * App shell. Hash routing (GitHub Pages friendly): #/editor (default), #/play, #/play/dm, #/display (TV window, DSP-01).
  * Ticket ED-01 replaces the placeholders with the real editor/player.
  */
 import { useEffect, useState } from 'react'
