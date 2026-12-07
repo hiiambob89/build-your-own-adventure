@@ -294,8 +294,8 @@ Milestones:
 
 ## Later (not planned in detail; ask Kaden before starting)
 
-> For a group in one room or on a call, the DM view + display window covers multiplayer. Only build LAN multiplayer if players want their own devices.
-
-- **M-01..M-05 LAN multiplayer** (see `server/README.md`): M-01 server serves dist + ws; M-02 rooms & join codes; M-03 roles, character claiming, `canPerform` ownership; M-04 client sync (dispatch → server, apply broadcast state, reconnect); M-05 party-wide decision rule (vote vs leader: **open question**).
-  - *Dec 7 note:* works from GitHub Pages (HTTPS satisfies WebRTC's secure-context rule). Plan: the DM's browser is the host and runs `applyAction`; phones send Actions and receive state. Matchmaking via Trystero (default Nostr relays, MQTT/BitTorrent as fallbacks, no account) or PeerJS's free cloud broker. Caveat: strict networks may need a TURN relay; same Wi-Fi and most home networks are fine. Open questions for Kaden: what phones show, how group choices are decided, character claiming, private info.
-- **Share by URL** (lz-string compressed adventure in the hash for small adventures).
+Everything planned so far is built. Ideas noticed along the way:
+- **TURN relay setting** for players on strict networks (school/office Wi-Fi) where direct WebRTC fails; Trystero accepts `turnConfig` / `rtcConfig`.
+- **Smaller first load:** the main bundle is ~975 KB; split the editor from the play screens.
+- **Characters that carry over** between adventures (a campaign of several adventure files).
+- **Sound:** ambient tracks per scene and dice sounds on the TV.
