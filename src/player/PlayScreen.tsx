@@ -1,0 +1,92 @@
+/**
+ * The play screen, used for normal play (#/play) and DM mode (#/dm, with the DM column).
+ */
+import { useEffect, useMemo, useRef } from 'react'
+import type { Action } from '../schema'
+import { ChoiceList } from './components/Choices'
+import { InputPrompt, JournalPanel, ShopPanel } from './components/Panels'
+import { GroupsPanel, PartyPanel } from './components/Party'
+import { EndingCard, Narration, SceneCard } from './components/Scene'
+import { DmPanel } from './dm/DmPanel'
+import { usePlayer } from './store'
+import { openChannel, type SyncMessage } from './sync'
+import { buildView } from './viewModel'
+import './play.css'
+
+export function PlayScreen({ dm }: { dm: boolean }) {
+  const { adventure, run, dispatch: raw, start } = usePlayer()
+  const view = useMemo(() => (adventure && run ? buildView(adventure, run) : undefined), [adventure, run])
+  const actor = dm ? 'dm' : 'player'
+  const dispatch = (a: Action) => raw(a, actor)
+
+  // make sure the run's mode matches the screen
+  useEffect(() => {
+    if (run && (run.mode === 'dm') !== dm) raw({ type: 'dmSetMode', mode: dm ? 'dm' : 'normal' }, actor)
+  }, [run, dm, raw, actor])
+
+  // keep the TV display window in sync (DM and player screens both broadcast)
+  const channel = useRef<ReturnType<typeof openChannel>>(undefined)
+  const latest = useRef<SyncMessage | undefined>(undefined)
+  useEffect(() => {
+    channel.current = openChannel()
+    const off = channel.current?.onMessage((m) => {
+      if (m.type === 'request' && latest.current) channel.current?.post(latest.current)
+      if (m.type === 'playerAction') {
+        if (m.advance) raw({ type: 'advanceBeat' }, 'player')
+        if (m.choiceId) raw({ type: 'takeChoice', choiceId: m.choiceId }, 'player')
+      }
+    })
+    return () => {
+      off?.()
+      channel.current?.close()
+    }
+  }, [raw])
+  useEffect(() => {
+    if (!adventure || !run) return
+    const msg: SyncMessage = { type: 'state', adventure, run, showOdds: adventure.settings.defaultShowOdds === 'shown', playersClick: false }
+    latest.current = msg
+    channel.current?.post(msg)
+  }, [adventure, run])
+
+  if (!adventure || !run || !view) {
+    return (
+      <div className="home">
+        <p>No adventure is running.</p>
+        <a className="btn primary" href="#/">
+          Choose an adventure
+        </a>
+      </div>
+    )
+  }
+  const waiting = run.status === 'awaitingInput'
+  const node = view.node
+  const canSplit = adventure.settings.partyMode === 'allowSplit' && (node.tags.some((t) => t.tagId === 'allow-split') || dm)
+
+  return (
+    <div className={`play${dm ? ' dm' : ''}`}>
+      <div className="col">
+        {view.ending ? <EndingCard view={view} onRestart={() => start(adventure, { mode: run.mode })} /> : <SceneCard view={view} canContinue={!waiting} onContinue={() => dispatch({ type: 'advanceBeat' })} />}
+        <Narration view={view} showNumbers={dm || adventure.settings.defaultShowOdds === 'shown'} />
+        <ChoiceList
+          view={view}
+          dm={dm}
+          disabled={waiting}
+          onChoose={(choiceId, actorIds) => dispatch({ type: 'takeChoice', choiceId, actorIds })}
+          onTake={(placementId) => dispatch({ type: 'takePlacement', placementId })}
+        />
+        <ShopPanel view={view} dispatch={dispatch} disabled={waiting} />
+      </div>
+      <div className="col">
+        <PartyPanel view={view} dispatch={dispatch} disabled={waiting} />
+        <GroupsPanel view={view} dispatch={dispatch} disabled={waiting} canSplit={canSplit} />
+        <JournalPanel view={view} />
+      </div>
+      {dm && (
+        <div className="col">
+          <DmPanel view={view} />
+        </div>
+      )}
+      <InputPrompt key={view.pendingInput?.resumeToken} view={view} dm={dm} onAnswer={(ids) => dispatch({ type: 'provideInput', resumeToken: view.pendingInput!.resumeToken, characterIds: ids })} />
+    </div>
+  )
+}

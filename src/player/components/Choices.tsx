@@ -1,0 +1,104 @@
+import { useState } from 'react'
+import type { ChoiceView, PlacementView } from '../../engine'
+import type { PlayView } from '../viewModel'
+
+interface Props {
+  view: PlayView
+  dm: boolean
+  disabled: boolean
+  onChoose: (choiceId: string, actorIds?: string[]) => void
+  onTake: (placementId: string) => void
+}
+
+function ChoiceButton({ v, view, dm, disabled, onChoose }: { v: ChoiceView } & Omit<Props, 'onTake'>) {
+  const multi = v.maxActors > 1 || v.minActors > 1
+  const [picking, setPicking] = useState(false)
+  const pool = dm ? view.party.filter((c) => c.groupId === view.groups.find((g) => g.active)?.id).map((c) => c.id) : v.allowedActorIds
+  const [sel, setSel] = useState<string[]>([])
+  const name = (id: string) => view.party.find((c) => c.id === id)?.name ?? id
+  const click = () => {
+    if (multi && pool.length > 1) {
+      setSel(v.allowedActorIds.slice(0, v.minActors))
+      setPicking(true)
+    } else onChoose(v.choice.id)
+  }
+  const okCount = sel.length >= v.minActors && sel.length <= v.maxActors
+  return (
+    <div>
+      <button className="btn choice" onClick={click} disabled={disabled || !v.enabled} title={v.lockedReason}>
+        <span>{v.choice.label}</span>
+        {v.lockedReason && !v.enabled && <span className="locked">🔒 {v.lockedReason}</span>}
+        {v.lockedReason && v.enabled && dm && <span className="dm-lock">🔒 {v.lockedReason} (DM can bypass)</span>}
+        {v.odds && v.enabled && <span className="odds">{v.odds.chance}%</span>}
+      </button>
+      {picking && (
+        <div className="actor-picker" role="group" aria-label={`Who does "${v.choice.label}"`}>
+          <span>Who? ({v.minActors === v.maxActors ? v.minActors : `${v.minActors}–${v.maxActors}`})</span>
+          {pool.map((id) => (
+            <label key={id}>
+              <input
+                type="checkbox"
+                checked={sel.includes(id)}
+                onChange={(e) => setSel(e.target.checked ? [...sel, id] : sel.filter((x) => x !== id))}
+              />
+              {name(id)}
+            </label>
+          ))}
+          <button
+            className="btn small primary"
+            disabled={!okCount && !dm}
+            onClick={() => {
+              setPicking(false)
+              onChoose(v.choice.id, sel)
+            }}
+          >
+            Go
+          </button>
+          <button className="btn small ghost" onClick={() => setPicking(false)}>
+            Cancel
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function ChoiceList(props: Props) {
+  const { view } = props
+  if (view.status !== 'playing' && view.status !== 'awaitingInput') return null
+  return (
+    <>
+      {view.actions.length > 0 && (
+        <section className="card" aria-label="Choices">
+          <h3>What do you do?</h3>
+          <div className="choices">
+            {view.actions.map((v) => (
+              <ChoiceButton key={v.choice.id} v={v} {...props} />
+            ))}
+          </div>
+        </section>
+      )}
+      <LookAround {...props} />
+    </>
+  )
+}
+
+function LookAround({ view, onTake, ...rest }: Props) {
+  const things: PlacementView[] = view.placements
+  if (!view.explore.length && !things.length) return null
+  return (
+    <section className="card" aria-label="Look around">
+      <h3>Look around</h3>
+      <div className="choices">
+        {view.explore.map((v) => (
+          <ChoiceButton key={v.choice.id} v={v} view={view} {...rest} />
+        ))}
+        {things.map((p) => (
+          <button key={p.placementId} className="btn choice" onClick={() => onTake(p.placementId)} disabled={rest.disabled}>
+            <span>Pick up: {p.label}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}

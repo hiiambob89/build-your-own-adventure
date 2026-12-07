@@ -12,3 +12,13 @@ export { summarizeEffect } from './interpreter'
 export { parseFormula, checkFormula } from './formula'
 export { placementsHere, type PlacementView } from './lore'
 export { shopHere, priceFor, type ShopView, type ShopItemView } from './shop'
+export { findUsages, type RefKind } from './walk'
+
+import type { Adventure, RunState } from '../schema'
+import { indexAdventure } from './context'
+import { createRng as _rng } from './rng'
+import { effectiveStat } from './state'
+/** Effective stat (with item modifiers) for UI display. */
+export function effectiveStatOf(adventure: Adventure, run: RunState, characterId: string, statId: string): number {
+  return effectiveStat({ idx: indexAdventure(adventure), state: run, rng: _rng(0), actor: 'view', actionType: 'view' }, characterId, statId)
+}

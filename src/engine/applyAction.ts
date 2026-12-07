@@ -32,6 +32,7 @@ export function runToRest(ctx: EngineContext): void {
 
 export function applyAction(adventure: Adventure, state: RunState, action: Action, actor: 'player' | 'dm' | string = 'player'): RunState {
   const draft = structuredClone(state)
+  draft.turnStartSeq = draft.seq
   const ctx: EngineContext = { idx: indexAdventure(adventure), state: draft, rng: createRng(draft.rng.state), actor, actionType: action.type }
   const isDm = actor === 'dm'
   const done = () => {

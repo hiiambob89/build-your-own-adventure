@@ -1,0 +1,164 @@
+/**
+ * Home: pick an adventure (samples, saved, imported), start or continue a run as a player or DM.
+ */
+import { useRef, useState } from 'react'
+import minimalJson from '../templates/samples/minimal.adventure.json'
+import showcaseJson from '../templates/samples/showcase.adventure.json'
+import { loadAdventure, type Adventure } from '../schema'
+import { usePlayer } from '../player/store'
+import {
+  AUTOSAVE_SLOT,
+  deleteAdventure,
+  deleteSave,
+  exportAdventure,
+  getAdventure,
+  listAdventures,
+  listSaves,
+  parseFile,
+  readSave,
+  saveAdventure,
+  setPrefs,
+  storageUsed,
+  STORAGE_WARN_BYTES,
+} from '../storage'
+import '../player/play.css'
+
+const SAMPLES = [showcaseJson, minimalJson]
+  .map((j) => loadAdventure(j))
+  .filter((r): r is { ok: true; data: Adventure } => r.ok)
+  .map((r) => r.data)
+
+export function Home() {
+  const { start, resume } = usePlayer()
+  const [, refresh] = useState(0)
+  const [error, setError] = useState<string>()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const saved = listAdventures()
+
+  const ensureSaved = (adv: Adventure) => {
+    if (!getAdventure(adv.id).ok) {
+      const r = saveAdventure(adv)
+      if (!r.ok) setError(r.error)
+    }
+    setPrefs({ lastAdventureId: adv.id })
+  }
+  const play = (adv: Adventure, dm: boolean) => {
+    ensureSaved(adv)
+    start(adv, { mode: dm ? 'dm' : 'normal' })
+    location.hash = dm ? '#/dm' : '#/play'
+  }
+  const cont = (adventureId: string, slotId: string, dm: boolean) => {
+    const a = getAdventure(adventureId)
+    const s = readSave(adventureId, slotId)
+    if (!a.ok || !s.ok) return setError('That save could not be loaded: ' + (!a.ok ? a.errors : !s.ok ? s.errors : []).map((e) => e.message).join('; '))
+    setPrefs({ lastAdventureId: adventureId })
+    resume(a.data, s.data)
+    location.hash = dm ? '#/dm' : '#/play'
+  }
+  const onFile = async (f: File) => {
+    setError(undefined)
+    const parsed = await parseFile(f)
+    if (!parsed.result.ok) return setError(`Couldn't import ${f.name}:\n` + parsed.result.errors.slice(0, 8).map((e) => `${e.path || '(file)'}: ${e.message}`).join('\n'))
+    if (parsed.kind === 'adventure') {
+      const r = saveAdventure(parsed.result.data as Adventure)
+      if (!r.ok) setError(r.error)
+    } else {
+      const run = parsed.result.data as import('../schema').RunState
+      const a = getAdventure(run.adventureId)
+      if (!a.ok) return setError('Import the adventure for this save first.')
+      resume(a.data, run)
+      location.hash = '#/dm'
+    }
+    refresh((n) => n + 1)
+  }
+  const used = storageUsed()
+
+  const AdvRow = ({ adv, sample }: { adv: { id: string; title: string; updatedAt?: string }; sample?: Adventure }) => {
+    const saves = listSaves(adv.id)
+    const auto = saves.find((s) => s.slotId === AUTOSAVE_SLOT)
+    const full = sample ?? (getAdventure(adv.id).ok ? (getAdventure(adv.id) as { data: Adventure }).data : undefined)
+    return (
+      <div className="adv-row">
+        <div className="title">
+          <b>{adv.title}</b>
+          <small>{sample ? 'Sample' : `Saved ${adv.updatedAt ? new Date(adv.updatedAt).toLocaleString() : ''}`}{auto ? ` · last at "${auto.nodeTitle}"` : ''}</small>
+          {saves.filter((s) => s.slotId !== AUTOSAVE_SLOT).length > 0 && (
+            <small>
+              {saves
+                .filter((s) => s.slotId !== AUTOSAVE_SLOT)
+                .map((s) => (
+                  <span key={s.slotId} style={{ marginRight: 8 }}>
+                    <a href="#/dm" onClick={(e) => (e.preventDefault(), cont(adv.id, s.slotId, true))}>
+                      {s.name}
+                    </a>{' '}
+                    <a href="#/" onClick={(e) => (e.preventDefault(), deleteSave(adv.id, s.slotId), refresh((n) => n + 1))} title="Delete save">
+                      ×
+                    </a>
+                  </span>
+                ))}
+            </small>
+          )}
+        </div>
+        {auto && (
+          <button className="btn small" onClick={() => cont(adv.id, AUTOSAVE_SLOT, true)}>
+            Continue
+          </button>
+        )}
+        <button className="btn small" disabled={!full} onClick={() => full && play(full, false)}>
+          Play
+        </button>
+        <button className="btn small primary" disabled={!full} onClick={() => full && play(full, true)}>
+          Run as DM
+        </button>
+        {!sample && full && (
+          <>
+            <button className="btn small ghost" onClick={() => exportAdventure(full)}>
+              Export
+            </button>
+            <button
+              className="btn small ghost danger"
+              onClick={() => {
+                if (confirm(`Delete "${adv.title}" and its saves from this browser?`)) {
+                  deleteAdventure(adv.id)
+                  refresh((n) => n + 1)
+                }
+              }}
+            >
+              Delete
+            </button>
+          </>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="home">
+      <h1>Adventure Builder</h1>
+      <section className="card">
+        <h3>Your adventures</h3>
+        {saved.length === 0 && <p className="member-sub">Nothing saved yet. Import an adventure file or start a sample below.</p>}
+        {saved.map((m) => (
+          <AdvRow key={m.id} adv={m} />
+        ))}
+        <div className="dm-row" style={{ marginTop: 10 }}>
+          <button className="btn" onClick={() => fileRef.current?.click()}>
+            Import adventure or save (.json)
+          </button>
+          <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} aria-label="Import file" />
+        </div>
+        {error && <p className="error">{error}</p>}
+        {used > STORAGE_WARN_BYTES && <p className="error">Browser storage is almost full ({(used / 1048576).toFixed(1)} MB). Export and delete what you don’t need.</p>}
+      </section>
+      <section className="card">
+        <h3>Samples</h3>
+        {SAMPLES.filter((s) => !saved.some((m) => m.id === s.id)).map((s) => (
+          <AdvRow key={s.id} adv={s} sample={s} />
+        ))}
+      </section>
+      <p className="member-sub">
+        Tip: run as DM on your laptop, then click <b>Open TV display</b> and drag that window to the TV (or screen-share just that window).
+      </p>
+    </div>
+  )
+}

@@ -130,6 +130,7 @@ export const RunState = z.object({
   pendingInput: PendingInput.optional(),
   execStack: z.array(ExecFrame), // empty when not paused
   pendingGoto: z.object({ nodeId: Id, group: z.enum(['active', 'all']) }).optional(),
+  turnStartSeq: z.number().int().optional(), // log seq at the start of the latest action (UI: "what just happened")
   status: z.enum(['playing', 'awaitingInput', 'ended', 'gameOver']),
   endingNodeId: z.string().optional(),
   log: z.array(LogEntry),

@@ -7,6 +7,12 @@
 > **triggers** (DoTs, room hazards, global rules, tag decay), **lore** (journal, readable notes, scatter), **teleport / placeThing**, **currencies + shops**,
 > **DM physical dice entry**. Validation (V-01..V-03) is done too, plus `walk.ts` (`findUsages` for the editor), a fuzz test and coverage thresholds. **Everything left is UI.** Testing rules: `docs/TESTING.md`. Public engine API: `src/engine/index.ts`.
 > Behavior reference: `src/engine/scenarios.test.ts` (read it before building UI; it shows how every feature is driven).
+>
+> **UI status (Dec 7):** the whole **play side is built**: home screen (samples, saved adventures, import/export, continue, named saves), player screen
+> (scenes + beats/Continue, actions vs Look around, pick-ups, narration, actor picker, party panel with use/give/read, groups/split, journal, shop,
+> choose-target prompt), DM screen (force/enter rolls, force/skip encounters, jump, live HP/tag/item/money edits, undo/redo + Ctrl+Z/Y, named saves,
+> filtered log), and the TV display window (BroadcastChannel sync, localStorage fallback). Component tests: `src/player/ui.test.tsx`.
+> View logic lives in `src/player/viewModel.ts` (pure, testable). **Next: the editor (ED-01 onward) and ST-01 editor autosave.**
 
 Read `AGENTS.md` first. Do tickets **in order**. Each ticket: read the listed files' outline comments, implement,
 write the listed tests, make `npm test && npm run typecheck && npm run build` pass, tick the box, commit with the ticket id.
@@ -59,11 +65,11 @@ Milestones:
 
 ## Phase 2: Core editor, player and storage (M1)
 
-- [ ] **P-01 Player store.** Files: `src/player/store.ts`. Zustand `{ adventure, run, past, future, dispatch, undo, redo, startRun }` per `player/README.md`. Undo stack capped at 200.
+- [x] **P-01 Player store.** Files: `src/player/store.ts`. Zustand `{ adventure, run, past, future, dispatch, undo, redo, startRun }` per `player/README.md`. Undo stack capped at 200.
   Tests: `store.test.ts` dispatch/undo/redo with the minimal sample.
 
-- [ ] **P-02b Beats, explore, things lying around.** In PlayView: show slides up to `group.beat` (node text, then each reached beat's text) with a **Continue** button (`advanceBeat`) while `beat < beats.length`; split choices into **Actions** and **Look around** using `ChoiceView.kind`; list `placementsHere()` under Look around as "Pick up: <label>" (`takePlacement`); messages logged since the last move show as narration.
-- [ ] **P-02 Play view (plain).** Files: `src/player/PlayView.tsx` + CSS. Node title, text, choice buttons (enabled/locked with reason), "The End" screen with ending kind, restart button, a collapsible log list. Wire `#/play` route in `App.tsx` to play the adventure currently open in the editor store (or a sample picker if none).
+- [x] **P-02b Beats, explore, things lying around.** In PlayView: show slides up to `group.beat` (node text, then each reached beat's text) with a **Continue** button (`advanceBeat`) while `beat < beats.length`; split choices into **Actions** and **Look around** using `ChoiceView.kind`; list `placementsHere()` under Look around as "Pick up: <label>" (`takePlacement`); messages logged since the last move show as narration.
+- [x] **P-02 Play view (plain).** Files: `src/player/PlayView.tsx` + CSS. Node title, text, choice buttons (enabled/locked with reason), "The End" screen with ending kind, restart button, a collapsible log list. Wire `#/play` route in `App.tsx` to play the adventure currently open in the editor store (or a sample picker if none).
   Done when: minimal sample fully playable in the browser.
 
 - [ ] **ED-01 Editor store.** Files: `src/editor/store.ts`. Holds `adventure`, `selection` ({kind:'node'|'choice'|'edge', id}), editor undo/redo (cap 100, coalesce text typing into one step per 1s), and named mutators: `setTitle, addNode(type, position), updateNode(id, patch), deleteNode(id)` (also removes choices pointing to it? NO: leave dangling refs; validation shows them), `addChoice(nodeId, toNodeId?)`, `updateChoice`, `deleteChoice`, `moveNode`. Every mutator sets `updatedAt`. Immutable updates.
@@ -82,7 +88,7 @@ Milestones:
 - [ ] **ST-01 Autosave & adventure list.** Files: `src/storage/index.ts` (+ `adventures.ts`). Per storage outline: index, load/save adventure, debounced autosave, quota handling. Editor opens the last adventure on load; "Open" lists saved adventures; "New" → `createEmptyAdventure`; first launch offers the two samples.
   Tests: with a fake localStorage (`Map`-backed): save/load roundtrip, corrupted entry is reported not thrown.
 
-- [ ] **ST-03 JSON import/export.** Files: `src/storage/files.ts`. Export adventure (`<slug>.adventure.json`), import with error list UI, id-clash prompt (replace / copy with new id).
+- [x] **ST-03 JSON import/export.** Files: `src/storage/files.ts`. Export adventure (`<slug>.adventure.json`), import with error list UI, id-clash prompt (replace / copy with new id).
   Done when: export → import roundtrip yields an identical adventure (test the pure parts).
 
 - [ ] **D-01 Deploy check.** Push to main; confirm the Pages site loads at `https://<user>.github.io/<repo>/`, hash routes work, and localStorage persists. Fix any base-path issue. **Milestone M1.**
@@ -121,25 +127,25 @@ Milestones:
 
 - [ ] **ED-18 Campaign settings panel.** All `CampaignSettings` fields with short help text.
 
-- [ ] **P-08 Journal.** Panel listing `discoveredLore` grouped by category, newest first; click to read. Note items in inventory get a **Read** button (`readItem`).
-- [ ] **P-09 Shop panel.** When `shopHere()` returns a shop: greeting, stock with prices (in the acting character's view, with haggling applied), remaining stock, Buy (qty) and Sell (if `buybackRate`), wallet / party purse display. Actions `buyItem` / `sellItem`.
-- [ ] **P-04 Party panel.** HP bars, stats (effective, with modifier tooltip), tags, inventory with Use / Give, acting character selector, dead/ghost styling.
+- [x] **P-08 Journal.** Panel listing `discoveredLore` grouped by category, newest first; click to read. Note items in inventory get a **Read** button (`readItem`).
+- [x] **P-09 Shop panel.** When `shopHere()` returns a shop: greeting, stock with prices (in the acting character's view, with haggling applied), remaining stock, Buy (qty) and Sell (if `buybackRate`), wallet / party purse display. Actions `buyItem` / `sellItem`.
+- [x] **P-04 Party panel.** HP bars, stats (effective, with modifier tooltip), tags, inventory with Use / Give, acting character selector, dead/ghost styling.
 
-- [ ] **DM-01 DM layout.** Files: `src/player/dm/DmView.tsx`. Same PlayView plus side panels; route `#/play/dm` starts/continues the run in DM mode. Odds + breakdown always visible.
+- [x] **DM-01 DM layout.** Files: `src/player/dm/DmView.tsx`. Same PlayView plus side panels; route `#/play/dm` starts/continues the run in DM mode. Odds + breakdown always visible.
 
-- [ ] **DM-02 Force next roll / encounter / enter dice.** Toolbar control setting `pendingOverride`: success / failure / **enter a d100 value** (`rollValue`, for physical dice) / weighted outcome index / specific encounter entry / no encounter. Shows what's armed. When a check choice is about to be clicked, the DM view shows its chance next to a "Roll real dice" input.
+- [x] **DM-02 Force next roll / encounter / enter dice.** Toolbar control setting `pendingOverride`: success / failure / **enter a d100 value** (`rollValue`, for physical dice) / weighted outcome index / specific encounter entry / no encounter. Shows what's armed. When a check choice is about to be clicked, the DM view shows its chance next to a "Roll real dice" input.
 
-- [ ] **DM-03 Jump & take-as.** Node jump picker (search by title, option "run on-enter"); choice buttons in DM mode let the DM pick actors freely (any character/subgroup/group).
+- [x] **DM-03 Jump & take-as.** Node jump picker (search by title, option "run on-enter"); choice buttons in DM mode let the DM pick actors freely (any character/subgroup/group).
 
-- [ ] **DM-04 Live state editor.** Edit stats, HP, tags (any scope incl. game/node), items, group membership → `dmEditState`.
+- [x] **DM-04 Live state editor.** Edit stats, HP, tags (any scope incl. game/node), items, group membership → `dmEditState`.
 
-- [ ] **DM-05 Log & undo.** Full log panel with filters (rolls, effects, overrides, reactions), roll breakdown expandable; undo/redo buttons (store stacks) + Ctrl+Z/Y.
+- [x] **DM-05 Log & undo.** Full log panel with filters (rolls, effects, overrides, reactions), roll breakdown expandable; undo/redo buttons (store stacks) + Ctrl+Z/Y.
 
-- [ ] **DSP-01 TV / table display window.** (Also show: slides with a big "…" while more beats remain, the Look around list, picked-up lore as a full-screen card, shop stock when a shop is open.)
+- [x] **DSP-01 TV / table display window.** (Also show: slides with a big "…" while more beats remain, the Look around list, picked-up lore as a full-screen card, shop stock when a shop is open.)
   Files: `src/player/display/DisplayView.tsx`, `src/player/sync.ts`. Route `#/display`: a clean, player-facing view for a TV or screen share: big text, node title + rendered text, narration since the last move, the visible choices (non-interactive, or clickable if the DM enables "players click"), party HP bars and dead/ghost status, and the `pendingInput` prompt when it's for players. NO log, odds breakdowns, DM controls or editor chrome. Sync from the DM window with `BroadcastChannel('cyoa-run')` (same browser, second window dragged to the TV): the DM window posts `{ adventureId, run }` after every dispatch; the display renders it; on open, the display asks for the current state. Fallback: poll the autosave slot in localStorage every 500 ms if BroadcastChannel is unavailable. Button in DM view: "Open display window". Respect odds visibility rules (DM-only info never shown). Large-type CSS that reads from across a room (body ≥ 28px, high contrast, optional dark theme).
   Tests: `sync.test.ts` for message shape + the "request current state" handshake (mock BroadcastChannel).
 
-- [ ] **ST-02 Save slots.** Save/load named slots per adventure, autosave slot after every action, export/import save JSON, adventure-changed warning per storage outline.
+- [x] **ST-02 Save slots.** Save/load named slots per adventure, autosave slot after every action, export/import save JSON, adventure-changed warning per storage outline.
 
 **Milestone M2:** run a short session end-to-end: DM view on the laptop, display window on the TV, odds rolls, forced rolls, live HP edits, save mid-session and resume the next night.
 
@@ -157,7 +163,7 @@ Milestones:
 - [x] **E-19 Story-moving effects.** gotoNode (last wins, applied after chain), endGame, triggerEncounter (calls E-18; stub until then).
   Tests: gotoNode inside onEnter and inside choice effects; two gotoNodes → last wins; endGame stops remaining effects.
 
-- [ ] **P-05 Input prompt.** Modal for `pendingInput` (choose N of candidates, prompt text); in DM mode shows who it's waiting on.
+- [x] **P-05 Input prompt.** Modal for `pendingInput` (choose N of candidates, prompt text); in DM mode shows who it's waiting on.
 
 ## Phase 6: Logic wizard and full authoring UI + problem checking (M3: campaign-ready)
 
@@ -175,7 +181,7 @@ Milestones:
 
 - [ ] **ED-05b Choice panel (full).** visibleIf/enabledIf (ED-10), effects (ED-11), takenBy + actorFilter, encounterRoll (pool + chance), check/weighted full editors (ED-12), outcome effects and text.
 
-- [ ] **P-06 Choice UX.** Locked reasons, odds badges, actor picker when `takenBy` ≠ 'one' (checkboxes limited by min/max and actorFilter), narration messages since last move, combat-stub outcome picker.
+- [x] **P-06 Choice UX.** Locked reasons, odds badges, actor picker when `takenBy` ≠ 'one' (checkboxes limited by min/max and actorFilter), narration messages since last move, combat-stub outcome picker.
 
 - [ ] **ED-21 Play from here.** Right-click node → "Play from here": dialog to set seed, party state (HP, items, tags, game tags) → opens player with `createRun({ startNodeId, stateOverrides, seed })`.
 
@@ -185,7 +191,7 @@ Milestones:
 - [x] **V-02 Reference checks.** brokenRef, returnOutsideEncounter, internalEffect, badFormula, chooseInCondition, unbound ref.
   Tests: one case each.
 
-- [ ] **QA-01 Test tooling for UI.** Add React Testing Library + jsdom (component tests) and Playwright (E2E) per `docs/TESTING.md` §3; one passing example of each; E2E job on main only.
+- [ ] **QA-01 Test tooling for UI.** *(Component tests with RTL + jsdom are set up — see `src/player/ui.test.tsx`, using `// @vitest-environment jsdom` per file. Still to do: Playwright E2E in the repo.)* Add React Testing Library + jsdom (component tests) and Playwright (E2E) per `docs/TESTING.md` §3; one passing example of each; E2E job on main only.
 - [ ] **ED-15 Problems panel.** Files: `src/editor/ProblemsPanel.tsx`. Debounced (300 ms) validation, count badge in top bar, click → select & center node, canvas outlines nodes with errors (red) / warnings (amber). Tooltip noting checks are structural only (gates ignored).
 
 **Milestone M3:** Kaden can author a full campaign (characters, items, tags, gates, odds, logic via the wizard) and the problems panel catches broken paths.
@@ -212,7 +218,7 @@ Milestones:
 - [x] **E-21 Party actions.** Files: `engine/party.ts`, takenBy 'some' and ranges in `choices.ts`, actorFilter, ghostAllowed.
   Tests: setActingCharacter rules; split only at allow-split nodes when partyMode allows; switchGroup skips all-dead groups; groups re-merge (E-12); transferItem rules; useItem potion heals self and is consumed; "Force the gate together" requires 2–3 actors and sums STR; ghost can take ghost-allowed choice only.
 
-- [ ] **P-07 Split groups UI.** "Split party" at allow-split nodes (pick who goes), group tabs to switch, reunion notice.
+- [x] **P-07 Split groups UI.** "Split party" at allow-split nodes (pick who goes), group tabs to switch, reunion notice.
 
 - [x] **E-25 Golden runs.** Files: `engine/golden.test.ts`. Scripted action lists through the showcase with fixed seeds, asserting final state snapshots (`toMatchSnapshot`) and key log lines. Include: altar with relic + a dead member (firstDied revived at 50%), altar without relic (everyone halved), chalice chosen target, split → separate paths → merge, party wipe → game-over node.
 
