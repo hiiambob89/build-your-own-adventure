@@ -89,3 +89,26 @@ describe('duplicateNode / remapIds', () => {
     expect(copy.choices[0].fromBeat).toBe(copy.beats![0].id)
   })
 })
+
+describe('nested folders', () => {
+  it('auto-nests, collects deep scenes, delete lifts sub-folders, cycles are safe', async () => {
+    const { folderNodeIdsDeep, folderAncestors, folderDescendants } = await import('./store')
+    const s = () => useEditor.getState()
+    const a = s().adventure!.nodes[0].id
+    const b = s().addNode('story', { x: 300, y: 0 })
+    const c = s().addNode('story', { x: 600, y: 0 })
+    const outer = s().createFolder('Dungeon', [a, b, c])
+    const inner = s().createFolder('Crypt', [b, c])
+    const fs = () => s().adventure!.editor!.folders!
+    expect(fs().find((f) => f.id === inner)!.parentId).toBe(outer)
+    expect(folderNodeIdsDeep(fs(), outer).sort()).toEqual([a, b, c].sort())
+    expect(folderAncestors(fs(), inner).map((f) => f.id)).toEqual([outer])
+    expect([...folderDescendants(fs(), outer)]).toEqual([inner])
+    // a cycle in hand-edited JSON must not hang
+    s().updateFolder(outer, { parentId: inner })
+    expect(folderAncestors(fs(), inner).length).toBeLessThanOrEqual(2)
+    s().updateFolder(outer, { parentId: undefined })
+    s().deleteFolder(outer)
+    expect(fs().find((f) => f.id === inner)!.parentId).toBeUndefined()
+  })
+})

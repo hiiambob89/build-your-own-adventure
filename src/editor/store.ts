@@ -99,9 +99,13 @@ export const useEditor = create<EditorState>((set, get) => ({
   createFolder(name, nodeIds) {
     const id = newId()
     get().update((a) => {
-      const folders = (a.editor?.folders ?? []).map((f) => ({ ...f, nodeIds: f.nodeIds.filter((n) => !nodeIds.includes(n)) }))
+      const before = a.editor?.folders ?? []
+      // all picked scenes already share one folder → the new folder goes inside it
+      const homes = new Set(nodeIds.map((n) => before.find((f) => f.nodeIds.includes(n))?.id))
+      const parentId = homes.size === 1 ? [...homes][0] : undefined
+      const folders = before.map((f) => ({ ...f, nodeIds: f.nodeIds.filter((n) => !nodeIds.includes(n)) }))
       const colors = ['#c2410c', '#15803d', '#1d4ed8', '#7e22ce', '#b91c1c', '#0f766e', '#a16207']
-      return { ...a, editor: { ...a.editor, folders: [...folders, { id, name, nodeIds, color: colors[folders.length % colors.length] }] } }
+      return { ...a, editor: { ...a.editor, folders: [...folders, { id, name, nodeIds, color: colors[folders.length % colors.length], ...(parentId ? { parentId } : {}) }] } }
     })
     set({ selection: { kind: 'folder', id } })
     return id
@@ -110,7 +114,12 @@ export const useEditor = create<EditorState>((set, get) => ({
     get().update((a) => ({ ...a, editor: { ...a.editor, folders: (a.editor?.folders ?? []).map((f) => (f.id === id ? { ...f, ...patch } : f)) } }), `folder:${id}:${Object.keys(patch)}`)
   },
   deleteFolder(id) {
-    get().update((a) => ({ ...a, editor: { ...a.editor, folders: (a.editor?.folders ?? []).filter((f) => f.id !== id) } }))
+    // sub-folders move up to the deleted folder's parent
+    get().update((a) => {
+      const all = a.editor?.folders ?? []
+      const parent = all.find((f) => f.id === id)?.parentId
+      return { ...a, editor: { ...a.editor, folders: all.filter((f) => f.id !== id).map((f) => (f.parentId === id ? { ...f, parentId: parent } : f)) } }
+    })
     set({ selection: undefined })
   },
   setNodeFolder(nodeId, folderId) {
@@ -280,4 +289,31 @@ export function remapIds<T>(value: T): T {
     return v
   }
   return rewrite(value) as T
+}
+
+/** Folder helpers for nesting (`parentId`). */
+export function folderDescendants(folders: Folder[], id: string): Set<string> {
+  const out = new Set<string>()
+  const walk = (pid: string) => {
+    for (const f of folders) if (f.parentId === pid && !out.has(f.id)) (out.add(f.id), walk(f.id))
+  }
+  walk(id)
+  return out
+}
+/** Own scenes plus every sub-folder's scenes. */
+export function folderNodeIdsDeep(folders: Folder[], id: string): string[] {
+  const ids = [id, ...folderDescendants(folders, id)]
+  return folders.filter((f) => ids.includes(f.id)).flatMap((f) => f.nodeIds)
+}
+/** Ancestors from nearest to the root (cycle-safe). */
+export function folderAncestors(folders: Folder[], id: string): Folder[] {
+  const out: Folder[] = []
+  let cur = folders.find((f) => f.id === id)?.parentId
+  while (cur && !out.some((f) => f.id === cur)) {
+    const f = folders.find((x) => x.id === cur)
+    if (!f) break
+    out.push(f)
+    cur = f.parentId
+  }
+  return out
 }

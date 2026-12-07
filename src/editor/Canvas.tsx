@@ -9,7 +9,7 @@ import type { Problem } from '../engine'
 import type { StoryNode } from '../schema'
 import { FolderNode, type FolderData } from './nodes/FolderNode'
 import { StoryNodeCard, type CardData } from './nodes/StoryNodeCard'
-import { choiceTargets, useEditor } from './store'
+import { choiceTargets, folderAncestors, folderNodeIdsDeep, useEditor } from './store'
 
 const nodeTypes = { story: StoryNodeCard, folder: FolderNode }
 const CARD_W = 220
@@ -32,7 +32,16 @@ export function Canvas({ problems }: { problems: Problem[] }) {
     for (const f of folders) for (const id of f.nodeIds) m.set(id, f.id)
     return m
   }, [folders])
-  const collapsed = useMemo(() => new Set(folders.filter((f) => f.collapsed).map((f) => f.id)), [folders])
+  /** For a folder: the outermost collapsed folder among itself and its ancestors (what stands in for it on the canvas). */
+  const proxyOf = useMemo(() => {
+    const m = new Map<string, string>()
+    for (const f of folders) {
+      const chain = [f, ...folderAncestors(folders, f.id)]
+      const top = chain.filter((x) => x.collapsed).pop()
+      if (top) m.set(f.id, top.id)
+    }
+    return m
+  }, [folders])
 
   const selectedNodeId = selection?.kind === 'node' ? selection.id : selection?.kind === 'choice' ? selection.nodeId : undefined
   /** folder boxes: bounding box of members; remember positions to compute drag deltas */
@@ -41,25 +50,45 @@ export function Canvas({ problems }: { problems: Problem[] }) {
     const byId = new Map(allStory.map((x) => [x.n.id, x.n]))
     const out: Node<CardData | FolderData>[] = []
     folderBoxes.current.clear()
+    type Box = { minX: number; minY: number; maxX: number; maxY: number }
+    const boxes = new Map<string, Box | null>()
+    const boxOf = (id: string, guard = new Set<string>()): Box | null => {
+      if (boxes.has(id)) return boxes.get(id)!
+      if (guard.has(id)) return null
+      guard.add(id)
+      const f = folders.find((x) => x.id === id)!
+      const rects: Box[] = f.nodeIds
+        .map((nid) => byId.get(nid))
+        .filter((n): n is StoryNode => !!n)
+        .map((n) => ({ minX: n.position.x, minY: n.position.y, maxX: n.position.x + CARD_W, maxY: n.position.y + cardH(n) }))
+      for (const c of folders) if (c.parentId === id) {
+        const b = boxOf(c.id, guard)
+        if (b) rects.push(b)
+      }
+      const box = rects.length
+        ? { minX: Math.min(...rects.map((r) => r.minX)) - PAD, minY: Math.min(...rects.map((r) => r.minY)) - PAD - LABEL, maxX: Math.max(...rects.map((r) => r.maxX)) + PAD, maxY: Math.max(...rects.map((r) => r.maxY)) + PAD }
+        : null
+      boxes.set(id, box)
+      return box
+    }
     for (const f of folders) {
-      const members = f.nodeIds.map((id) => byId.get(id)).filter((n): n is StoryNode => !!n)
-      if (!members.length) continue
-      const minX = Math.min(...members.map((n) => n.position.x)) - PAD
-      const minY = Math.min(...members.map((n) => n.position.y)) - PAD - LABEL
-      const maxX = Math.max(...members.map((n) => n.position.x + CARD_W)) + PAD
-      const maxY = Math.max(...members.map((n) => n.position.y + cardH(n))) + PAD
-      folderBoxes.current.set(f.id, { x: minX, y: minY })
+      const box = boxOf(f.id)
+      if (!box) continue
+      const proxy = proxyOf.get(f.id)
+      if (proxy && proxy !== f.id) continue // hidden inside a collapsed ancestor
+      folderBoxes.current.set(f.id, { x: box.minX, y: box.minY })
+      const depth = folderAncestors(folders, f.id).length
       out.push({
         id: `folder:${f.id}`,
         type: 'folder',
-        position: { x: minX, y: minY },
-        zIndex: f.collapsed ? 1 : -1,
+        position: { x: box.minX, y: box.minY },
+        zIndex: f.collapsed ? 1 : -10 + depth,
         selectable: true,
         data: {
           folder: f,
-          width: maxX - minX,
-          height: maxY - minY,
-          count: members.length,
+          width: box.maxX - box.minX,
+          height: box.maxY - box.minY,
+          count: folderNodeIdsDeep(folders, f.id).length,
           selected: selection?.kind === 'folder' && selection.id === f.id,
           onToggle: () => updateFolder(f.id, { collapsed: !f.collapsed }),
         },
@@ -67,7 +96,7 @@ export function Canvas({ problems }: { problems: Problem[] }) {
     }
     for (const { n, poolName } of allStory) {
       const fid = folderOf.get(n.id)
-      if (fid && collapsed.has(fid)) continue
+      if (fid && proxyOf.has(fid)) continue
       out.push({
         id: n.id,
         type: 'story',
@@ -77,7 +106,7 @@ export function Canvas({ problems }: { problems: Problem[] }) {
       })
     }
     return out
-  }, [allStory, folders, folderOf, collapsed, selectedNodeId, problemByNode, selection, updateFolder])
+  }, [allStory, folders, folderOf, proxyOf, selectedNodeId, problemByNode, selection, updateFolder])
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<CardData | FolderData>>(flowNodes)
   // keep React Flow's own (multi-)selection across re-syncs
@@ -87,7 +116,8 @@ export function Canvas({ problems }: { problems: Problem[] }) {
     const ids = new Set(allStory.map((x) => x.n.id))
     const vis = (id: string) => {
       const f = folderOf.get(id)
-      return f && collapsed.has(f) ? `folder:${f}` : id
+      const p = f && proxyOf.get(f)
+      return p ? `folder:${p}` : id
     }
     const out: Edge[] = []
     const seen = new Set<string>()
@@ -116,7 +146,7 @@ export function Canvas({ problems }: { problems: Problem[] }) {
       }
     }
     return out
-  }, [allStory, folderOf, collapsed, selection])
+  }, [allStory, folderOf, proxyOf, selection])
 
   if (!adventure) return null
   return (
@@ -130,8 +160,7 @@ export function Canvas({ problems }: { problems: Problem[] }) {
         if (node.type === 'folder') {
           const fid = node.id.slice('folder:'.length)
           const prev = folderBoxes.current.get(fid)
-          const f = folders.find((x) => x.id === fid)
-          if (prev && f) moveNodesBy(f.nodeIds, node.position.x - prev.x, node.position.y - prev.y)
+          if (prev) moveNodesBy(folderNodeIdsDeep(folders, fid), node.position.x - prev.x, node.position.y - prev.y)
           return
         }
         moveNode(node.id, { x: Math.round(node.position.x), y: Math.round(node.position.y) })

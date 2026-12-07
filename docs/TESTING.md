@@ -54,7 +54,7 @@ Coverage thresholds live in `vitest.config.ts`. They are a **ratchet**: raise th
 - Playwright is installed; config `playwright.config.ts` builds and serves `vite preview` on :4173. Specs live in `e2e/`.
 - Run: `npm run e2e` (first time `npx playwright install chromium`; or set `PW_CHROMIUM=/path/to/chrome` to reuse a browser).
 - Every spec fails on any page error or console error (`watchErrors`). Use `exact: true` / `{ exact: true }` labels — "Title" also matches "Adventure title".
-- Covered today: home + theme toggle, DM play with undo and a forced roll, TV display sync, new from starter pack → add scenes → Ctrl+K → play, folders.
+- Covered today: home + theme toggle, DM play with undo and a forced roll, TV display sync, new from starter pack → add scenes → Ctrl+K → play, folders and nested folders, save slot round-trip, wizard-built logic + Test this.
 - Required journeys (add as each becomes possible):
   1. **M1:** create an adventure (start → story → ending), reload the page (autosave works), export JSON, import it back, play it to the end.
   2. **M2:** open the showcase in DM mode, open the display window (second page in the same context), take a choice, confirm the display updates; arm a forced roll; edit HP live; save to a slot, reload, load the slot, continue.

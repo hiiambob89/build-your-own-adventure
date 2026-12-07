@@ -95,7 +95,6 @@
 [data-theme='parchment'] .snode.ending.defeat { border-top-color: var(--node-ending-defeat); }
 [data-theme='parchment'] .snode.selected { box-shadow: 0 0 0 3px rgb(138 47 28 / 0.45), 0 10px 18px -10px rgb(60 40 20 / 0.5); }
 [data-theme='parchment'] .snode-choices { border-top-color: #dcc8a0; font-family: var(--serif); }
-[data-theme='parchment'] .folder { border-color: rgb(80 55 30 / 0.45) !important; background: rgb(120 85 40 / 0.07) !important; }
 [data-theme='parchment'] .folder-label { font-family: var(--serif); }
 [data-theme='parchment'] .folder.collapsed { background: #f3e6c8 !important; }
 
