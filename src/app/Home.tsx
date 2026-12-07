@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import minimalJson from '../templates/samples/minimal.adventure.json'
 import showcaseJson from '../templates/samples/showcase.adventure.json'
 import { createEmptyAdventure, loadAdventure, type Adventure } from '../schema'
+import { newFromStarter } from '../editor/panels/LibraryFiles'
 import { useEditor } from '../editor/store'
 import { usePlayer } from '../player/store'
 import {
@@ -155,6 +156,9 @@ export function Home() {
         <div className="dm-row" style={{ marginTop: 10 }}>
           <button className="btn primary" onClick={() => edit(createEmptyAdventure('Untitled adventure'))}>
             New adventure
+          </button>
+          <button className="btn" onClick={() => edit(newFromStarter())}>
+            New from starter pack
           </button>
           <button className="btn" onClick={() => fileRef.current?.click()}>
             Import adventure or save (.json)

@@ -1,0 +1,703 @@
+{
+  "schemaVersion": 1,
+  "kind": "library",
+  "name": "Starter pack",
+  "description": "Classic fantasy basics: six stats, four classes, common items and statuses, gold.",
+  "stats": [
+    {
+      "id": "STR",
+      "name": "Strength",
+      "default": 3,
+      "min": 0,
+      "max": 10,
+      "description": "Lifting, hitting, forcing."
+    },
+    {
+      "id": "DEX",
+      "name": "Dexterity",
+      "default": 3,
+      "min": 0,
+      "max": 10,
+      "description": "Dodging, sneaking, aiming."
+    },
+    {
+      "id": "CON",
+      "name": "Constitution",
+      "default": 3,
+      "min": 0,
+      "max": 10,
+      "description": "Toughness and endurance."
+    },
+    {
+      "id": "INT",
+      "name": "Intellect",
+      "default": 3,
+      "min": 0,
+      "max": 10,
+      "description": "Knowledge, puzzles, magic."
+    },
+    {
+      "id": "WIS",
+      "name": "Wisdom",
+      "default": 3,
+      "min": 0,
+      "max": 10,
+      "description": "Perception and willpower."
+    },
+    {
+      "id": "CHA",
+      "name": "Charisma",
+      "default": 3,
+      "min": 0,
+      "max": 10,
+      "description": "Persuasion and presence."
+    }
+  ],
+  "tags": [
+    {
+      "id": "poisoned",
+      "name": "Poisoned",
+      "kind": "status",
+      "scopes": [
+        "character"
+      ],
+      "hasValue": true,
+      "description": "Loses 1 HP after each choice; counts down.",
+      "decay": {
+        "on": "afterChoice",
+        "by": 1,
+        "removeAtZero": true
+      },
+      "triggers": [
+        {
+          "id": "t-poison",
+          "name": "Poison",
+          "on": "afterChoice",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "self",
+              "amount": 1,
+              "categories": [
+                "poison"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stunned",
+      "name": "Stunned",
+      "kind": "status",
+      "scopes": [
+        "character"
+      ],
+      "hasValue": true,
+      "description": "Can't act for a turn or two (use it in actor filters).",
+      "decay": {
+        "on": "afterChoice",
+        "by": 1,
+        "removeAtZero": true
+      }
+    },
+    {
+      "id": "blessed",
+      "name": "Blessed",
+      "kind": "status",
+      "scopes": [
+        "character"
+      ],
+      "description": "+10% on checks that look for it."
+    },
+    {
+      "id": "cursed",
+      "name": "Cursed",
+      "kind": "status",
+      "scopes": [
+        "character"
+      ],
+      "description": "-10% on checks that look for it."
+    },
+    {
+      "id": "burning",
+      "name": "Burning",
+      "kind": "status",
+      "scopes": [
+        "character"
+      ],
+      "hasValue": true,
+      "description": "Takes 2 fire damage after each choice; counts down.",
+      "decay": {
+        "on": "afterChoice",
+        "by": 1,
+        "removeAtZero": true
+      },
+      "triggers": [
+        {
+          "id": "t-burn",
+          "name": "Burning",
+          "on": "afterChoice",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "self",
+              "amount": 2,
+              "categories": [
+                "fire"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stealth",
+      "name": "Stealth",
+      "kind": "skill",
+      "scopes": [
+        "character"
+      ]
+    },
+    {
+      "id": "lockpicking",
+      "name": "Lockpicking",
+      "kind": "skill",
+      "scopes": [
+        "character"
+      ]
+    },
+    {
+      "id": "arcana",
+      "name": "Arcana",
+      "kind": "skill",
+      "scopes": [
+        "character"
+      ],
+      "hasValue": true
+    },
+    {
+      "id": "medicine",
+      "name": "Medicine",
+      "kind": "skill",
+      "scopes": [
+        "character"
+      ]
+    },
+    {
+      "id": "lore-note",
+      "name": "Lore note",
+      "kind": "plain",
+      "scopes": [
+        "item"
+      ],
+      "description": "Tag notes/pages so logic can count them."
+    },
+    {
+      "id": "key-item",
+      "name": "Key item",
+      "kind": "plain",
+      "scopes": [
+        "item"
+      ]
+    },
+    {
+      "id": "alarm",
+      "name": "Alarm level",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "hasValue": true
+    }
+  ],
+  "classes": [
+    {
+      "id": "fighter",
+      "name": "Fighter",
+      "baseStats": {
+        "STR": 6,
+        "DEX": 3,
+        "CON": 5,
+        "INT": 2,
+        "WIS": 3,
+        "CHA": 3
+      },
+      "baseMaxHp": 14,
+      "startingTags": [],
+      "startingItems": [
+        {
+          "itemId": "sword",
+          "qty": 1
+        },
+        {
+          "itemId": "shield",
+          "qty": 1
+        }
+      ],
+      "startingMoney": {
+        "gold": 5
+      }
+    },
+    {
+      "id": "rogue",
+      "name": "Rogue",
+      "baseStats": {
+        "STR": 3,
+        "DEX": 6,
+        "CON": 3,
+        "INT": 4,
+        "WIS": 3,
+        "CHA": 4
+      },
+      "baseMaxHp": 10,
+      "startingTags": [
+        {
+          "tagId": "stealth"
+        },
+        {
+          "tagId": "lockpicking"
+        }
+      ],
+      "startingItems": [
+        {
+          "itemId": "dagger",
+          "qty": 1
+        },
+        {
+          "itemId": "lockpicks",
+          "qty": 1
+        }
+      ],
+      "startingMoney": {
+        "gold": 12
+      }
+    },
+    {
+      "id": "cleric",
+      "name": "Cleric",
+      "baseStats": {
+        "STR": 3,
+        "DEX": 2,
+        "CON": 4,
+        "INT": 3,
+        "WIS": 6,
+        "CHA": 4
+      },
+      "baseMaxHp": 11,
+      "startingTags": [
+        {
+          "tagId": "medicine"
+        }
+      ],
+      "startingItems": [
+        {
+          "itemId": "healing-potion",
+          "qty": 2
+        },
+        {
+          "itemId": "holy-symbol",
+          "qty": 1
+        }
+      ],
+      "startingMoney": {
+        "gold": 8
+      }
+    },
+    {
+      "id": "wizard",
+      "name": "Wizard",
+      "baseStats": {
+        "STR": 2,
+        "DEX": 3,
+        "CON": 2,
+        "INT": 7,
+        "WIS": 4,
+        "CHA": 3
+      },
+      "baseMaxHp": 8,
+      "startingTags": [
+        {
+          "tagId": "arcana",
+          "value": 2
+        }
+      ],
+      "startingItems": [
+        {
+          "itemId": "spellbook",
+          "qty": 1
+        },
+        {
+          "itemId": "torch",
+          "qty": 1
+        }
+      ],
+      "startingMoney": {
+        "gold": 6
+      }
+    }
+  ],
+  "items": [
+    {
+      "id": "sword",
+      "name": "Sword",
+      "tags": [],
+      "passiveModifiers": [
+        {
+          "statId": "STR",
+          "add": 1
+        }
+      ],
+      "value": {
+        "currencyId": "gold",
+        "amount": 15
+      }
+    },
+    {
+      "id": "dagger",
+      "name": "Dagger",
+      "tags": [],
+      "passiveModifiers": [
+        {
+          "statId": "DEX",
+          "add": 1
+        }
+      ],
+      "value": {
+        "currencyId": "gold",
+        "amount": 6
+      }
+    },
+    {
+      "id": "shield",
+      "name": "Shield",
+      "tags": [],
+      "description": "Reduces each hit by 1.",
+      "value": {
+        "currencyId": "gold",
+        "amount": 10
+      },
+      "reactions": [
+        {
+          "id": "r-shield",
+          "name": "Shield",
+          "on": "beforeEffect",
+          "match": {
+            "effectTypes": [
+              "damage"
+            ]
+          },
+          "do": {
+            "type": "modifyAmount",
+            "add": -1
+          }
+        }
+      ]
+    },
+    {
+      "id": "healing-potion",
+      "name": "Healing Potion",
+      "tags": [],
+      "consumable": true,
+      "onUse": [
+        {
+          "type": "heal",
+          "target": "self",
+          "amount": {
+            "min": 4,
+            "max": 8
+          }
+        }
+      ],
+      "value": {
+        "currencyId": "gold",
+        "amount": 8
+      }
+    },
+    {
+      "id": "antidote",
+      "name": "Antidote",
+      "tags": [],
+      "consumable": true,
+      "onUse": [
+        {
+          "type": "removeTag",
+          "target": "self",
+          "tagId": "poisoned"
+        },
+        {
+          "type": "message",
+          "text": "The poison fades."
+        }
+      ],
+      "value": {
+        "currencyId": "gold",
+        "amount": 6
+      }
+    },
+    {
+      "id": "torch",
+      "name": "Torch",
+      "tags": [],
+      "value": {
+        "currencyId": "gold",
+        "amount": 1
+      }
+    },
+    {
+      "id": "rope",
+      "name": "Rope",
+      "tags": [],
+      "value": {
+        "currencyId": "gold",
+        "amount": 2
+      }
+    },
+    {
+      "id": "lockpicks",
+      "name": "Lockpicks",
+      "tags": [],
+      "description": "Check for this item on locked doors.",
+      "value": {
+        "currencyId": "gold",
+        "amount": 5
+      }
+    },
+    {
+      "id": "holy-symbol",
+      "name": "Holy Symbol",
+      "tags": [],
+      "description": "Blocks one curse, then crumbles.",
+      "value": {
+        "currencyId": "gold",
+        "amount": 12
+      },
+      "reactions": [
+        {
+          "id": "r-holy",
+          "name": "Holy Symbol",
+          "on": "beforeEffect",
+          "match": {
+            "categories": [
+              "curse"
+            ]
+          },
+          "do": {
+            "type": "block"
+          },
+          "consume": {
+            "itemQty": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "spellbook",
+      "name": "Spellbook",
+      "tags": [],
+      "passiveModifiers": [
+        {
+          "statId": "INT",
+          "add": 1
+        }
+      ],
+      "value": {
+        "currencyId": "gold",
+        "amount": 20
+      }
+    },
+    {
+      "id": "lucky-charm",
+      "name": "Lucky Charm",
+      "tags": [],
+      "passiveModifiers": [
+        {
+          "statId": "DEX",
+          "add": 1
+        }
+      ],
+      "value": {
+        "currencyId": "gold",
+        "amount": 10
+      }
+    },
+    {
+      "id": "ring-regen",
+      "name": "Ring of Regeneration",
+      "tags": [],
+      "description": "Heals 1 HP every 3 choices.",
+      "value": {
+        "currencyId": "gold",
+        "amount": 40
+      },
+      "triggers": [
+        {
+          "id": "t-regen",
+          "name": "Regeneration",
+          "on": "afterChoice",
+          "every": 3,
+          "effects": [
+            {
+              "type": "heal",
+              "target": "self",
+              "amount": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "old-key",
+      "name": "Old Key",
+      "tags": [
+        {
+          "tagId": "key-item"
+        }
+      ]
+    },
+    {
+      "id": "torn-page",
+      "name": "Torn page",
+      "tags": [
+        {
+          "tagId": "lore-note"
+        }
+      ],
+      "readable": {
+        "text": "Half a page, written in a hurried hand..."
+      }
+    },
+    {
+      "id": "rations",
+      "name": "Rations",
+      "tags": [],
+      "consumable": true,
+      "onUse": [
+        {
+          "type": "heal",
+          "target": "self",
+          "amount": 2
+        }
+      ],
+      "value": {
+        "currencyId": "gold",
+        "amount": 1
+      }
+    }
+  ],
+  "enemies": [
+    {
+      "id": "goblin",
+      "name": "Goblin",
+      "stats": {
+        "STR": 2,
+        "DEX": 4
+      },
+      "maxHp": 4,
+      "tags": []
+    },
+    {
+      "id": "wolf",
+      "name": "Wolf",
+      "stats": {
+        "STR": 3,
+        "DEX": 5
+      },
+      "maxHp": 5,
+      "tags": []
+    },
+    {
+      "id": "skeleton",
+      "name": "Skeleton",
+      "stats": {
+        "STR": 3,
+        "DEX": 2
+      },
+      "maxHp": 6,
+      "tags": []
+    },
+    {
+      "id": "bandit",
+      "name": "Bandit",
+      "stats": {
+        "STR": 4,
+        "DEX": 4
+      },
+      "maxHp": 7,
+      "tags": []
+    }
+  ],
+  "currencies": [
+    {
+      "id": "gold",
+      "name": "Gold",
+      "symbol": "g"
+    }
+  ],
+  "lore": [],
+  "shops": [
+    {
+      "id": "general-store",
+      "name": "General Store",
+      "greeting": "Take a look, friend.",
+      "stock": [
+        {
+          "itemId": "healing-potion",
+          "qty": 5
+        },
+        {
+          "itemId": "antidote",
+          "qty": 3
+        },
+        {
+          "itemId": "torch"
+        },
+        {
+          "itemId": "rope"
+        },
+        {
+          "itemId": "rations"
+        }
+      ],
+      "buybackRate": 0.5
+    }
+  ],
+  "characters": [
+    {
+      "id": "hero-fighter",
+      "name": "Brakka",
+      "description": "A sellsword with a soft heart.",
+      "classId": "fighter",
+      "stats": {},
+      "tags": [],
+      "items": []
+    },
+    {
+      "id": "hero-rogue",
+      "name": "Wren",
+      "description": "Quick fingers, quicker mouth.",
+      "classId": "rogue",
+      "stats": {},
+      "tags": [],
+      "items": []
+    },
+    {
+      "id": "hero-cleric",
+      "name": "Sister Odile",
+      "description": "Patient, stubborn, very hard to kill.",
+      "classId": "cleric",
+      "stats": {},
+      "tags": [],
+      "items": []
+    },
+    {
+      "id": "hero-wizard",
+      "name": "Fennick",
+      "description": "Reads everything. Touches everything.",
+      "classId": "wizard",
+      "stats": {},
+      "tags": [],
+      "items": []
+    }
+  ]
+}

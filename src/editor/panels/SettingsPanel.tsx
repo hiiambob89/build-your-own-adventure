@@ -1,6 +1,7 @@
 import type { Adventure, CampaignSettings } from '../../schema'
 import { CheckField, NumberField, SelectField, TextField } from '../fields'
 import { useEditor } from '../store'
+import { LibraryFiles } from './LibraryFiles'
 
 export function SettingsPanel({ adventure }: { adventure: Adventure }) {
   const { update } = useEditor()
@@ -42,6 +43,7 @@ export function SettingsPanel({ adventure }: { adventure: Adventure }) {
         onChange={(v) => v && set({ defaultGateDisplay: v })}
       />
       <NumberField label="Reaction/trigger depth limit" value={s.reactionDepthLimit} min={1} onChange={(v) => set({ reactionDepthLimit: v ?? 10 })} />
+      <LibraryFiles adventure={adventure} />
     </div>
   )
 }

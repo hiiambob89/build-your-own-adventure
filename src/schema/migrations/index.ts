@@ -9,6 +9,7 @@
 import type { z } from 'zod'
 import { Adventure, ADVENTURE_SCHEMA_VERSION } from '../adventure'
 import { RunState, SAVE_SCHEMA_VERSION } from '../run'
+import { Library, LIBRARY_SCHEMA_VERSION } from '../library'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Migration = (old: any) => any
@@ -17,13 +18,15 @@ type Migration = (old: any) => any
 export const adventureMigrations: Record<number, Migration> = {}
 /** saveMigrations[n]: v(n) -> v(n+1). */
 export const saveMigrations: Record<number, Migration> = {}
+/** libraryMigrations[n]: v(n) -> v(n+1). */
+export const libraryMigrations: Record<number, Migration> = {}
 
 export type LoadError = { path: string; message: string }
 export type LoadResult<T> = { ok: true; data: T; migratedFrom?: number } | { ok: false; errors: LoadError[] }
 
 function runChain(
   raw: unknown,
-  kind: 'adventure' | 'save',
+  kind: 'adventure' | 'save' | 'library',
   current: number,
   migrations: Record<number, Migration>,
 ): { ok: true; data: unknown; from: number } | { ok: false; errors: LoadError[] } {
@@ -68,7 +71,7 @@ function zodErrors(err: z.ZodError): LoadError[] {
 
 function load<T>(
   raw: unknown,
-  kind: 'adventure' | 'save',
+  kind: 'adventure' | 'save' | 'library',
   current: number,
   migrations: Record<number, Migration>,
   schema: z.ZodType<T>,
@@ -100,6 +103,18 @@ export function loadAdventureJson(text: string): LoadResult<Adventure> {
 export function loadSaveJson(text: string): LoadResult<RunState> {
   try {
     return loadSave(JSON.parse(text))
+  } catch (e) {
+    return { ok: false, errors: [{ path: '', message: `Invalid JSON: ${(e as Error).message}` }] }
+  }
+}
+
+export function loadLibrary(raw: unknown): LoadResult<Library> {
+  return load(raw, 'library', LIBRARY_SCHEMA_VERSION, libraryMigrations, Library)
+}
+
+export function loadLibraryJson(text: string): LoadResult<Library> {
+  try {
+    return loadLibrary(JSON.parse(text))
   } catch (e) {
     return { ok: false, errors: [{ path: '', message: `Invalid JSON: ${(e as Error).message}` }] }
   }
