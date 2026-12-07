@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import type { RunState } from '../schema'
 import { useHost } from './host'
+import { DmWhispers } from './Whispers'
 import { transportKind } from './transport'
 
 export function joinUrl(code: string): string {
@@ -106,6 +107,7 @@ export function HostPanel({ run }: { run: RunState }) {
           ))}
         </div>
       )}
+      <DmWhispers players={h.lobby.players} whispers={h.whispers} unread={h.unread} onSend={h.whisper} onRead={h.markRead} />
       <button className="btn small ghost danger" onClick={() => confirm('Stop hosting? Phones will be disconnected.') && h.stop()}>
         Stop hosting
       </button>

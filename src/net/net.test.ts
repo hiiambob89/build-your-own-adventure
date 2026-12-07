@@ -76,6 +76,20 @@ describe('hosted session', () => {
     await flush()
     expect(c().run!.groups[0].nodeId).toBe('start')
 
+    // private messages: only the target hears the DM; notes go only to the DM
+    await useClient.getState().join('TEST42', 'Alex', { transport: hub.connect() }) // reconnect keeps the claim
+    await flush()
+    expect(c().mine()).toEqual(['mira'])
+    useHost.getState().whisper(c().clientId, 'You notice a trapdoor.')
+    await flush()
+    expect(c().whispers.at(-1)).toMatchObject({ from: 'dm', text: 'You notice a trapdoor.' })
+    expect(c().unread).toBe(1)
+    expect(JSON.stringify(c().run)).not.toContain('trapdoor')
+    c().noteToDm('I pocket the gem.')
+    await flush()
+    expect(useHost.getState().whispers.at(-1)).toMatchObject({ to: 'dm', text: 'I pocket the gem.' })
+    expect(useHost.getState().unread).toBe(1)
+
     // DM reassigns, then kicks
     const id = c().clientId
     useHost.getState().assign('brann', id)

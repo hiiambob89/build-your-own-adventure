@@ -232,6 +232,12 @@ test('phones: DM hosts, a phone joins, claims a character, proposes a choice, DM
   await expect(phone.getByRole('heading', { name: /River road/ })).toBeVisible()
   await expect(dm.getByRole('heading', { name: /River road/ })).toBeVisible()
   await dm.screenshot({ path: 'test-results/dm-hosting.png' })
+  // a private message reaches only that phone
+  await dm.getByRole('button', { name: /Private messages/ }).click()
+  await dm.getByLabel('Private message').fill('You hear something under the bridge.')
+  await dm.getByLabel('Private message').press('Enter')
+  await expect(phone.locator('.whisper-new')).toContainText('under the bridge')
+  await phone.screenshot({ path: 'test-results/phone-whisper.png' })
   expect([...errors, ...phoneErrors]).toEqual([])
   await ctx.close()
 })

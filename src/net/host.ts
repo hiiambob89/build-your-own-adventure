@@ -7,7 +7,7 @@ import { create } from 'zustand'
 import type { Action } from '../schema'
 import { usePlayer } from '../player/store'
 import { checkClientAction, describeAction } from './permissions'
-import type { ClientMsg, HostMsg, Lobby, Proposal } from './protocol'
+import type { ClientMsg, HostMsg, Lobby, Proposal, Whisper } from './protocol'
 import { trimRun } from './protocol'
 import { newRoomCode, openTransport, type Transport } from './transport'
 
@@ -16,6 +16,9 @@ interface HostState {
   status: 'off' | 'starting' | 'live' | 'error'
   error?: string
   lobby: Lobby
+  /** private messages, both directions (DM only; never broadcast) */
+  whispers: Whisper[]
+  unread: number
   /** peerId -> clientId (current connections) */
   peers: Record<string, string>
   start(opts?: { code?: string; transport?: Transport }): Promise<void>
@@ -25,6 +28,8 @@ interface HostState {
   reject(id: string): void
   assign(characterId: string, clientId: string | undefined): void
   kick(clientId: string): void
+  whisper(clientId: string, text: string): void
+  markRead(): void
 }
 
 const emptyLobby = (): Lobby => ({ players: [], claims: {}, proposals: [], approval: true })
@@ -89,6 +94,12 @@ export const useHost = create<HostState>((set, get) => {
         })
         return
       }
+      case 'note': {
+        const text = String(msg.d.text ?? '').slice(0, 1000).trim()
+        if (!text) return
+        set({ whispers: [...get().whispers, { id: `w${++pid}`, from: clientId, to: 'dm', text, at: Date.now() }].slice(-200), unread: get().unread + 1 })
+        return
+      }
       case 'cancel':
         setLobby((l) => ({ ...l, proposals: l.proposals.filter((p) => !(p.id === msg.d.proposalId && p.clientId === clientId)) }))
         return
@@ -111,11 +122,13 @@ export const useHost = create<HostState>((set, get) => {
   return {
     status: 'off',
     lobby: emptyLobby(),
+    whispers: [],
+    unread: 0,
     peers: {},
     async start(opts = {}) {
       if (get().status === 'live' || get().status === 'starting') return
       const code = opts.code ?? newRoomCode()
-      set({ status: 'starting', code, error: undefined, lobby: emptyLobby(), peers: {} })
+      set({ status: 'starting', code, error: undefined, lobby: emptyLobby(), peers: {}, whispers: [], unread: 0 })
       try {
         transport = opts.transport ?? (await openTransport(code))
       } catch (e) {
@@ -168,6 +181,16 @@ export const useHost = create<HostState>((set, get) => {
         else delete claims[characterId]
         return { ...l, claims }
       })
+    },
+    whisper(clientId, text) {
+      const t = text.trim().slice(0, 1000)
+      if (!t) return
+      const w: Whisper = { id: `w${++pid}`, from: 'dm', to: clientId, text: t, at: Date.now() }
+      set({ whispers: [...get().whispers, w].slice(-200) })
+      for (const peer of peersOf(clientId)) send({ t: 'whisper', d: w }, peer)
+    },
+    markRead() {
+      set({ unread: 0 })
     },
     kick(clientId) {
       for (const peer of peersOf(clientId)) send({ t: 'kicked', d: { reason: 'The DM removed you from the game.' } }, peer)

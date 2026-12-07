@@ -1,7 +1,7 @@
 /** A phone (or second device) joined to a hosted game. It renders what the host sends and sends requests back. */
 import { create } from 'zustand'
 import type { Action, Adventure, RunState } from '../schema'
-import type { ClientMsg, HostMsg, Lobby } from './protocol'
+import type { ClientMsg, HostMsg, Lobby, Whisper } from './protocol'
 import { openTransport, type Transport } from './transport'
 
 interface ClientState {
@@ -14,6 +14,9 @@ interface ClientState {
   lobby?: Lobby
   notice?: string // last result message ("Waiting for the DM…", rejections)
   error?: string
+  /** private messages with the DM (this device only) */
+  whispers: Whisper[]
+  unread: number
   join(code: string, name: string, opts?: { transport?: Transport }): Promise<void>
   leave(): void
   claim(characterId: string): void
@@ -21,6 +24,8 @@ interface ClientState {
   act(action: Action): void
   cancelProposal(id: string): void
   mine(): string[]
+  noteToDm(text: string): void
+  markRead(): void
 }
 
 function stableClientId(): string {
@@ -51,6 +56,8 @@ export const useClient = create<ClientState>((set, get) => {
       }
     })(),
     clientId: stableClientId(),
+    whispers: [],
+    unread: 0,
     async join(code, name, opts = {}) {
       get().leave()
       try {
@@ -86,6 +93,7 @@ export const useClient = create<ClientState>((set, get) => {
           set({ run: m.d.run, lobby: m.d.lobby, notice: !stillWaiting && get().notice?.startsWith('Sent to the DM') ? undefined : get().notice })
         }
         else if (m.t === 'result') set({ notice: m.d.status === 'proposed' ? 'Sent to the DM for approval…' : m.d.status === 'rejected' ? m.d.reason : undefined })
+        else if (m.t === 'whisper') set({ whispers: [...get().whispers, m.d].slice(-100), unread: get().unread + 1 })
         else if (m.t === 'kicked') {
           set({ status: 'kicked', notice: m.d.reason })
           get().leave()
@@ -105,6 +113,13 @@ export const useClient = create<ClientState>((set, get) => {
     unclaim: (characterId) => send({ t: 'unclaim', d: { characterId } }),
     act: (action) => send({ t: 'act', d: { action, nonce: `n${++nonce}` } }),
     cancelProposal: (proposalId) => send({ t: 'cancel', d: { proposalId } }),
+    noteToDm(text) {
+      const t = text.trim().slice(0, 1000)
+      if (!t) return
+      send({ t: 'note', d: { text: t } })
+      set({ whispers: [...get().whispers, { id: `mine${++nonce}`, from: get().clientId, to: 'dm', text: t, at: Date.now() }].slice(-100) })
+    },
+    markRead: () => set({ unread: 0 }),
     mine: () => Object.entries(get().lobby?.claims ?? {}).filter(([, c]) => c === get().clientId).map(([ch]) => ch),
   }
 })

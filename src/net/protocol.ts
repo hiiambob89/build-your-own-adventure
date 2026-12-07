@@ -12,6 +12,13 @@ export interface Proposal {
   label: string // "Wren: Pick the lock"
   action: Action
 }
+export interface Whisper {
+  id: string
+  from: 'dm' | string // 'dm' or a clientId
+  to: string // clientId or 'dm'
+  text: string
+  at: number
+}
 export interface Lobby {
   players: PlayerInfo[]
   claims: Record<string, string> // characterId -> clientId
@@ -25,12 +32,14 @@ export type ClientMsg =
   | { t: 'unclaim'; d: { characterId: string } }
   | { t: 'act'; d: { action: Action; nonce: string } }
   | { t: 'cancel'; d: { proposalId: string } }
+  | { t: 'note'; d: { text: string } } // private message to the DM
 
 export type HostMsg =
   | { t: 'welcome'; d: { adventure: Adventure; run: RunState; lobby: Lobby; you: string } }
   | { t: 'state'; d: { run: RunState; lobby: Lobby } }
   | { t: 'result'; d: { nonce: string; status: 'done' | 'proposed' | 'rejected'; reason?: string } }
   | { t: 'kicked'; d: { reason: string } }
+  | { t: 'whisper'; d: Whisper } // private message from the DM to this player only
 
 /** Keep messages small: phones only need the recent log. */
 export function trimRun(run: RunState, keepLog = 120): RunState {

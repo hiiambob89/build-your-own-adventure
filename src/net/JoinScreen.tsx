@@ -12,6 +12,7 @@ import { PartyPanel } from '../player/components/Party'
 import { EndingCard, Narration, SceneCard } from '../player/components/Scene'
 import { buildView, type PlayView } from '../player/viewModel'
 import { useClient } from './client'
+import { PlayerWhispers } from './Whispers'
 import { normalizeCode } from './transport'
 
 function codeFromHash(): string {
@@ -104,6 +105,7 @@ function Phone() {
       ) : (
         <ChoiceList view={myView} dm={false} disabled={!!run.pendingInput} onChoose={choose} onTake={(placementId) => act({ type: 'takePlacement', placementId })} />
       )}
+      <PlayerWhispers me={c.clientId} whispers={c.whispers} unread={c.unread} onSend={c.noteToDm} onRead={c.markRead} />
       {view.dungeonMap && (
         <div className="card">
           <DungeonMap map={view.dungeonMap} />
