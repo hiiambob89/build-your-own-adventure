@@ -10,6 +10,7 @@ import { walkAdventure, walkEffects, type RefKind, type WalkCtx } from './walk'
 export type ProblemCode =
   | 'noStart'
   | 'combatNoSpec'
+  | 'dungeonConfig'
   | 'combatNoHealth'
   | 'combatNoEnemies'
   | 'multipleStarts'
@@ -103,6 +104,7 @@ export function buildGraph(adv: Adventure): Graph {
     }
   }
   for (const { node } of all) {
+    if (node.dungeon?.exitTo) add(node.id, node.dungeon.exitTo)
     linkExits(node.id, chainExits(node.onEnter))
     for (const b of node.beats ?? []) linkExits(node.id, chainExits(b.effects))
     for (const t of node.triggers ?? []) linkExits(node.id, chainExits(t.effects))
@@ -219,6 +221,15 @@ export function validateAdventure(adv: Adventure): Problem[] {
   ;(adv.abilities ?? []).forEach((a) => idCheck('ability', a.id))
   adv.enemies.forEach((e) => idCheck('enemy', e.id))
 
+  // ---- dungeons
+  for (const node of adv.nodes) {
+    const dg = node.dungeon
+    if (!dg) continue
+    if (dg.roomsPerFloor.max < dg.roomsPerFloor.min) push({ severity: 'error', code: 'dungeonConfig', message: `"${node.title}" dungeon: most rooms is less than fewest rooms.`, nodeId: node.id })
+    if (!dg.enemies.length && !dg.boss) push({ severity: 'warning', code: 'dungeonConfig', message: `"${node.title}" dungeon has no enemies, so it has no fights.`, nodeId: node.id })
+    if (!adv.settings.healthEnabled && (dg.enemies.length || dg.boss)) push({ severity: 'warning', code: 'combatNoHealth', message: `"${node.title}" dungeon has fights, but health is off in Settings.`, nodeId: node.id })
+  }
+
   // ---- combat encounters
   for (const p of adv.pools)
     for (const e of p.entries) {
@@ -261,14 +272,15 @@ export function validateAdventure(adv: Adventure): Problem[] {
   const rev = new Map<string, Set<string>>()
   for (const [a, bs] of g.edges) for (const b of bs) (rev.get(b) ?? rev.set(b, new Set()).get(b)!).add(a)
   const canFinish = new Set<string>()
-  const rq = all.filter((x) => x.node.type === 'ending').map((x) => x.node.id)
+  // a dungeon without exitTo ends in its own generated victory ending
+  const rq = all.filter((x) => x.node.type === 'ending' || (x.node.dungeon && !x.node.dungeon.exitTo)).map((x) => x.node.id)
   while (rq.length) {
     const n = rq.shift()!
     if (canFinish.has(n)) continue
     canFinish.add(n)
     for (const m of rev.get(n) ?? []) rq.push(m)
   }
-  const hasEnding = all.some((x) => x.node.type === 'ending')
+  const hasEnding = all.some((x) => x.node.type === 'ending' || (x.node.dungeon && !x.node.dungeon.exitTo))
   if (!hasEnding && adv.nodes.length) push({ severity: 'warning', code: 'cannotFinish', message: 'The adventure has no ending scene.' })
   // dead ends
   const deadEnds = new Set<string>()
@@ -278,7 +290,7 @@ export function validateAdventure(adv: Adventure): Problem[] {
     const beats = node.beats?.length ?? 0
     const usable = node.choices.filter((c) => (c.fromBeat ?? beats) <= beats)
     const isFight = adv.pools.some((p) => p.entries.some((e) => e.node.id === node.id && e.resolution === 'combat' && e.combat))
-    if (usable.length === 0 && exits.nodes.length === 0 && !isFight) {
+    if (usable.length === 0 && exits.nodes.length === 0 && !isFight && !node.dungeon) {
       deadEnds.add(node.id)
       push({ severity: 'error', code: 'deadEnd', message: `"${node.title}" has no way forward (no choices and it isn't an ending).`, nodeId: node.id })
     }

@@ -10,7 +10,7 @@ export default defineConfig({
       exclude: ['**/*.test.ts', 'src/engine/testkit.ts', '**/index.ts'],
       reporter: ['text-summary', 'text'],
       // The engine is the game. Keep it well covered. Raise these, never lower them.
-      thresholds: { lines: 89, functions: 89, branches: 73, statements: 84 },
+      thresholds: { lines: 90, functions: 89, branches: 74, statements: 85 },
     },
   },
 })

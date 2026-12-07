@@ -2,6 +2,8 @@
  * "Test this block": run some effects against a fresh throwaway run (seeded) and report what happened.
  * Used by the editor; nothing is saved. Player-choice prompts are auto-answered with the first candidates.
  */
+import { getCombatView } from './combat'
+import { withDungeons } from './dungeon'
 import type { Adventure, Effect, LogEntry, RunState } from '../schema'
 import { applyAction, runToRest } from './applyAction'
 import { indexAdventure, type EngineContext } from './context'
@@ -86,8 +88,9 @@ export interface TestStart {
 }
 
 /** Build a run for the test lab. */
-export function startTest(adventure: Adventure, opts: TestStart): RunState {
+export function startTest(raw: Adventure, opts: TestStart): RunState {
   const seed = opts.seed ?? opts.party?.seed ?? 1
+  const adventure = withDungeons(raw, seed)
   let run = createRun(adventure, { seed, mode: opts.mode ?? 'dm', startNodeId: opts.nodeId })
   run = applyTestParty(adventure, run, opts.party)
   if (opts.entryId) {
@@ -117,8 +120,9 @@ export interface SimResult {
 }
 
 /** Play many times with random choices. For an encounter test, a run stops when the encounter returns. */
-export function simulate(adventure: Adventure, opts: TestStart & { runs: number; maxSteps?: number }): SimResult {
+export function simulate(raw: Adventure, opts: TestStart & { runs: number; maxSteps?: number }): SimResult {
   const maxSteps = opts.maxSteps ?? 60
+  let adventure = raw
   const result: SimResult = { runs: opts.runs, endings: {}, characters: [], tagsGained: {}, worldTags: {}, avgSteps: 0, stuck: 0 }
   const charAgg = new Map<string, { name: string; deaths: number; lost: number; end: number }>()
   const tagName = (id: string) => adventure.tags.find((t) => t.id === id)?.name ?? id
@@ -127,6 +131,7 @@ export function simulate(adventure: Adventure, opts: TestStart & { runs: number;
   for (let r = 0; r < opts.runs; r++) {
     const seed = (opts.seed ?? opts.party?.seed ?? 1) + r
     const pick = createRng(seed * 7919 + 13)
+    adventure = withDungeons(raw, seed)
     let run = startTest(adventure, { ...opts, seed, mode: 'dm' })
     const start = run
     let steps = 0
@@ -138,6 +143,22 @@ export function simulate(adventure: Adventure, opts: TestStart & { runs: number;
         const p = run.pendingInput
         const n = typeof p.count === 'number' ? p.count : p.count.min
         run = applyAction(adventure, run, { type: 'provideInput', resumeToken: p.resumeToken, characterIds: pick.shuffle(p.candidates).slice(0, Math.max(1, n)) }, 'dm')
+        continue
+      }
+      const fight = getCombatView(adventure, run)
+      if (fight) {
+        const hero = fight.heroes.find((h) => !h.dead && !h.acted)
+        const foes = fight.enemies.filter((e) => !e.dead).map((e) => e.id)
+        if (!hero || !foes.length || fight.phase !== 'heroes') {
+          run = applyAction(adventure, run, { type: 'combatEndTurn' }, 'dm')
+          continue
+        }
+        const usable = hero.abilities.filter((a) => a.usesLeft !== 0)
+        const a = usable.length && pick.int(0, 2) === 0 ? pick.pick(usable) : undefined
+        const friends = fight.heroes.filter((h) => !h.dead).map((h) => h.id)
+        run = a
+          ? applyAction(adventure, run, { type: 'combatAct', actorId: hero.id, act: 'ability', abilityId: a.id, targetIds: [pick.pick(a.target === 'ally' ? friends : foes)] }, 'player')
+          : applyAction(adventure, run, { type: 'combatAct', actorId: hero.id, act: 'attack', targetIds: [pick.pick(foes)] }, 'player')
         continue
       }
       const g = run.groups.find((x) => x.id === run.activeGroupId)!
@@ -164,6 +185,7 @@ export function simulate(adventure: Adventure, opts: TestStart & { runs: number;
     result.endings[endLabel] = (result.endings[endLabel] ?? 0) + 1
     const gained = new Set<string>()
     for (const [id, c] of Object.entries(run.characters)) {
+      if (c.enemy) continue
       const s0 = start.characters[id]
       const a = charAgg.get(id) ?? { name: c.name, deaths: 0, lost: 0, end: 0 }
       if (c.tags.some((t) => t.tagId === 'dead')) a.deaths++

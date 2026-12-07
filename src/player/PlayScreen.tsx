@@ -1,6 +1,7 @@
 /**
  * The play screen, used for normal play (#/play) and DM mode (#/dm, with the DM column).
  */
+import { DungeonMap } from './components/DungeonMap'
 import { CombatPanel } from './components/Combat'
 import { useEffect, useMemo, useRef } from 'react'
 import type { Action } from '../schema'
@@ -66,7 +67,7 @@ export function PlayScreen({ dm }: { dm: boolean }) {
   return (
     <div className={`play${dm ? ' dm' : ''}`}>
       <div className="col">
-        {view.ending ? <EndingCard view={view} onRestart={() => start(adventure, { mode: run.mode })} /> : <SceneCard view={view} canContinue={!waiting} onContinue={() => dispatch({ type: 'advanceBeat' })} />}
+        {view.ending ? <EndingCard view={view} onRestart={() => start(usePlayer.getState().source ?? adventure, { mode: run.mode })} /> : <SceneCard view={view} canContinue={!waiting} onContinue={() => dispatch({ type: 'advanceBeat' })} />}
         <Narration view={view} showNumbers={dm || adventure.settings.defaultShowOdds === 'shown'} />
         {view.combat && <CombatPanel combat={view.combat} dm={dm} showOdds={dm || adventure.settings.defaultShowOdds === 'shown'} disabled={waiting} dispatch={dispatch} />}
         <ChoiceList
@@ -79,6 +80,12 @@ export function PlayScreen({ dm }: { dm: boolean }) {
         <ShopPanel view={view} dispatch={dispatch} disabled={waiting} />
       </div>
       <div className="col">
+        {view.dungeonMap && (
+          <div className="card">
+            <DungeonMap map={view.dungeonMap} reveal={dm} />
+            {dm && <p className="member-sub">DM sees every room; players and the TV only see explored ones.</p>}
+          </div>
+        )}
         <PartyPanel view={view} dispatch={dispatch} disabled={waiting} />
         <GroupsPanel view={view} dispatch={dispatch} disabled={waiting} canSplit={canSplit} />
         <JournalPanel view={view} />

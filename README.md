@@ -12,13 +12,13 @@ reactions, party splitting, death and ghosts. Static site on GitHub Pages; LAN m
 ## Status
 Everything in docs/PLAN.md except the "Later" section (LAN multiplayer and friends) is built:
 - **Engine:** pure reducer, seeded RNG, logic interpreter that can pause for choices, reactions, triggers, tag decay,
-  lore, shops, currency, party splitting, death and ghosts, round-based combat with abilities. 132 unit tests incl. a 350-game fuzz test, coverage-gated.
+  lore, shops, currency, party splitting, death and ghosts, round-based combat with abilities, procedurally generated dungeons. 138 unit tests incl. a 350-game fuzz test, coverage-gated.
 - **Play:** player screen, DM screen (force rolls, enter real dice, jump, edit characters, confirm targets, saves, undo),
   TV display in a second window (scene fades, roll animation, lore cards, ending screens, fullscreen).
 - **Editor:** node canvas with folders, visual logic wizard + recipes, library forms, test lab with preset parties and
   a simulator, problems panel, Ctrl+K search, Ctrl+D duplicate, starter pack and library import/export.
 - **Look:** parchment theme (map canvas, paper-note scenes); "Plain" toggle in the header.
-- **E2E:** 10 Playwright journeys in `e2e/`, run in CI before deploy.
+- **E2E:** 11 Playwright journeys in `e2e/`, run in CI before deploy.
 
 ## Develop
 ```
@@ -31,7 +31,7 @@ npm run build
 ```
 
 ## Quick start for a session
-1. Home → **New from starter pack** (stats, 4 classes, 4 heroes, items, statuses, gold, a shop), or open the showcase sample.
+1. Home → **🏰 New dungeon run** for a generated roguelike dive, or **New from starter pack** (stats, 4 classes, 4 heroes, items, statuses, gold, a shop), or open the showcase sample.
 2. Build scenes on the canvas; Settings → Library files to pull in more defs.
 3. **Run as DM**, then **Open TV display** and drag that window to the TV.
 

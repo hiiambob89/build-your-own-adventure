@@ -174,3 +174,28 @@ test('editor: every library form opens without errors', async ({ page }) => {
     expect(errors, `while opening ${tab}`).toEqual([])
   }
 })
+
+test('dungeon run: new from Home, tweak, play, enter, walk, map and TV map', async ({ page, context }) => {
+  const errors = watchErrors(page)
+  await page.getByRole('button', { name: '🏰 New dungeon run' }).click()
+  await expect(page.getByText('🏰 Dungeon', { exact: true })).toBeVisible()
+  await page.getByRole('spinbutton', { name: 'Floors', exact: true }).fill('2')
+  await expect(page.getByText(/rooms over 2 floors/)).toBeVisible()
+  await page.screenshot({ path: 'test-results/dungeon-editor.png' })
+  await page.getByRole('button', { name: 'Run as DM' }).click()
+  const tv = await context.newPage()
+  await tv.goto('/#/display')
+  await page.bringToFront()
+  await page.getByRole('button', { name: /^Enter/ }).click()
+  await expect(page.getByLabel(/Map of the Old Keep, floor 1 of 2/)).toBeVisible()
+  for (let i = 0; i < 4; i++) {
+    const go = page.getByRole('button', { name: /^Go (north|south|east|west)$/ })
+    if (!(await go.count())) break
+    await go.first().click()
+    if (await page.getByLabel('Fight').count()) break
+  }
+  await page.screenshot({ path: 'test-results/dungeon-play.png' })
+  await expect(tv.locator('.d-map')).toBeVisible()
+  await tv.screenshot({ path: 'test-results/dungeon-tv.png' })
+  expect(errors).toEqual([])
+})

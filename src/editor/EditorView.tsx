@@ -1,6 +1,7 @@
 /**
  * The editor: library tabs (left), canvas (center), selection panel (right), toolbar, problems.
  */
+import { defaultDungeonConfig } from '../engine'
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { useEffect, useMemo, useState } from 'react'
 import { validateAdventure } from '../engine'
@@ -53,6 +54,17 @@ function AddButtons() {
       </button>
       <button className="btn small" onClick={() => addNode('ending', here(), 'The End')}>
         + Ending
+      </button>
+      <button
+        className="btn small"
+        title="A scene that leads into generated dungeon floors"
+        onClick={() => {
+          const id = addNode('story', here(), 'Dungeon entrance')
+          const ed = useEditor.getState()
+          ed.updateNode(id, { text: 'A dark stair leads down.', dungeon: defaultDungeonConfig(ed.adventure!) })
+        }}
+      >
+        + Dungeon
       </button>
       <button
         className="btn small"

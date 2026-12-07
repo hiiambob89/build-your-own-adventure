@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { RunState as RunStateSchema, type Action, type Adventure, type RunState } from '../schema'
 import { applyAction } from './applyAction'
 import { getCombatView } from './combat'
+import { defaultDungeonConfig, withDungeons } from './dungeon'
 import { getChoiceViews } from './choices'
 import { createRun } from './createRun'
 import { placementsHere } from './lore'
@@ -109,7 +110,8 @@ function randomAction(adv: Adventure, s: RunState, rng: ReturnType<typeof create
   return rng.pick(opts)()
 }
 
-function play(adv: Adventure, seed: number, steps: number, dm: boolean) {
+function play(raw: Adventure, seed: number, steps: number, dm: boolean) {
+  const adv = withDungeons(raw, seed)
   const rng = createRng(seed * 7919)
   let s = createRun(adv, { seed, mode: dm ? 'dm' : 'normal' })
   const actions: Action[] = []
@@ -150,6 +152,26 @@ describe('fuzz: random play never breaks the state', () => {
     expect(started).toBeGreaterThan(20)
     expect(ended).toBeGreaterThan(10)
   })
+  it('dungeon runs (starter pack, 3 floors), 60 runs: deeper floors are reached and some runs finish', async () => {
+    const { loadLibrary, mergeLibrary, createEmptyAdventure } = await import('../schema')
+    const starter = (await import('../templates/starter.library.json')).default
+    const lib = loadLibrary(starter)
+    if (!lib.ok) throw new Error('starter')
+    const a = mergeLibrary(createEmptyAdventure('Dive'), lib.data).adventure
+    a.settings = { ...a.settings, healthEnabled: true }
+    const start = a.nodes.find((n) => n.type === 'start')!
+    start.dungeon = { ...defaultDungeonConfig(a), roomsPerFloor: { min: 4, max: 6 } }
+    start.choices = []
+    let deeper = 0
+    let finished = 0
+    for (let seed = 1; seed <= 60; seed++) {
+      const { state } = play(a, seed, 220, seed % 3 === 0)
+      if ((state.gameTags.find((t) => t.tagId === 'dg-depth')?.value ?? 0) >= 2) deeper++
+      if (state.status === 'ended' || state.status === 'gameOver') finished++
+    }
+    expect(deeper).toBeGreaterThan(3)
+    expect(finished).toBeGreaterThan(2)
+  }, 60_000)
   it('showcase, DM mode with overrides and jumps, 150 runs', () => {
     for (let seed = 1; seed <= 150; seed++) play(showcase(), seed, 80, true)
   })

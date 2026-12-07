@@ -4,6 +4,7 @@ import starter from '../../templates/starter.library.json'
 import { createEmptyAdventure, describeMerge, extractLibrary, LIBRARY_SECTIONS, loadLibrary, loadLibraryJson, mergeLibrary, type Adventure, type Library, type LibrarySection, type MergeMode } from '../../schema'
 import { downloadJson, slugify } from '../../storage'
 import { useEditor } from '../store'
+import { defaultDungeonConfig } from '../../engine'
 
 export const STARTER_PACK: Library = (() => {
   const r = loadLibrary(starter)
@@ -76,4 +77,24 @@ export function LibraryFiles({ adventure }: { adventure: Adventure }) {
 export function newFromStarter(title = 'Untitled adventure'): Adventure {
   const a = mergeLibrary(createEmptyAdventure(title), STARTER_PACK).adventure
   return { ...a, settings: { ...a.settings, healthEnabled: true } }
+}
+
+/** Standalone roguelike: the starter pack, with the start scene as a dungeon (3 floors, a boss, loot). */
+export function newDungeonRun(title = 'Dungeon run'): Adventure {
+  const a = newFromStarter(title)
+  const start = a.nodes.find((n) => n.type === 'start')!
+  const cfg = defaultDungeonConfig(a)
+  const boss = a.enemies.find((e) => e.id === 'bandit') ?? a.enemies[0]
+  const nodes = a.nodes.map((n) =>
+    n.id === start.id
+      ? {
+          ...n,
+          title: 'The Old Keep',
+          text: 'Rumors say the old keep goes deeper than anyone has dared. Your party stands at the broken gate.',
+          choices: [],
+          dungeon: { ...cfg, name: 'the Old Keep', boss: boss ? { enemyId: boss.id, minions: a.enemies.some((e) => e.id === 'goblin') ? [{ enemyId: 'goblin', count: 2 }] : undefined } : undefined },
+        }
+      : n,
+  )
+  return { ...a, nodes }
 }

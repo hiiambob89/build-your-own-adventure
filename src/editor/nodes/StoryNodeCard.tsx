@@ -21,13 +21,13 @@ export function StoryNodeCard({ data }: { data: CardData }) {
   if (n.choices.some((c) => c.visibleIf || c.enabledIf)) badges.push('gates')
   if (n.choices.some((c) => c.encounterRoll)) badges.push('🎲 encounters')
   if (n.choices.some((c) => c.effects?.length)) badges.push('logic')
-  const cls = ['snode', n.type, n.ending?.kind ?? '', data.selected ? 'selected' : '', data.problem ? `has-${data.problem}` : ''].join(' ')
+  const cls = ['snode', n.type, n.dungeon ? 'dungeon' : '', n.ending?.kind ?? '', data.selected ? 'selected' : '', data.problem ? `has-${data.problem}` : ''].join(' ')
   return (
     <div className={cls}>
       {n.type !== 'start' && <Handle type="target" position={Position.Top} />}
       <div className="snode-head">
         <span className="snode-type">
-          {n.type === 'encounter' ? `encounter${data.poolName ? ` · ${data.poolName}` : ''}` : n.type === 'ending' ? `ending · ${n.ending?.kind ?? 'neutral'}` : n.type}
+          {n.dungeon ? `🏰 dungeon · ${n.dungeon.floors} floor${n.dungeon.floors > 1 ? 's' : ''}${n.type === 'start' ? ' · start' : ''}` : n.type === 'encounter' ? `encounter${data.poolName ? ` · ${data.poolName}` : ''}` : n.type === 'ending' ? `ending · ${n.ending?.kind ?? 'neutral'}` : n.type}
         </span>
       </div>
       <div className="snode-title">{n.title || '(untitled)'}</div>

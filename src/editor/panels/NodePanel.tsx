@@ -1,4 +1,6 @@
 import { newId, type Adventure, type Beat, type StoryNode } from '../../schema'
+import { defaultDungeonConfig } from '../../engine'
+import { DungeonPanel } from './DungeonPanel'
 import { CheckField, Section, SelectField, TextField } from '../fields'
 import { ConditionField, EffectsField, TriggersField } from '../logic/fields'
 import { choiceKindOf, poolOfNode } from '../util'
@@ -46,6 +48,10 @@ export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adve
         />
       )}
       <TextField label="Text (first slide)" value={node.text} multiline onChange={(v) => set({ text: v })} hint="Placeholders: {acting.name}, {enemies.wolf}, {= formula}" />
+      {!enc && node.type !== 'ending' && (
+        <CheckField label="🏰 This scene is a dungeon entrance (generated floors)" value={!!node.dungeon} onChange={(on) => set({ dungeon: on ? (node.dungeon ?? defaultDungeonConfig(adventure)) : undefined })} />
+      )}
+      {node.dungeon && <DungeonPanel adventure={adventure} node={node} onChange={(dungeon) => set({ dungeon }, `dungeon:${node.id}`)} />}
 
       <Section
         title={`Beats (${beats.length})`}

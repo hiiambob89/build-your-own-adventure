@@ -5,7 +5,7 @@ import { useRef, useState } from 'react'
 import minimalJson from '../templates/samples/minimal.adventure.json'
 import showcaseJson from '../templates/samples/showcase.adventure.json'
 import { createEmptyAdventure, loadAdventure, type Adventure } from '../schema'
-import { newFromStarter } from '../editor/panels/LibraryFiles'
+import { newDungeonRun, newFromStarter } from '../editor/panels/LibraryFiles'
 import { useEditor } from '../editor/store'
 import { usePlayer } from '../player/store'
 import {
@@ -159,6 +159,15 @@ export function Home() {
           </button>
           <button className="btn" onClick={() => edit(newFromStarter())}>
             New from starter pack
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              const a = newDungeonRun()
+              edit(a)
+              useEditor.getState().select({ kind: 'node', id: a.nodes.find((n) => n.type === 'start')!.id })
+            }} title="A generated dungeon with the starter pack: tweak the settings, then Play">
+            🏰 New dungeon run
           </button>
           <button className="btn" onClick={() => fileRef.current?.click()}>
             Import adventure or save (.json)

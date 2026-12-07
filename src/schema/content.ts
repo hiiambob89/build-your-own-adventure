@@ -275,6 +275,47 @@ export const Beat = z.object({
 })
 export type Beat = z.infer<typeof Beat>
 
+/**
+ * A procedurally generated dungeon behind a scene (any scene with `dungeon` set; the start scene too).
+ * At run start the engine builds the floors from this config and the run's seed (or `seed` for a fixed layout):
+ * ordinary scenes + choices ("Go north"), fight encounters, loot, traps, shrines, stairs, a boss. See engine/dungeon.ts.
+ */
+const W = z.number().min(0).optional()
+export const DungeonConfig = z.object({
+  name: optStr, // e.g. "The Sunken Crypt" (defaults to the scene title)
+  theme: z.enum(['dungeon', 'crypt', 'cave', 'sewer']).optional(),
+  floors: z.number().int().min(1).max(20),
+  roomsPerFloor: z.object({ min: z.number().int().min(2), max: z.number().int().min(2) }),
+  rooms: z.object({ empty: W, monster: W, treasure: W, trap: W, shrine: W }).optional(), // weights (defaults 3/4/2/1/1)
+  enemies: z.array(z.object({ enemyId: Id, weight: W, fromFloor: z.number().int().min(1).optional() })),
+  enemiesPerRoom: z.object({ min: z.number().int().min(1), max: z.number().int().min(1) }).optional(), // default 1–2
+  moreEnemiesEvery: z.number().int().min(1).optional(), // +1 enemy per room every N floors (default 2)
+  boss: z.object({ enemyId: Id, minions: z.array(z.object({ enemyId: Id, count: z.number().int().min(1) })).optional() }).optional(),
+  loot: z.array(z.object({ itemId: Id, weight: W, fromFloor: z.number().int().min(1).optional() })).optional(),
+  gold: z.object({ currencyId: Id, min: z.number().int().min(0), max: z.number().int().min(0), perFloor: z.number().int().min(0).optional() }).optional(),
+  trapDamage: AmountSchema.optional(), // default 2–4
+  trapAvoidStat: optStr, // +5% per point above 3 to spot a trap (default: the defense stat)
+  trapAvoidChance: z.number().min(0).max(100).optional(), // default 40
+  shrineHeal: z.number().int().min(0).optional(), // default 5, every hero in the group
+  fleeChance: z.number().min(0).max(100).optional(), // default 50; 0 = can't flee
+  onWipe: z.enum(['gameOver', 'expelled']).optional(), // expelled: wake up outside at 1 HP (default gameOver)
+  exitTo: optStr, // scene after leaving through the bottom; omitted: a generated victory ending
+  seed: z.number().int().optional(), // same dungeon every run
+  descriptions: z.record(z.string(), z.array(z.string())).optional(), // custom lines per room kind (empty, monster, treasure, trap, shrine, stairs, entrance, boss)
+})
+export type DungeonConfig = z.infer<typeof DungeonConfig>
+
+/** Set on scenes the dungeon generator made (map + debugging). Never authored. */
+export const GeneratedRoom = z.object({
+  dungeonId: Id,
+  floor: z.number().int(),
+  x: z.number().int(),
+  y: z.number().int(),
+  kind: z.enum(['entrance', 'empty', 'monster', 'treasure', 'trap', 'shrine', 'stairs', 'boss']),
+  links: z.array(Id),
+})
+export type GeneratedRoom = z.infer<typeof GeneratedRoom>
+
 export const NodeType = z.enum(['start', 'story', 'encounter', 'ending'])
 export type NodeType = z.infer<typeof NodeType>
 
@@ -291,6 +332,8 @@ export const StoryNode = z.object({
   choices: z.array(Choice),
   triggers: z.array(TriggerSchema).optional(), // active while the active group is here
   ending: z.object({ kind: z.enum(['victory', 'defeat', 'neutral']) }).optional(),
+  dungeon: DungeonConfig.optional(), // this scene is a dungeon entrance (engine/dungeon.ts)
+  generated: GeneratedRoom.optional(), // made by the dungeon generator
 })
 export type StoryNode = z.infer<typeof StoryNode>
 

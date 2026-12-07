@@ -23,3 +23,4 @@ export function effectiveStatOf(adventure: Adventure, run: RunState, characterId
   return effectiveStat({ idx: indexAdventure(adventure), state: run, rng: _rng(0), actor: 'view', actionType: 'view' }, characterId, statId)
 }
 export { getCombatView, type CombatView, type HeroCombatView, type CombatantView } from './combat'
+export { withDungeons, playableAdventure, getDungeonMap, defaultDungeonConfig, generateDungeon, type DungeonMapView } from './dungeon'

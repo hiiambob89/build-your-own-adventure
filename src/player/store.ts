@@ -2,6 +2,7 @@
  * Player store: the adventure being played, the run, and DM undo/redo.
  * The UI never edits `run` directly; everything goes through dispatch → applyAction.
  */
+import { withDungeons } from '../engine'
 import { create } from 'zustand'
 import { applyAction, createRun } from '../engine'
 import type { Action, Adventure, CreateRunOptions, RunState } from '../schema'
@@ -10,7 +11,8 @@ import { AUTOSAVE_SLOT, writeSave } from '../storage'
 const UNDO_CAP = 200
 
 export interface PlayerState {
-  adventure?: Adventure
+  adventure?: Adventure // playable copy (dungeons generated for this run)
+  source?: Adventure // the adventure as authored (for restarts)
   run?: RunState
   past: RunState[]
   future: RunState[]
@@ -41,16 +43,17 @@ function autosave(adv: Adventure, run: RunState): string | undefined {
 export const usePlayer = create<PlayerState>((set, get) => ({
   past: [],
   future: [],
-  start(adventure, opts) {
-    const run = createRun(adventure, opts)
-    set({ adventure, run, past: [], future: [], test: undefined, storageError: autosave(adventure, run) })
+  start(raw, opts) {
+    const run = createRun(raw, opts)
+    const adventure = withDungeons(raw, run.rng.seed)
+    set({ adventure, source: raw, run, past: [], future: [], test: undefined, storageError: autosave(adventure, run) })
   },
-  resume(adventure, run) {
-    set({ adventure, run, past: [], future: [], test: undefined })
+  resume(raw, run) {
+    set({ adventure: withDungeons(raw, run.rng.seed), source: raw, run, past: [], future: [], test: undefined })
   },
-  startTestRun(adventure, name, make) {
+  startTestRun(raw, name, make) {
     const run = make()
-    set({ adventure, run, past: [], future: [], test: { name, baseline: run, restart: make } })
+    set({ adventure: withDungeons(raw, run.rng.seed), source: raw, run, past: [], future: [], test: { name, baseline: run, restart: make } })
   },
   dispatch(action, actor = 'player') {
     const { adventure, run, past } = get()
@@ -71,7 +74,7 @@ export const usePlayer = create<PlayerState>((set, get) => ({
     set({ run: next, past: [...past, run], future: future.slice(1), storageError: get().test ? undefined : autosave(adventure, next) })
   },
   close() {
-    set({ adventure: undefined, run: undefined, past: [], future: [], test: undefined })
+    set({ adventure: undefined, source: undefined, run: undefined, past: [], future: [], test: undefined })
   },
 }))
 

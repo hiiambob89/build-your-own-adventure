@@ -1,7 +1,7 @@
 /**
  * Pure view model for the play screens (player, DM, TV display). No React here, so it's easy to test.
  */
-import { effectiveStatOf, getChoiceViews, getCombatView, type CombatView, placementsHere, renderForView, shopHere, type ChoiceView, type PlacementView, type ShopView } from '../engine'
+import { effectiveStatOf, getChoiceViews, getCombatView, getDungeonMap, type CombatView, type DungeonMapView, placementsHere, renderForView, shopHere, type ChoiceView, type PlacementView, type ShopView } from '../engine'
 import type { Adventure, LogEntry, RunState, StoryNode } from '../schema'
 
 export interface CharacterView {
@@ -36,6 +36,7 @@ export interface PlayView {
   shop?: ShopView
   enemies: { name: string; count: number }[]
   combat?: CombatView
+  dungeonMap?: DungeonMapView
   status: RunState['status']
   ending?: { title: string; kind: string; text: string }
   pendingInput?: RunState['pendingInput'] & { candidateNames: Record<string, string> }
@@ -140,6 +141,7 @@ export function buildView(adv: Adventure, run: RunState): PlayView {
     shop: run.status === 'playing' ? shopHere(adv, run) : undefined,
     enemies: (enc?.enemies ?? []).filter((e) => e.count > 0).map((e) => ({ name: adv.enemies.find((x) => x.id === e.enemyId)?.name ?? e.enemyId, count: e.count })),
     combat: run.status === 'playing' || run.status === 'awaitingInput' ? getCombatView(adv, run) : undefined,
+    dungeonMap: run.status === 'playing' || run.status === 'awaitingInput' ? getDungeonMap(adv, run) : undefined,
     status: run.status,
     ending:
       run.status === 'ended' || run.status === 'gameOver'

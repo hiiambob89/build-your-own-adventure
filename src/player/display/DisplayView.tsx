@@ -2,6 +2,7 @@
  * TV / table display: a clean, big-text, player-facing view synced from the DM (or player) window.
  * Never shows DM-only info (odds breakdowns, log, controls).
  */
+import { DungeonMap } from '../components/DungeonMap'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Adventure, LogEntry, RunState } from '../../schema'
 import { AUTOSAVE_SLOT, getAdventure, getPrefs, readSave } from '../../storage'
@@ -168,6 +169,7 @@ export function DisplayView() {
         </div>
       )}
       </div>
+      {view.dungeonMap && <DungeonMap map={view.dungeonMap} size={44} className="d-map" />}
       {view.party.length > 0 && (
         <div className="d-party">
           {view.party.map((c) => (

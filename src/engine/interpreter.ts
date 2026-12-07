@@ -204,6 +204,7 @@ function applyToHolder(ctx: EngineContext, e: CharacterEffect, h: TagHolder, sco
   const label = holderLabel(ctx, h)
   if (e.type === 'addTag') {
     if (!setTag(ctx, h, e.tagId, e.value)) return
+    if (e.tagId.startsWith('dg-')) return // dungeon bookkeeping (explored, floor…): no log line
     log(ctx, { kind: 'effect', message: `${label} gains ${tagName(ctx, e.tagId)}${e.value !== undefined ? ` (${e.value})` : ''}.` })
   } else if (e.type === 'removeTag') {
     if (removeTag(ctx, h, e.tagId)) log(ctx, { kind: 'effect', message: `${label} loses ${tagName(ctx, e.tagId)}.` })

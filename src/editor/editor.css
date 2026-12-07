@@ -114,3 +114,5 @@
 .banner.warn { position: absolute; top: 96px; left: 12px; right: 12px; z-index: 6; background: #fef3c7; border: 1px solid #f59e0b; color: #78350f; padding: 6px 10px; border-radius: 8px; font-size: 13px; }
 .editor-toolbar .saved:empty { display: none; }
 .editor-toolbar .btn.ghost { background: var(--panel); }
+
+.snode.dungeon { border-top-color: #57534e !important; box-shadow: 0 0 0 2px rgb(87 83 78 / 0.25), 0 10px 18px -10px rgb(60 40 20 / 0.5); }

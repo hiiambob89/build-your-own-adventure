@@ -268,6 +268,18 @@ export function walkNode(n: StoryNode, path: string, inEncounterNode: boolean, v
   v.text?.(n.text, sub(base, '.text'))
   for (const t of n.tags) v.ref?.('tag', t.tagId, sub(base, '.tags'))
   if (n.shopId) v.ref?.('shop', n.shopId, sub(base, '.shopId'))
+  if (n.dungeon) {
+    const dc = { ...sub(base, '.dungeon'), where: `${base.where} dungeon` }
+    for (const e of n.dungeon.enemies) v.ref?.('enemy', e.enemyId, dc)
+    if (n.dungeon.boss) {
+      v.ref?.('enemy', n.dungeon.boss.enemyId, dc)
+      for (const m of n.dungeon.boss.minions ?? []) v.ref?.('enemy', m.enemyId, dc)
+    }
+    for (const l of n.dungeon.loot ?? []) v.ref?.('item', l.itemId, dc)
+    if (n.dungeon.gold) v.ref?.('currency', n.dungeon.gold.currencyId, dc)
+    if (n.dungeon.trapAvoidStat) v.ref?.('stat', n.dungeon.trapAvoidStat, dc)
+    if (n.dungeon.exitTo) v.nodeTarget?.(n.dungeon.exitTo, dc)
+  }
   walkEffects(n.onEnter, { ...sub(base, '.onEnter'), bindings: new Set(), where: `${base.where} on-enter` }, v)
   ;(n.beats ?? []).forEach((b, i) => {
     const bc: WalkCtx = { ...sub(base, `.beats[${i}]`), bindings: new Set(), where: `${base.where} beat ${i + 1}` }

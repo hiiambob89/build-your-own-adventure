@@ -45,7 +45,7 @@ export function DmPanel({ view }: { view: PlayView }) {
         <div className="test-banner" aria-label="Test run">
           <b>🧪 Test run:</b> {test.name}
           <div className="dm-row" style={{ margin: '6px 0' }}>
-            <button className="btn small" onClick={() => startTestRun(adventure, test.name, test.restart)}>
+            <button className="btn small" onClick={() => startTestRun(usePlayer.getState().source ?? adventure, test.name, test.restart)}>
               ↺ Restart test
             </button>
             <a className="btn small ghost" href="#/editor">
