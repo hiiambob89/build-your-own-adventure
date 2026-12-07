@@ -1,0 +1,89 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/** Fail the test on any uncaught page error or console error. */
+function watchErrors(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(String(e)))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  return errors
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.clear())
+  await page.goto('/')
+})
+
+test('home lists the samples and both themes render', async ({ page }) => {
+  const errors = watchErrors(page)
+  await expect(page.getByText('The Sunken Shrine', { exact: false }).first()).toBeVisible()
+  await page.getByRole('button', { name: /Parchment/ }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'plain')
+  await page.getByRole('button', { name: /Plain/ }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'parchment')
+  expect(errors).toEqual([])
+})
+
+test('play the showcase: choices, rolls, encounter, undo', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.getByRole('button', { name: 'Run as DM' }).first().click()
+  await expect(page.getByRole('heading', { name: 'Village of Fenmoor' })).toBeVisible()
+  await page.getByRole('button', { name: 'Take the forest road' }).click()
+  await expect(page.getByText(/Encounter check/).first()).toBeVisible()
+  await page.getByRole('button', { name: /Undo/ }).click()
+  await expect(page.getByRole('heading', { name: 'Village of Fenmoor' })).toBeVisible()
+  // DM forces a failure, then takes the river road
+  await page.getByRole('button', { name: 'Fail', exact: true }).click()
+  await page.getByRole('button', { name: 'Take the river road' }).click()
+  await expect(page.getByRole('heading', { name: /River road/ })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('TV display mirrors the DM window', async ({ page, context }) => {
+  const errors = watchErrors(page)
+  await page.getByRole('button', { name: 'Run as DM' }).first().click()
+  const tv = await context.newPage()
+  const tvErrors = watchErrors(tv)
+  await tv.goto('/#/display')
+  await expect(tv.getByRole('heading', { name: 'Village of Fenmoor' })).toBeVisible()
+  await page.bringToFront()
+  await page.getByRole('button', { name: 'Take the river road' }).click()
+  await expect(tv.getByRole('heading', { name: /River road/ })).toBeVisible()
+  expect([...errors, ...tvErrors]).toEqual([])
+})
+
+test('editor: new from starter pack, add scenes, find one, play', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.getByRole('button', { name: 'New from starter pack' }).click()
+  await expect(page.getByLabel('Adventure title')).toHaveValue('Untitled adventure')
+  await page.getByRole('button', { name: '+ Scene' }).click()
+  await page.getByLabel('Title', { exact: true }).fill('The cellar')
+  await page.keyboard.press('Tab')
+  await page.getByRole('button', { name: '+ Ending' }).click()
+  // search for a scene with Ctrl+K and jump to it
+  await page.locator('.react-flow__pane').click()
+  await page.keyboard.press('Control+k')
+  await page.getByLabel('Find a scene').fill('cellar')
+  await page.keyboard.press('Enter')
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('The cellar')
+  await page.getByRole('button', { name: '▶ Play', exact: true }).click()
+  await expect(page.getByText('Brakka').first()).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('folders: group scenes, collapse, expand', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.getByRole('button', { name: 'Edit' }).first().click()
+  page.once('dialog', (d) => d.accept('Encounters'))
+  for (const t of ['Wolf pack', 'Revenge']) {
+    await page.locator('.react-flow__node').filter({ has: page.locator('.snode-title', { hasText: t }) }).first().click({ modifiers: ['Shift'] })
+  }
+  await page.getByRole('button', { name: '📁 Folder (2)' }).click()
+  await expect(page.locator('.folder-label', { hasText: 'Encounters' })).toBeVisible()
+  await page.getByLabel('Collapsed (show as one box)').check()
+  await expect(page.locator('.folder.collapsed')).toBeVisible()
+  await expect(page.locator('.snode-title', { hasText: 'Wolf pack' })).toHaveCount(0)
+  await page.getByLabel('Collapsed (show as one box)').uncheck()
+  await expect(page.locator('.snode-title', { hasText: 'Wolf pack' })).toHaveCount(1)
+  expect(errors).toEqual([])
+})

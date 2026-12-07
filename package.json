@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc -b",
     "test:coverage": "vitest run --coverage",
-    "check": "npm run typecheck && npm run test:coverage && npm run build"
+    "check": "npm run typecheck && npm run test:coverage && npm run build",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@xyflow/react": "^13.0.3",
@@ -23,6 +24,7 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",

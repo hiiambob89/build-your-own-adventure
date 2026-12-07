@@ -10,17 +10,30 @@ reactions, party splitting, death and ghosts. Static site on GitHub Pages; LAN m
 - Testing guide: [docs/TESTING.md](docs/TESTING.md)
 
 ## Status
-Schema, load/migrate pipeline, the full game engine and validation are implemented and tested
-(79 tests incl. a 350-game fuzz test, coverage-gated), plus two sample adventures and the Pages deploy workflow.
-The play side (home, player, DM, TV display, saves) and a usable editor are built. Next: the visual logic wizard (ED-10/11/12). Testing rules: docs/TESTING.md.
+Everything in docs/PLAN.md except the "Later" section (LAN multiplayer and friends) is built:
+- **Engine:** pure reducer, seeded RNG, logic interpreter that can pause for choices, reactions, triggers, tag decay,
+  lore, shops, currency, party splitting, death and ghosts. 118 unit tests incl. a 350-game fuzz test, coverage-gated.
+- **Play:** player screen, DM screen (force rolls, enter real dice, jump, edit characters, confirm targets, saves, undo),
+  TV display in a second window (scene fades, roll animation, lore cards, ending screens, fullscreen).
+- **Editor:** node canvas with folders, visual logic wizard + recipes, library forms, test lab with preset parties and
+  a simulator, problems panel, Ctrl+K search, Ctrl+D duplicate, starter pack and library import/export.
+- **Look:** parchment theme (map canvas, paper-note scenes); "Plain" toggle in the header.
+- **E2E:** 5 Playwright journeys in `e2e/`, run in CI before deploy.
 
 ## Develop
 ```
 npm install
 npm run dev        # http://localhost:5173
 npm test
+npm run check      # typecheck + tests with coverage + build (what CI runs)
+npm run e2e        # Playwright journeys (first time: npx playwright install chromium)
 npm run build
 ```
+
+## Quick start for a session
+1. Home → **New from starter pack** (stats, 4 classes, 4 heroes, items, statuses, gold, a shop), or open the showcase sample.
+2. Build scenes on the canvas; Settings → Library files to pull in more defs.
+3. **Run as DM**, then **Open TV display** and drag that window to the TV.
 
 ## Deploy
 Push to `main`. In the GitHub repo: Settings → Pages → Source: **GitHub Actions**.

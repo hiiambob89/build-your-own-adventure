@@ -50,8 +50,11 @@ Coverage thresholds live in `vitest.config.ts`. They are a **ratchet**: raise th
 - Every interactive control needs at least one test that clicks it and checks the effect.
 - Don't snapshot whole components (brittle). Assert on visible text and roles (`getByRole('button', { name: 'Continue' })`).
 
-### 3b. End-to-end tests (one per milestone, ticket QA-01)
-- Add Playwright (`npm i -D @playwright/test`, `npx playwright install chromium`), config `playwright.config.ts` running against `npm run build && npx vite preview`.
+### 3b. End-to-end tests (ticket QA-01 — set up)
+- Playwright is installed; config `playwright.config.ts` builds and serves `vite preview` on :4173. Specs live in `e2e/`.
+- Run: `npm run e2e` (first time `npx playwright install chromium`; or set `PW_CHROMIUM=/path/to/chrome` to reuse a browser).
+- Every spec fails on any page error or console error (`watchErrors`). Use `exact: true` / `{ exact: true }` labels — "Title" also matches "Adventure title".
+- Covered today: home + theme toggle, DM play with undo and a forced roll, TV display sync, new from starter pack → add scenes → Ctrl+K → play, folders.
 - Required journeys (add as each becomes possible):
   1. **M1:** create an adventure (start → story → ending), reload the page (autosave works), export JSON, import it back, play it to the end.
   2. **M2:** open the showcase in DM mode, open the display window (second page in the same context), take a choice, confirm the display updates; arm a forced roll; edit HP live; save to a slot, reload, load the slot, continue.
