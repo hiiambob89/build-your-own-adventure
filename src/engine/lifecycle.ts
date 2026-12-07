@@ -1,7 +1,7 @@
 /**
  * Node entry, death, party wipe, group merge, ending detection.
  */
-import { checkCombat, startCombat } from './combat'
+import { abandonCombat, checkCombat, startCombat } from './combat'
 import { SYSTEM_TAGS, type ExecFrame } from '../schema'
 import { log, type EngineContext } from './context'
 import { COMBAT_STUB_MESSAGE, insertEncounter, popReturn } from './encounters'
@@ -22,6 +22,7 @@ export function enterNode(ctx: EngineContext, groupId: string, nodeId: string, r
     return
   }
   const prev = group.nodeId
+  abandonCombat(ctx, groupId, nodeId)
   group.nodeId = nodeId
   group.beat = 0
   ;(ctx.moved ??= new Set()).add(groupId)

@@ -5,11 +5,11 @@
 import { z } from 'zod'
 import { findUsages, type RefKind } from '../../engine'
 import {
+  AbilityDef,
   CharacterDef,
   ClassDef,
   CurrencyDef,
   EnemyDef,
-  EnemyGroup,
   ItemDef,
   LoreEntry,
   newId,
@@ -22,13 +22,14 @@ import {
   type Adventure,
   type EncounterEntry,
 } from '../../schema'
-import { CheckField, JsonField, NumberField, SelectField, TextField } from '../fields'
+import { CheckField, NumberField, SelectField, TextField } from '../fields'
 import { ConditionField, ModifiersField, TriggersField } from '../logic/fields'
-import { WithJson } from '../logic/common'
+import { LogicContext, WithJson } from '../logic/common'
 import { FORMS } from './LibraryForms'
+import { EnemyGroupsEditor, FightEditor } from './FightEditor'
 import { useEditor, type LibraryTab } from '../store'
 
-type Key = 'stats' | 'tags' | 'classes' | 'characters' | 'items' | 'enemies' | 'lore' | 'currencies' | 'shops' | 'scatter' | 'triggers'
+type Key = 'stats' | 'tags' | 'classes' | 'characters' | 'abilities' | 'items' | 'enemies' | 'lore' | 'currencies' | 'shops' | 'scatter' | 'triggers'
 interface TabDef {
   key: Key
   label: string
@@ -39,7 +40,14 @@ interface TabDef {
 }
 
 export const TABS: Record<Exclude<LibraryTab, 'pools'>, TabDef> = {
-  stats: { key: 'stats', label: 'Stats', schema: StatDef, ref: 'stat', template: () => ({ id: 'STAT', name: 'New stat', default: 3, min: 0, max: 10 }), help: 'Numbers characters have (Strength, Charm…). The id is what formulas use: acting.STR.' },
+  stats: {
+    key: 'stats',
+    label: 'Stats',
+    schema: StatDef,
+    ref: 'stat',
+    template: () => ({ id: 'STAT', name: 'New stat', default: 3, min: 0, max: 10 }),
+    help: 'Numbers characters have (Strength, Charm…). The id is what formulas use: acting.STR.',
+  },
   tags: {
     key: 'tags',
     label: 'Tags',
@@ -48,12 +56,62 @@ export const TABS: Record<Exclude<LibraryTab, 'pools'>, TabDef> = {
     template: () => ({ id: `tag-${newId().slice(0, 4)}`, name: 'New tag', kind: 'plain', scopes: ['character'] }),
     help: 'Flags, skills (kind: skill), statuses, story memory. Scopes say what can carry it. Add "triggers" for effects over time and "decay" for countdowns.',
   },
-  classes: { key: 'classes', label: 'Classes', schema: ClassDef, ref: 'class', template: () => ({ id: newId(), name: 'New class', baseStats: {}, startingTags: [], startingItems: [] }), help: 'Templates for characters: base stats, max HP, starting tags/items/money, reactions, triggers.' },
-  characters: { key: 'characters', label: 'Characters', schema: CharacterDef, ref: 'character', template: () => ({ id: newId(), name: 'New character', stats: {}, tags: [], items: [] }), help: 'The party. Values here override the class.' },
-  items: { key: 'items', label: 'Items', schema: ItemDef, ref: 'item', template: () => ({ id: newId(), name: 'New item', tags: [] }), help: 'Passive modifiers, consumables (onUse), keys, readable notes, value for shops, reactions, triggers.' },
-  enemies: { key: 'enemies', label: 'Enemies', schema: EnemyDef, ref: 'enemy', template: () => ({ id: newId(), name: 'New enemy', stats: {}, tags: [] }), help: 'Used by encounter enemy groups ({enemies.<id>} in text).' },
-  lore: { key: 'lore', label: 'Lore', schema: LoreEntry, ref: 'lore', template: () => ({ id: newId(), title: 'New note', text: '', category: 'Notes' }), help: 'Journal entries: revealLore effects, readable items, scatter rules.' },
-  currencies: { key: 'currencies', label: 'Currencies', schema: CurrencyDef, ref: 'currency', template: () => ({ id: 'gold', name: 'Gold', symbol: 'g' }), help: 'Money. Wallets per character, or a shared purse with shared inventory.' },
+  classes: {
+    key: 'classes',
+    label: 'Classes',
+    schema: ClassDef,
+    ref: 'class',
+    template: () => ({ id: newId(), name: 'New class', baseStats: {}, startingTags: [], startingItems: [] }),
+    help: 'Templates for characters: base stats, max HP, starting tags/items/money, reactions, triggers.',
+  },
+  characters: {
+    key: 'characters',
+    label: 'Characters',
+    schema: CharacterDef,
+    ref: 'character',
+    template: () => ({ id: newId(), name: 'New character', stats: {}, tags: [], items: [] }),
+    help: 'The party. Values here override the class.',
+  },
+  abilities: {
+    key: 'abilities',
+    label: 'Abilities',
+    schema: AbilityDef,
+    ref: 'ability',
+    template: () => ({ id: newId(), name: 'New ability', target: 'enemy', damage: { min: 1, max: 3 } }),
+    help: 'Combat moves (Fireball, Heal…). Give them to classes, items, tags (skills) or enemies. In effects, "target" is who it hits and "self" is the user.',
+  },
+  items: {
+    key: 'items',
+    label: 'Items',
+    schema: ItemDef,
+    ref: 'item',
+    template: () => ({ id: newId(), name: 'New item', tags: [] }),
+    help: 'Passive modifiers, consumables (onUse), keys, readable notes, value for shops, reactions, triggers.',
+  },
+  enemies: {
+    key: 'enemies',
+    label: 'Enemies',
+    schema: EnemyDef,
+    ref: 'enemy',
+    template: () => ({ id: newId(), name: 'New enemy', stats: {}, tags: [] }),
+    help: 'Used by encounter enemy groups ({enemies.<id>} in text).',
+  },
+  lore: {
+    key: 'lore',
+    label: 'Lore',
+    schema: LoreEntry,
+    ref: 'lore',
+    template: () => ({ id: newId(), title: 'New note', text: '', category: 'Notes' }),
+    help: 'Journal entries: revealLore effects, readable items, scatter rules.',
+  },
+  currencies: {
+    key: 'currencies',
+    label: 'Currencies',
+    schema: CurrencyDef,
+    ref: 'currency',
+    template: () => ({ id: 'gold', name: 'Gold', symbol: 'g' }),
+    help: 'Money. Wallets per character, or a shared purse with shared inventory.',
+  },
   shops: {
     key: 'shops',
     label: 'Shops',
@@ -62,7 +120,13 @@ export const TABS: Record<Exclude<LibraryTab, 'pools'>, TabDef> = {
     template: () => ({ id: newId(), name: 'New shop', stock: [], buybackRate: 0.5 }),
     help: 'Put a shop on a scene with "Shop here". Prices default to item value.',
   },
-  scatter: { key: 'scatter', label: 'Scatter', schema: ScatterRule, template: () => ({ id: newId(), name: 'Scattered notes', things: [], where: { nodeIds: [] }, spread: true }), help: 'Places notes/items in random rooms when a run starts.' },
+  scatter: {
+    key: 'scatter',
+    label: 'Scatter',
+    schema: ScatterRule,
+    template: () => ({ id: newId(), name: 'Scattered notes', things: [], where: { nodeIds: [] }, spread: true }),
+    help: 'Places notes/items in random rooms when a run starts.',
+  },
   triggers: {
     key: 'triggers',
     label: 'Global rules',
@@ -82,7 +146,7 @@ export function LibraryPanel({ adventure, tab, selectedId }: { adventure: Advent
 
 function GenericList({ adventure, def, selectedId }: { adventure: Adventure; def: TabDef; selectedId?: string }) {
   const { update, select } = useEditor()
-  const list = ((adventure[def.key] ?? []) as unknown as { id: string }[])
+  const list = (adventure[def.key] ?? []) as unknown as { id: string }[]
   const setList = (next: { id: string }[]) => update((a) => ({ ...a, [def.key]: next }), `lib:${def.key}:${selectedId ?? ''}`)
   const sel = list.find((x) => x.id === selectedId)
   const tabKey = def.key as LibraryTab
@@ -127,15 +191,17 @@ function GenericList({ adventure, def, selectedId }: { adventure: Adventure; def
               if (v.id !== sel.id) select({ kind: 'library', tab: tabKey, id: v.id })
             }}
           >
-            {FORMS[def.key]?.({
-              adventure,
-              value: sel,
-              onChange: (v: { id: string }) => {
-                if (v.id !== sel.id && list.some((x) => x.id === v.id)) return
-                setList(list.map((x) => (x.id === sel.id ? v : x)))
-                if (v.id !== sel.id) select({ kind: 'library', tab: tabKey, id: v.id })
-              },
-            })}
+            <LogicContext.Provider value={{ adventure, bindings: [] }}>
+              {FORMS[def.key]?.({
+                adventure,
+                value: sel,
+                onChange: (v: { id: string }) => {
+                  if (v.id !== sel.id && list.some((x) => x.id === v.id)) return
+                  setList(list.map((x) => (x.id === sel.id ? v : x)))
+                  if (v.id !== sel.id) select({ kind: 'library', tab: tabKey, id: v.id })
+                },
+              })}
+            </LogicContext.Provider>
           </WithJson>
           {(sel as { system?: boolean }).system ? (
             <p className="hint">Built-in tag: can't be deleted.</p>
@@ -144,7 +210,12 @@ function GenericList({ adventure, def, selectedId }: { adventure: Adventure; def
               className="btn small danger"
               onClick={() => {
                 const uses = def.ref ? findUsages(adventure, def.ref, sel.id) : []
-                const msg = uses.length ? `"${nameOf(sel as Record<string, unknown>)}" is used in ${uses.length} place(s):\n${uses.slice(0, 10).map((u) => '• ' + u.where).join('\n')}\n\nDelete anyway?` : `Delete "${nameOf(sel as Record<string, unknown>)}"?`
+                const msg = uses.length
+                  ? `"${nameOf(sel as Record<string, unknown>)}" is used in ${uses.length} place(s):\n${uses
+                      .slice(0, 10)
+                      .map((u) => '• ' + u.where)
+                      .join('\n')}\n\nDelete anyway?`
+                  : `Delete "${nameOf(sel as Record<string, unknown>)}"?`
                 if (confirm(msg)) {
                   setList(list.filter((x) => x.id !== sel.id))
                   select({ kind: 'library', tab: tabKey })
@@ -160,12 +231,11 @@ function GenericList({ adventure, def, selectedId }: { adventure: Adventure; def
   )
 }
 
-const Enemies = z.array(EnemyGroup)
-
 function PoolsPanel({ adventure, selectedId }: { adventure: Adventure; selectedId?: string }) {
   const { update, select } = useEditor()
   const pool = adventure.pools.find((p) => p.id === selectedId)
-  const setPool = (patch: Partial<(typeof adventure.pools)[number]>) => update((a) => ({ ...a, pools: a.pools.map((p) => (p.id === selectedId ? { ...p, ...patch } : p)) }), `pool:${selectedId}:${Object.keys(patch)}`)
+  const setPool = (patch: Partial<(typeof adventure.pools)[number]>) =>
+    update((a) => ({ ...a, pools: a.pools.map((p) => (p.id === selectedId ? { ...p, ...patch } : p)) }), `pool:${selectedId}:${Object.keys(patch)}`)
   const setEntry = (id: string, patch: Partial<EncounterEntry>) => pool && setPool({ entries: pool.entries.map((e) => (e.id === id ? { ...e, ...patch } : e)) })
   return (
     <div>
@@ -205,12 +275,13 @@ function PoolsPanel({ adventure, selectedId }: { adventure: Adventure; selectedI
                 value={e.resolution}
                 options={[
                   { value: 'probabilistic', label: 'Choices & rolls' },
-                  { value: 'combat', label: 'Combat (stub: pick outcome)' },
+                  { value: 'combat', label: 'Fight (rounds)' },
                 ]}
-                onChange={(v) => v && setEntry(e.id, { resolution: v })}
+                onChange={(v) => v && setEntry(e.id, { resolution: v, ...(v === 'combat' && !e.combat ? { combat: { victory: { to: '$return' } } } : {}) })}
               />
               <ConditionField title="Only if (eligibility)" value={e.eligibleIf} onChange={(v) => setEntry(e.id, { eligibleIf: v })} ctx={{ adventure }} addLabel="+ Only possible if…" />
-              <JsonField label="Enemies" value={e.enemies} schema={Enemies} onChange={(v) => setEntry(e.id, { enemies: v })} rows={3} example={[{ enemyId: 'wolf', count: { min: 2, max: 4 } }]} />
+              <EnemyGroupsEditor adventure={adventure} value={e.enemies} onChange={(v) => setEntry(e.id, { enemies: v })} />
+              {e.resolution === 'combat' && <FightEditor adventure={adventure} value={e.combat} onChange={(combat) => setEntry(e.id, { combat })} />}
               <ModifiersField title="Weight modifiers" value={e.modifiers} onChange={(v) => setEntry(e.id, { modifiers: v })} ctx={{ adventure }} unit="" />
               <TriggersField title="Triggers while active" value={e.triggers} onChange={(v) => setEntry(e.id, { triggers: v })} ctx={{ adventure }} />
               <div className="inline">

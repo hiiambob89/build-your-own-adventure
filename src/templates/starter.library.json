@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "library",
   "name": "Starter pack",
-  "description": "Classic fantasy basics: six stats, four classes, common items and statuses, gold.",
+  "description": "Classic fantasy basics: six stats, four classes with combat abilities, weapons, common items and statuses, enemies, gold.",
   "stats": [
     {
       "id": "STR",
@@ -237,7 +237,10 @@
       ],
       "startingMoney": {
         "gold": 5
-      }
+      },
+      "abilities": [
+        "shield-bash"
+      ]
     },
     {
       "id": "rogue",
@@ -271,7 +274,10 @@
       ],
       "startingMoney": {
         "gold": 12
-      }
+      },
+      "abilities": [
+        "backstab"
+      ]
     },
     {
       "id": "cleric",
@@ -302,7 +308,11 @@
       ],
       "startingMoney": {
         "gold": 8
-      }
+      },
+      "abilities": [
+        "heal",
+        "bless"
+      ]
     },
     {
       "id": "wizard",
@@ -334,7 +344,11 @@
       ],
       "startingMoney": {
         "gold": 6
-      }
+      },
+      "abilities": [
+        "firebolt",
+        "fireball"
+      ]
     }
   ],
   "items": [
@@ -351,6 +365,10 @@
       "value": {
         "currencyId": "gold",
         "amount": 15
+      },
+      "damage": {
+        "min": 2,
+        "max": 5
       }
     },
     {
@@ -366,7 +384,12 @@
       "value": {
         "currencyId": "gold",
         "amount": 6
-      }
+      },
+      "damage": {
+        "min": 1,
+        "max": 4
+      },
+      "attackStat": "DEX"
     },
     {
       "id": "shield",
@@ -594,7 +617,12 @@
         "DEX": 4
       },
       "maxHp": 4,
-      "tags": []
+      "tags": [],
+      "damage": {
+        "min": 1,
+        "max": 3
+      },
+      "targeting": "random"
     },
     {
       "id": "wolf",
@@ -604,7 +632,15 @@
         "DEX": 5
       },
       "maxHp": 5,
-      "tags": []
+      "tags": [],
+      "damage": {
+        "min": 1,
+        "max": 3
+      },
+      "targeting": "weakest",
+      "abilities": [
+        "bite"
+      ]
     },
     {
       "id": "skeleton",
@@ -614,7 +650,12 @@
         "DEX": 2
       },
       "maxHp": 6,
-      "tags": []
+      "tags": [],
+      "damage": {
+        "min": 2,
+        "max": 3
+      },
+      "targeting": "random"
     },
     {
       "id": "bandit",
@@ -624,7 +665,12 @@
         "DEX": 4
       },
       "maxHp": 7,
-      "tags": []
+      "tags": [],
+      "damage": {
+        "min": 2,
+        "max": 4
+      },
+      "targeting": "lowestHp"
     }
   ],
   "currencies": [
@@ -698,6 +744,134 @@
       "stats": {},
       "tags": [],
       "items": []
+    }
+  ],
+  "abilities": [
+    {
+      "id": "shield-bash",
+      "name": "Shield Bash",
+      "description": "Hit and stun an enemy for a turn (once per fight).",
+      "target": "enemy",
+      "damage": {
+        "min": 1,
+        "max": 3
+      },
+      "effects": [
+        {
+          "type": "addTag",
+          "target": {
+            "type": "ref",
+            "name": "target"
+          },
+          "tagId": "stunned",
+          "value": 1
+        }
+      ],
+      "usesPerCombat": 1
+    },
+    {
+      "id": "backstab",
+      "name": "Backstab",
+      "description": "Strike with Dexterity for heavy damage (twice per fight).",
+      "target": "enemy",
+      "stat": "DEX",
+      "damage": {
+        "min": 3,
+        "max": 6
+      },
+      "usesPerCombat": 2
+    },
+    {
+      "id": "heal",
+      "name": "Heal",
+      "description": "Restore 4\u20136 HP to an ally (twice per fight).",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "heal",
+          "target": {
+            "type": "ref",
+            "name": "target"
+          },
+          "amount": {
+            "min": 4,
+            "max": 6
+          }
+        }
+      ],
+      "usesPerCombat": 2
+    },
+    {
+      "id": "bless",
+      "name": "Bless",
+      "description": "Every ally is Blessed for the fight.",
+      "target": "allAllies",
+      "effects": [
+        {
+          "type": "addTag",
+          "target": {
+            "type": "ref",
+            "name": "target"
+          },
+          "tagId": "blessed"
+        }
+      ],
+      "usesPerCombat": 1
+    },
+    {
+      "id": "firebolt",
+      "name": "Firebolt",
+      "description": "A bolt of fire aimed with Intellect; sets the target burning.",
+      "target": "enemy",
+      "stat": "INT",
+      "damage": {
+        "min": 2,
+        "max": 4
+      },
+      "effects": [
+        {
+          "type": "addTag",
+          "target": {
+            "type": "ref",
+            "name": "target"
+          },
+          "tagId": "burning",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "fireball",
+      "name": "Fireball",
+      "description": "Fire on every enemy, no roll (once per fight).",
+      "target": "allEnemies",
+      "roll": "none",
+      "damage": {
+        "min": 2,
+        "max": 4
+      },
+      "usesPerCombat": 1
+    },
+    {
+      "id": "bite",
+      "name": "Bite",
+      "description": "A poisonous bite.",
+      "target": "enemy",
+      "damage": {
+        "min": 1,
+        "max": 2
+      },
+      "effects": [
+        {
+          "type": "addTag",
+          "target": {
+            "type": "ref",
+            "name": "target"
+          },
+          "tagId": "poisoned",
+          "value": 2
+        }
+      ]
     }
   ]
 }

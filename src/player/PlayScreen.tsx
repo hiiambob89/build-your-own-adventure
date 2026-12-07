@@ -1,6 +1,7 @@
 /**
  * The play screen, used for normal play (#/play) and DM mode (#/dm, with the DM column).
  */
+import { CombatPanel } from './components/Combat'
 import { useEffect, useMemo, useRef } from 'react'
 import type { Action } from '../schema'
 import { ChoiceList } from './components/Choices'
@@ -67,6 +68,7 @@ export function PlayScreen({ dm }: { dm: boolean }) {
       <div className="col">
         {view.ending ? <EndingCard view={view} onRestart={() => start(adventure, { mode: run.mode })} /> : <SceneCard view={view} canContinue={!waiting} onContinue={() => dispatch({ type: 'advanceBeat' })} />}
         <Narration view={view} showNumbers={dm || adventure.settings.defaultShowOdds === 'shown'} />
+        {view.combat && <CombatPanel combat={view.combat} dm={dm} showOdds={dm || adventure.settings.defaultShowOdds === 'shown'} disabled={waiting} dispatch={dispatch} />}
         <ChoiceList
           view={view}
           dm={dm}

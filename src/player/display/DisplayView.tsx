@@ -105,7 +105,26 @@ export function DisplayView() {
         </div>
       ))}
       {view.moreBeats && <div className="d-more">…</div>}
-      {view.enemies.length > 0 && <div>{view.enemies.map((e) => `${e.count}× ${e.name}`).join(' · ')}</div>}
+      {view.combat ? (
+        <div className="d-fight">
+          <div className="d-fight-round">⚔ Round {view.combat.round}</div>
+          <div className="d-foes">
+            {view.combat.enemies.map((e) => (
+              <div key={e.id} className={`d-foe${e.dead ? ' dead' : ''}`}>
+                <div className="d-foe-name">{e.name}</div>
+                {e.hp && (
+                  <div className="d-hp">
+                    <div style={{ width: `${Math.max(0, e.hp.current / e.hp.max) * 100}%` }} />
+                  </div>
+                )}
+                {e.tags.length > 0 && <div className="d-foe-tags">{e.tags.map((t) => t.name).join(' · ')}</div>}
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        view.enemies.length > 0 && <div>{view.enemies.map((e) => `${e.count}× ${e.name}`).join(' · ')}</div>
+      )}
       {lines.length > 0 && (
         <ul className="d-recent">
           {lines.map((l, i) => (

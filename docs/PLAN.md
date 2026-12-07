@@ -256,13 +256,19 @@ Milestones:
 
 - [x] **ED-22 Shortcuts & polish.** Ctrl+Z/Y (editor), Ctrl+S export, Ctrl+D duplicate node, search nodes (Ctrl+K), quota warning UI. *(Done: Ctrl+Z/Y/S existed; added Ctrl+D duplicate (fresh ids, internal refs rewritten), Ctrl+K scene search, storage-almost-full banner.)*
 
+## Combat (done, Dec 7)
+
+- [x] **CB-01 Round-based combat.** `src/engine/combat.ts`. Encounter entries with `resolution: 'combat'` + `combat` (CombatSpec: victory / optional defeat / optional flee with chance + `fledTag`, `enemiesFirst`, `intro`). Enemies spawn into `state.characters` with `enemy` set (no group) so effects, tags, reactions, triggers and DM overrides all work on them; removed at the end. Round: each living hero in the fighting group acts once (`combatAct`: attack / ability / defend / flee / item), then `__combatEnemy` per enemy, then `__combatRound` (fires afterChoice so statuses tick once per round). Hit = base + perStatPoint × (attack stat − defense stat), clamped (`settings.combat`). Defend halves incoming combat damage until the hero's next turn. Defeat outcome = full wipe → heroes wake at 1 HP; no defeat outcome = normal death/game over. Leaving the fight's scene any other way drops the fight. DM: `combatEndTurn`.
+- [x] **CB-02 Abilities.** `adventure.abilities` (AbilityDef: target one/all enemies/allies/self, roll attack/custom/none, damage, effects with `target` binding, missEffects, usesPerCombat). Granted by classes, carried items, tags, enemies. Items can be weapons (`damage`, `attackStat`); enemies get `damage`, `attackStat`, `abilities`, `abilityChance`, `targeting`, reactions, triggers.
+- [x] **CB-03 UI.** Fight panel on player/DM screens (target picker with hit % when odds are shown), TV display enemy health bars, editor: Abilities tab, fight editor on encounter entries (visual enemy list, outcomes), combat fields on items/enemies/classes/tags, Settings → Combat. Validation: unknown abilities, fight outcomes to missing scenes, fights without outcomes/enemies/health. Starter pack and showcase updated.
+- Also fixed: encounters now close when a choice leads to a regular scene instead of "return to the path"; library forms crashed when opened (missing logic context).
+
 ## Later (not planned in detail; ask Kaden before starting)
 
 > For a group in one room or on a call, the DM view + display window covers multiplayer. Only build LAN multiplayer if players want their own devices.
 
 - **M-01..M-05 LAN multiplayer** (see `server/README.md`): M-01 server serves dist + ws; M-02 rooms & join codes; M-03 roles, character claiming, `canPerform` ownership; M-04 client sync (dispatch → server, apply broadcast state, reconnect); M-05 party-wide decision rule (vote vs leader: **open question**).
 - **Online hosting** (WebRTC with DM's browser as host, or Supabase/Firebase).
-- **Real combat system** behind `resolution: 'combat'` (`CombatResolver` interface).
 - **Rich text:** markdown, images (stored as data URLs or uploaded assets), conditional text variants.
 - **Player character creation** from classes when `allowPlayerCharacterCreation` is on.
 - **Share by URL** (lz-string compressed adventure in the hash for small adventures).

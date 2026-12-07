@@ -22,3 +22,4 @@ import { effectiveStat } from './state'
 export function effectiveStatOf(adventure: Adventure, run: RunState, characterId: string, statId: string): number {
   return effectiveStat({ idx: indexAdventure(adventure), state: run, rng: _rng(0), actor: 'view', actionType: 'view' }, characterId, statId)
 }
+export { getCombatView, type CombatView, type HeroCombatView, type CombatantView } from './combat'

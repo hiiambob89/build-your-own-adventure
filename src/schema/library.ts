@@ -4,11 +4,11 @@
  */
 import { z } from 'zod'
 import type { Adventure } from './adventure'
-import { CharacterDef, ClassDef, CurrencyDef, EncounterPool, EnemyDef, ItemDef, LoreEntry, ShopDef, StatDef, TagDef } from './content'
+import { AbilityDef, CharacterDef, ClassDef, CurrencyDef, EncounterPool, EnemyDef, ItemDef, LoreEntry, ShopDef, StatDef, TagDef } from './content'
 
 export const LIBRARY_SCHEMA_VERSION = 1
 
-export const LIBRARY_SECTIONS = ['stats', 'tags', 'classes', 'characters', 'items', 'enemies', 'pools', 'currencies', 'lore', 'shops'] as const
+export const LIBRARY_SECTIONS = ['stats', 'tags', 'classes', 'characters', 'abilities', 'items', 'enemies', 'pools', 'currencies', 'lore', 'shops'] as const
 export type LibrarySection = (typeof LIBRARY_SECTIONS)[number]
 
 export const Library = z.object({
@@ -20,6 +20,7 @@ export const Library = z.object({
   tags: z.array(TagDef).optional(),
   classes: z.array(ClassDef).optional(),
   characters: z.array(CharacterDef).optional(),
+  abilities: z.array(AbilityDef).optional(),
   items: z.array(ItemDef).optional(),
   enemies: z.array(EnemyDef).optional(),
   pools: z.array(EncounterPool).optional(),

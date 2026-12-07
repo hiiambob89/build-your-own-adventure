@@ -17,7 +17,13 @@
     "defaultChanceMin": 0,
     "defaultChanceMax": 100,
     "reactionDepthLimit": 10,
-    "gameOverNodeId": "game-over"
+    "gameOverNodeId": "game-over",
+    "combat": {
+      "unarmedDamage": {
+        "min": 1,
+        "max": 3
+      }
+    }
   },
   "stats": [
     {
@@ -234,7 +240,10 @@
       ],
       "startingMoney": {
         "gold": 5
-      }
+      },
+      "abilities": [
+        "cleave"
+      ]
     },
     {
       "id": "rogue",
@@ -253,7 +262,10 @@
       "startingItems": [],
       "startingMoney": {
         "gold": 12
-      }
+      },
+      "abilities": [
+        "backstab"
+      ]
     },
     {
       "id": "cleric",
@@ -301,7 +313,10 @@
       ],
       "startingMoney": {
         "gold": 8
-      }
+      },
+      "abilities": [
+        "mend"
+      ]
     }
   ],
   "characters": [
@@ -520,7 +535,11 @@
         "DEX": 5
       },
       "maxHp": 5,
-      "tags": []
+      "tags": [],
+      "damage": {
+        "min": 1,
+        "max": 3
+      }
     },
     {
       "id": "goblin-chief",
@@ -530,7 +549,15 @@
         "DEX": 4
       },
       "maxHp": 12,
-      "tags": []
+      "tags": [],
+      "damage": {
+        "min": 2,
+        "max": 4
+      },
+      "abilities": [
+        "war-cry"
+      ],
+      "targeting": "lowestHp"
     },
     {
       "id": "goblin",
@@ -540,7 +567,11 @@
         "DEX": 4
       },
       "maxHp": 4,
-      "tags": []
+      "tags": [],
+      "damage": {
+        "min": 1,
+        "max": 3
+      }
     }
   ],
   "pools": [
@@ -727,52 +758,58 @@
               "y": 700
             },
             "tags": [],
-            "choices": [
-              {
-                "id": "c-chief-win",
-                "label": "(Combat stub) You win",
-                "resolution": {
-                  "type": "goto",
-                  "to": "$return"
+            "choices": []
+          },
+          "combat": {
+            "intro": "The chief raises his axe. Fight!",
+            "victory": {
+              "to": "$return",
+              "text": "The chief falls. His purse jingles.",
+              "effects": [
+                {
+                  "type": "removeTag",
+                  "target": "game",
+                  "tagId": "fled-goblin-chief"
                 },
-                "effects": [
+                {
+                  "type": "giveMoney",
+                  "target": "initiator",
+                  "currencyId": "gold",
+                  "amount": 10
+                }
+              ]
+            },
+            "defeat": {
+              "to": "$return",
+              "text": "You come to on the road, bruised and lighter. The goblins took some gold.",
+              "effects": [
+                {
+                  "type": "takeMoney",
+                  "target": "initiator",
+                  "currencyId": "gold",
+                  "amount": 5
+                }
+              ]
+            },
+            "flee": {
+              "chance": {
+                "base": 40,
+                "modifiers": [
                   {
-                    "type": "removeTag",
-                    "target": "game",
-                    "tagId": "fled-goblin-chief"
-                  },
-                  {
-                    "type": "giveMoney",
-                    "target": "initiator",
-                    "currencyId": "gold",
-                    "amount": 10
+                    "type": "perStatPoint",
+                    "target": "self",
+                    "statId": "DEX",
+                    "perPoint": 5,
+                    "above": 3,
+                    "label": "Dexterity"
                   }
                 ]
               },
-              {
-                "id": "c-chief-lose",
-                "label": "(Combat stub) You lose",
-                "resolution": {
-                  "type": "goto",
-                  "to": "$return"
-                },
-                "effects": [
-                  {
-                    "type": "damage",
-                    "target": {
-                      "type": "select",
-                      "pick": "all",
-                      "from": "encounter"
-                    },
-                    "amount": {
-                      "type": "percentOf",
-                      "of": "currentHp",
-                      "value": 50
-                    }
-                  }
-                ]
+              "outcome": {
+                "to": "$return",
+                "text": "You scramble away into the trees."
               }
-            ]
+            }
           }
         },
         {
@@ -1962,6 +1999,57 @@
         }
       ],
       "buybackRate": 0.5
+    }
+  ],
+  "abilities": [
+    {
+      "id": "cleave",
+      "name": "Cleave",
+      "description": "Swing at every enemy (once per fight).",
+      "target": "allEnemies",
+      "damage": {
+        "min": 2,
+        "max": 3
+      },
+      "usesPerCombat": 1
+    },
+    {
+      "id": "backstab",
+      "name": "Backstab",
+      "description": "A precise strike with Dexterity for big damage (twice per fight).",
+      "target": "enemy",
+      "stat": "DEX",
+      "damage": {
+        "min": 3,
+        "max": 6
+      },
+      "usesPerCombat": 2
+    },
+    {
+      "id": "mend",
+      "name": "Mend",
+      "description": "Heal an ally for 4 (twice per fight).",
+      "target": "ally",
+      "effects": [
+        {
+          "type": "heal",
+          "target": {
+            "type": "ref",
+            "name": "target"
+          },
+          "amount": 4
+        }
+      ],
+      "usesPerCombat": 2
+    },
+    {
+      "id": "war-cry",
+      "name": "War Cry",
+      "description": "The chief bellows and every hero takes 1 damage (once per fight).",
+      "target": "allEnemies",
+      "roll": "none",
+      "damage": 1,
+      "usesPerCombat": 1
     }
   ]
 }

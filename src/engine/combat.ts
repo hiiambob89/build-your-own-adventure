@@ -9,9 +9,10 @@
  * - The fight ends from afterSettle (checkCombat): victory, defeat (full wipe; heroes wake at 1 HP),
  *   or flee. The chosen Outcome's effects run, then the group goes to outcome.to.
  */
-import type { AbilityDef, Amount, CombatSpec, Effect, EncounterEntry, ExecFrame, Outcome } from '../schema'
+import type { AbilityDef, Adventure, Amount, RunState, CombatSpec, Effect, EncounterEntry, ExecFrame, Outcome } from '../schema'
 import { evalAmount } from './amounts'
-import { log, type EngineContext } from './context'
+import { indexAdventure, log, type EngineContext } from './context'
+import { createRng } from './rng'
 import { emit } from './events'
 import { childFrame, pushAfter, type Step } from './interpreter'
 import { rollChance } from './odds'
@@ -42,7 +43,11 @@ export function combatSpecOf(ctx: EngineContext, entryId: string): { entry: Enco
 
 export const isEnemy = (ctx: EngineContext, id: string) => !!ctx.state.characters[id]?.enemy
 export const livingEnemies = (ctx: EngineContext) => (ctx.state.combat?.enemyIds ?? []).filter((id) => ctx.state.characters[id] && !isDead(ctx, id))
-export const livingHeroes = (ctx: EngineContext) => (ctx.state.combat?.heroIds ?? []).filter((id) => ctx.state.characters[id] && !isDead(ctx, id))
+export const livingHeroes = (ctx: EngineContext) => {
+  const cb = ctx.state.combat
+  const here = ctx.state.groups.find((g) => g.id === cb?.groupId)?.characterIds ?? []
+  return (cb?.heroIds ?? []).filter((id) => ctx.state.characters[id] && here.includes(id) && !isDead(ctx, id))
+}
 
 // ---------------------------------------------------------------------------
 // Start
@@ -159,6 +164,8 @@ const name = (ctx: EngineContext, id: string) => ctx.state.characters[id]?.name 
 function actionFrames(ctx: EngineContext, userId: string, targets: string[], ability?: AbilityDef): ExecFrame[] {
   const base: ExecFrame = { effects: [], index: 0, bindings: {}, context: { reactionDepth: 0, selfId: userId, sourceIds: [userId], label: `Combat: ${name(ctx, userId)}` } }
   const frames: ExecFrame[] = []
+  if (ability && (ability.roll ?? (ability.target === 'enemy' || ability.target === 'allEnemies' ? 'attack' : 'none')) === 'none')
+    log(ctx, { kind: 'effect', message: `${name(ctx, userId)}: ${ability.name}${targets.length === 1 && targets[0] === userId ? '' : ` → ${targets.map((t) => name(ctx, t)).join(', ')}`}` })
   for (const t of targets) {
     const hostile = ability ? ability.target === 'enemy' || ability.target === 'allEnemies' : true
     const roll = ability ? (ability.roll ?? (hostile ? 'attack' : 'none')) : 'attack'
@@ -168,10 +175,9 @@ function actionFrames(ctx: EngineContext, userId: string, targets: string[], abi
     const dmg = ability ? ability.damage : atk!.damage
     if (dmg !== undefined) onHit.push(damageFx(ctx, t, dmg, userId))
     if (ability?.effects?.length) onHit.push(...ability.effects)
-    const onMiss: Effect[] = ability?.missEffects?.length ? [...ability.missEffects] : [{ type: 'message', text: `${label}: miss.` }]
+    const onMiss: Effect[] = ability?.missEffects?.length ? [...ability.missEffects] : [] // the roll line already says it failed
     let fx: Effect[]
     if (roll === 'none') {
-      if (ability) log(ctx, { kind: 'effect', message: label })
       fx = onHit
     } else {
       const chance = roll === 'custom' && ability?.chance ? ability.chance : { base: hitChance(ctx, userId, t, ability?.stat ?? atk?.stat) }
@@ -336,6 +342,7 @@ export function endRound(ctx: EngineContext, frame: ExecFrame): Step {
 export function checkCombat(ctx: EngineContext): boolean {
   const cb = ctx.state.combat
   if (!cb) return false
+  if (!ctx.state.groups.some((g) => g.id === cb.groupId)) return cleanup(ctx), false // the fighting group merged away
   if (!livingEnemies(ctx).length) return endCombat(ctx, 'victory'), true
   if (!livingHeroes(ctx).length) {
     const spec = combatSpecOf(ctx, cb.entryId)?.spec
@@ -348,6 +355,15 @@ export function checkCombat(ctx: EngineContext): boolean {
     return true
   }
   return false
+}
+
+/** The fighting group left the fight's scene some other way (DM jump, teleport): drop the fight. */
+export function abandonCombat(ctx: EngineContext, groupId: string, nodeId: string): void {
+  const cb = ctx.state.combat
+  if (!cb || cb.groupId !== groupId) return
+  if (ctx.idx.entries.get(cb.entryId)?.entry.node.id === nodeId) return
+  log(ctx, { kind: 'system', message: 'The fight is left behind.' })
+  cleanup(ctx)
 }
 
 function cleanup(ctx: EngineContext) {
@@ -400,4 +416,64 @@ export function endCombat(ctx: EngineContext, kind: 'victory' | 'defeat' | 'flee
     bindings: {},
     context: { reactionDepth: 0, label: `Fight: ${kind}`, sourceIds: heroes },
   })
+}
+
+// ---------------------------------------------------------------------------
+// View (for the play screens)
+// ---------------------------------------------------------------------------
+
+export interface CombatantView {
+  id: string
+  name: string
+  hp?: { current: number; max: number }
+  tags: { id: string; name: string; value?: number }[]
+  dead: boolean
+}
+export interface HeroCombatView extends CombatantView {
+  acted: boolean
+  defending: boolean
+  attack: { with?: string; chance: Record<string, number> } // enemy id -> % to hit
+  abilities: { id: string; name: string; description?: string; target: AbilityDef['target']; usesLeft?: number; chance?: Record<string, number> }[]
+  items: { id: string; name: string; qty: number }[]
+}
+export interface CombatView {
+  round: number
+  phase: 'heroes' | 'enemies'
+  heroes: HeroCombatView[]
+  enemies: CombatantView[]
+  canFlee: boolean
+}
+
+export function getCombatView(adventure: Adventure, state: RunState): CombatView | undefined {
+  if (!state.combat) return undefined
+  const scratch = structuredClone(state)
+  const ctx: EngineContext = { idx: indexAdventure(adventure), state: scratch, rng: createRng(scratch.rng.state), actor: 'view', actionType: 'view' }
+  const cb = scratch.combat!
+  const tagsOf = (id: string) =>
+    scratch.characters[id].tags
+      .filter((t) => t.tagId !== SYSTEM_TAGS.dead && t.tagId !== SYSTEM_TAGS.ghost)
+      .map((t) => ({ id: t.tagId, name: ctx.idx.tags.get(t.tagId)?.name ?? t.tagId, value: t.value }))
+  const base = (id: string): CombatantView => ({ id, name: name(ctx, id), hp: scratch.characters[id].hp, tags: tagsOf(id), dead: isDead(ctx, id) })
+  const foes = livingEnemies(ctx)
+  const chances = (id: string, stat?: string) => Object.fromEntries(foes.map((f) => [f, hitChance(ctx, id, f, stat)]))
+  const heroes = cb.heroIds
+    .filter((id) => scratch.characters[id])
+    .map((id): HeroCombatView => {
+      const atk = basicAttack(ctx, id)
+      return {
+        ...base(id),
+        acted: cb.acted.includes(id),
+        defending: cb.defending.includes(id),
+        attack: { with: atk.with, chance: chances(id, atk.stat) },
+        abilities: abilitiesOf(ctx, id).map((a) => {
+          const hostile = a.target === 'enemy' || a.target === 'allEnemies'
+          const roll = a.roll ?? (hostile ? 'attack' : 'none')
+          return { id: a.id, name: a.name, description: a.description, target: a.target, usesLeft: usesLeft(ctx, id, a), chance: roll === 'attack' ? chances(id, a.stat) : undefined }
+        }),
+        items: Object.entries(inventoryOf(ctx, id))
+          .filter(([itemId, q]) => q > 0 && !!ctx.idx.items.get(itemId)?.onUse?.length)
+          .map(([itemId, qty]) => ({ id: itemId, name: ctx.idx.items.get(itemId)!.name, qty })),
+      }
+    })
+  return { round: cb.round, phase: cb.phase, heroes, enemies: cb.enemyIds.filter((id) => scratch.characters[id]).map(base), canFlee: !!combatSpecOf(ctx, cb.entryId)?.spec.flee }
 }

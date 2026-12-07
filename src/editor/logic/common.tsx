@@ -50,7 +50,7 @@ export function namesFor(a: Adventure): NameLookup {
   }
 }
 
-export type PickKind = 'stat' | 'tag' | 'item' | 'class' | 'character' | 'node' | 'pool' | 'entry' | 'lore' | 'currency' | 'enemy'
+export type PickKind = 'stat' | 'tag' | 'item' | 'class' | 'character' | 'node' | 'pool' | 'entry' | 'lore' | 'currency' | 'enemy' | 'ability'
 
 export function optionsFor(a: Adventure, kind: PickKind, filter?: (x: { id: string }) => boolean): { id: string; label: string }[] {
   const pick = <T extends { id: string }>(xs: T[], label: (x: T) => string) => xs.filter((x) => !filter || filter(x)).map((x) => ({ id: x.id, label: label(x) }))
@@ -77,6 +77,8 @@ export function optionsFor(a: Adventure, kind: PickKind, filter?: (x: { id: stri
       return pick(a.currencies ?? [], (x) => x.name)
     case 'enemy':
       return pick(a.enemies, (x) => x.name)
+    case 'ability':
+      return pick(a.abilities ?? [], (x) => x.name)
   }
 }
 

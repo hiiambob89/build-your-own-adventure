@@ -6,6 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { RunState as RunStateSchema, type Action, type Adventure, type RunState } from '../schema'
 import { applyAction } from './applyAction'
+import { getCombatView } from './combat'
 import { getChoiceViews } from './choices'
 import { createRun } from './createRun'
 import { placementsHere } from './lore'
@@ -22,7 +23,12 @@ function invariants(adv: Adventure, s: RunState): string[] {
   if (!s.groups.some((g) => g.id === s.activeGroupId)) bad.push('active group missing')
   const members = s.groups.flatMap((g) => g.characterIds)
   if (new Set(members).size !== members.length) bad.push('a character is in two groups')
-  for (const id of Object.keys(s.characters)) if (!members.includes(id)) bad.push(`character ${id} in no group`)
+  for (const [id, c] of Object.entries(s.characters)) {
+    if (c.enemy) {
+      if (!s.combat?.enemyIds.includes(id)) bad.push(`enemy ${id} outside a fight`)
+    } else if (!members.includes(id)) bad.push(`character ${id} in no group`)
+  }
+  if (s.combat && !s.groups.some((g) => g.id === s.combat!.groupId)) bad.push('fight for a missing group')
   for (const c of Object.values(s.characters)) {
     if (c.hp && (c.hp.current < 0 || c.hp.current > c.hp.max)) bad.push(`${c.id} hp out of range ${c.hp.current}/${c.hp.max}`)
     for (const [k, q] of Object.entries(c.items)) if (q <= 0) bad.push(`${c.id} has ${q}× ${k}`)
@@ -43,6 +49,19 @@ function randomAction(adv: Adventure, s: RunState, rng: ReturnType<typeof create
     return { type: 'provideInput', resumeToken: p.resumeToken, characterIds: rng.shuffle(p.candidates).slice(0, Math.max(1, n)) }
   }
   const opts: (() => Action | undefined)[] = []
+  const cv = getCombatView(adv, s)
+  if (cv) {
+    for (const h of cv.heroes.filter((x) => !x.dead && !x.acted)) {
+      const foes = cv.enemies.filter((e) => !e.dead).map((e) => e.id)
+      const friends = cv.heroes.filter((e) => !e.dead).map((e) => e.id)
+      if (foes.length) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'attack', targetIds: [rng.pick(foes)] }))
+      for (const a of h.abilities) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'ability', abilityId: a.id, targetIds: [rng.pick(a.target === 'ally' ? friends : foes.length ? foes : friends)] }))
+      opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'defend' }))
+      if (cv.canFlee) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'flee' }))
+      for (const it of h.items) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'item', itemId: it.id }))
+    }
+    if (dm) opts.push(() => ({ type: 'combatEndTurn' }))
+  }
   const views = getChoiceViews(adv, s).filter((v) => v.enabled)
   const group = s.groups.find((g) => g.id === s.activeGroupId)!
   const chars = group.characterIds
@@ -115,6 +134,21 @@ function play(adv: Adventure, seed: number, steps: number, dm: boolean) {
 describe('fuzz: random play never breaks the state', () => {
   it('showcase, normal mode, 150 runs', () => {
     for (let seed = 1; seed <= 150; seed++) play(showcase(), seed, 80, false)
+  })
+  it('fights: the chief always eligible, 120 runs; fights start, end and leave no enemies behind', () => {
+    const adv = showcase()
+    const chief = adv.pools[0].entries.find((e) => e.id === 'e-chief')!
+    chief.eligibleIf = undefined
+    chief.unique = false
+    let started = 0
+    let ended = 0
+    for (let seed = 1; seed <= 120; seed++) {
+      const { state, actions } = play(adv, seed, 120, seed % 2 === 0)
+      if (actions.some((a) => a.type === 'combatAct')) started++
+      if (state.log.some((l) => /Victory!|escapes!|overwhelmed/.test(l.message))) ended++
+    }
+    expect(started).toBeGreaterThan(20)
+    expect(ended).toBeGreaterThan(10)
   })
   it('showcase, DM mode with overrides and jumps, 150 runs', () => {
     for (let seed = 1; seed <= 150; seed++) play(showcase(), seed, 80, true)

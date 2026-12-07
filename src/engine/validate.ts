@@ -123,10 +123,22 @@ export function buildGraph(adv: Adventure): Graph {
       }
     }
   }
+  // fight outcomes are exits of the encounter node
+  const fightOuts = new Map<string, { to: string; effects?: Effect[] }[]>()
+  for (const p of adv.pools)
+    for (const e of p.entries) {
+      if (e.resolution !== 'combat' || !e.combat) continue
+      const outs = [e.combat.victory, e.combat.defeat, e.combat.flee?.outcome].filter((o): o is NonNullable<typeof o> => !!o)
+      fightOuts.set(e.node.id, outs)
+      for (const o of outs) {
+        if (o.to !== '$stay' && o.to !== '$return') add(e.node.id, o.to)
+        linkExits(e.node.id, chainExits(o.effects))
+      }
+    }
   // '$return' from an encounter node → every place its pool can return to
   for (const { node, entry } of all) {
     if (!entry) continue
-    const usesReturn = node.choices.some((ch) => {
+    const usesReturn = (fightOuts.get(node.id) ?? []).some((o) => o.to === '$return') || node.choices.some((ch) => {
       const r = ch.resolution
       const outs = r.type === 'goto' ? [{ to: r.to }] : r.type === 'check' ? [r.success, r.failure] : r.outcomes
       return outs.some((o) => o.to === '$return') || ch.gateFailOutcome?.to === '$return'
@@ -265,7 +277,8 @@ export function validateAdventure(adv: Adventure): Problem[] {
     const exits = chainExits([...(node.onEnter ?? []), ...(node.beats ?? []).flatMap((b) => b.effects ?? [])])
     const beats = node.beats?.length ?? 0
     const usable = node.choices.filter((c) => (c.fromBeat ?? beats) <= beats)
-    if (usable.length === 0 && exits.nodes.length === 0) {
+    const isFight = adv.pools.some((p) => p.entries.some((e) => e.node.id === node.id && e.resolution === 'combat' && e.combat))
+    if (usable.length === 0 && exits.nodes.length === 0 && !isFight) {
       deadEnds.add(node.id)
       push({ severity: 'error', code: 'deadEnd', message: `"${node.title}" has no way forward (no choices and it isn't an ending).`, nodeId: node.id })
     }

@@ -19,7 +19,7 @@ export type Selection =
   | { kind: 'folder'; id: string }
   | undefined
 
-export const LIBRARY_TABS = ['stats', 'tags', 'classes', 'characters', 'items', 'enemies', 'pools', 'lore', 'currencies', 'shops', 'scatter', 'triggers'] as const
+export const LIBRARY_TABS = ['stats', 'tags', 'classes', 'characters', 'abilities', 'items', 'enemies', 'pools', 'lore', 'currencies', 'shops', 'scatter', 'triggers'] as const
 export type LibraryTab = (typeof LIBRARY_TABS)[number]
 
 export type Folder = NonNullable<NonNullable<Adventure['editor']>['folders']>[number]

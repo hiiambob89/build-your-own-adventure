@@ -54,7 +54,7 @@ describe('combat', () => {
     d.dm({ type: 'dmForceRoll', override: { type: 'failure' } })
     d.act({ type: 'combatAct', actorId: 'mira', act: 'attack', targetIds: ['wolf#2'] })
     expect(d.state.characters['wolf#2'].hp!.current).toBe(5)
-    expect(d.state.log.some((l) => /miss/.test(l.message))).toBe(true)
+    expect(d.state.log.some((l) => /Mira attacks Wolf 2/.test(l.message))).toBe(true)
   })
 
   it('a hero acts once per round; after everyone acts the enemies go and round 2 starts', () => {

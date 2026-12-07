@@ -138,3 +138,39 @@ test('nested folders: folder inside a folder, collapse the outer one', async ({ 
   await expect(page.locator('.folder.collapsed')).toContainText('3 scenes')
   expect(errors).toEqual([])
 })
+
+test('combat: DM forces the goblin chief, heroes fight, the TV shows enemy health', async ({ page, context }) => {
+  const errors = watchErrors(page)
+  await page.getByRole('button', { name: 'Run as DM' }).first().click()
+  await page.getByLabel('Force encounter').selectOption('e-chief')
+  const tv = await context.newPage()
+  await tv.goto('/#/display')
+  await page.bringToFront()
+  await page.getByRole('button', { name: 'Take the forest road' }).click()
+  const fight = page.getByLabel('Fight')
+  await expect(fight).toBeVisible()
+  await expect(fight).toContainText('Round 1')
+  await expect(tv.locator('.d-foe').first()).toBeVisible()
+  // first hero attacks the chief
+  await fight.getByRole('button', { name: '⚔ Attack' }).first().click()
+  await page.getByRole('group', { name: 'Pick a target' }).getByRole('button', { name: /Goblin Chief/ }).click()
+  await page.screenshot({ path: 'test-results/combat.png' })
+  // the DM ends the turn: enemies act, round 2 begins
+  await fight.getByRole('button', { name: 'End heroes’ turn' }).click()
+  await expect(fight).toContainText(/Round 2|Victory|escapes/)
+  await tv.screenshot({ path: 'test-results/combat-tv.png' })
+  expect(errors).toEqual([])
+})
+
+test('editor: every library form opens without errors', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.getByRole('button', { name: 'Edit' }).first().click()
+  const nav = page.getByRole('navigation', { name: 'Library' })
+  for (const tab of ['Stats', 'Tags', 'Classes', 'Characters', 'Abilities', 'Items', 'Enemies', 'Encounter pools', 'Lore', 'Currencies', 'Shops', 'Scatter']) {
+    await nav.getByRole('button', { name: new RegExp(`^${tab}`) }).click()
+    const rows = page.locator('.editor-right .row-item')
+    const n = Math.min(await rows.count(), 3)
+    for (let i = 0; i < n; i++) await rows.nth(i).click()
+    expect(errors, `while opening ${tab}`).toEqual([])
+  }
+})

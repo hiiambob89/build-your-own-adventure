@@ -43,6 +43,15 @@ export function SettingsPanel({ adventure }: { adventure: Adventure }) {
         onChange={(v) => v && set({ defaultGateDisplay: v })}
       />
       <NumberField label="Reaction/trigger depth limit" value={s.reactionDepthLimit} min={1} onChange={(v) => set({ reactionDepthLimit: v ?? 10 })} />
+      <h3>Combat</h3>
+      <p className="hint">Hit chance = base + (attacker's attack stat − target's defense stat) × per point, kept between min and max.</p>
+      <NumberField label="Base hit chance %" value={s.combat?.baseHitChance} placeholder="60" min={0} max={100} onChange={(v) => set({ combat: { ...s.combat, baseHitChance: v } })} />
+      <NumberField label="% per stat point" value={s.combat?.perStatPoint} placeholder="5" onChange={(v) => set({ combat: { ...s.combat, perStatPoint: v } })} />
+      <NumberField label="Min hit chance %" value={s.combat?.minChance} placeholder="5" min={0} max={100} onChange={(v) => set({ combat: { ...s.combat, minChance: v } })} />
+      <NumberField label="Max hit chance %" value={s.combat?.maxChance} placeholder="95" min={0} max={100} onChange={(v) => set({ combat: { ...s.combat, maxChance: v } })} />
+      <SelectField label="Attack stat" value={s.combat?.attackStat ?? ''} options={[{ value: '', label: `(first stat${adventure.stats[0] ? `: ${adventure.stats[0].name}` : ''})` }, ...adventure.stats.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => set({ combat: { ...s.combat, attackStat: v || undefined } })} />
+      <SelectField label="Defense stat" value={s.combat?.defenseStat ?? ''} options={[{ value: '', label: `(second stat${adventure.stats[1] ? `: ${adventure.stats[1].name}` : ''})` }, ...adventure.stats.map((x) => ({ value: x.id, label: x.name }))]} onChange={(v) => set({ combat: { ...s.combat, defenseStat: v || undefined } })} />
+      <p className="hint">Unarmed damage is 1–2 and enemy damage 1–3 unless an item or enemy says otherwise (set per item/enemy in the library).</p>
       <LibraryFiles adventure={adventure} />
     </div>
   )
