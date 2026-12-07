@@ -112,3 +112,5 @@
 .search-modal { width: min(560px, 92vw); }
 .row-item.active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .banner.warn { position: absolute; top: 96px; left: 12px; right: 12px; z-index: 6; background: #fef3c7; border: 1px solid #f59e0b; color: #78350f; padding: 6px 10px; border-radius: 8px; font-size: 13px; }
+.editor-toolbar .saved:empty { display: none; }
+.editor-toolbar .btn.ghost { background: var(--panel); }

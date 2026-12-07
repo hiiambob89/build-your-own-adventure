@@ -1,0 +1,119 @@
+/*
+ * Parchment theme (default): the editor canvas is an old map, scenes are paper notes pinned on it,
+ * the play screens are parchment pages. Toggle "Plain" in the header to get the neutral UI.
+ * Everything is CSS gradients (no image assets), scoped under [data-theme='parchment'].
+ */
+:root[data-theme='parchment'] {
+  color-scheme: light;
+  --bg: #e7d8b8;
+  --panel: #f5ecd7;
+  --fg: #2a1f14;
+  --muted: #76654f;
+  --border: #c9b48d;
+  --accent: #8a2f1c;
+  --accent-fg: #fff7e8;
+  --ok: #3f7d2a;
+  --danger: #a3261b;
+  --encounter: #a8620f;
+  --node-start: #3f7d2a;
+  --node-story: #6b5640;
+  --node-encounter: #b5701a;
+  --node-ending-victory: #b38512;
+  --node-ending-defeat: #a3261b;
+  --node-ending-neutral: #6f6658;
+  --ink: #3b2a1a;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+}
+
+/* paper everywhere: warm base, faint fibres, darker edges */
+[data-theme='parchment'] body {
+  background:
+    radial-gradient(ellipse at center, transparent 55%, rgb(110 75 35 / 0.22) 100%),
+    repeating-linear-gradient(17deg, rgb(120 90 50 / 0.025) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(-23deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 9px),
+    var(--bg);
+  background-attachment: fixed;
+}
+[data-theme='parchment'] #root { background: transparent; }
+[data-theme='parchment'] h1,
+[data-theme='parchment'] h2,
+[data-theme='parchment'] .brand,
+[data-theme='parchment'] .scene h1,
+[data-theme='parchment'] .snode-title { font-family: var(--serif); }
+[data-theme='parchment'] .app-header { background: rgb(245 236 215 / 0.85); border-bottom: 1px solid var(--border); box-shadow: 0 1px 0 rgb(255 255 255 / 0.5) inset; }
+[data-theme='parchment'] .brand { letter-spacing: 0.02em; }
+
+/* cards / panels look like sheets of paper */
+[data-theme='parchment'] .card,
+[data-theme='parchment'] .modal,
+[data-theme='parchment'] .editor-right,
+[data-theme='parchment'] .editor-left {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.35), transparent 40%),
+    var(--panel);
+  box-shadow: 0 1px 2px rgb(60 40 20 / 0.12), 0 6px 18px -8px rgb(60 40 20 / 0.35);
+}
+[data-theme='parchment'] .card { border-color: var(--border); border-radius: 4px; }
+[data-theme='parchment'] .btn { background: #faf3e2; border-color: var(--border); }
+[data-theme='parchment'] .btn.primary { background: var(--accent); border-color: #6e2416; color: var(--accent-fg); }
+[data-theme='parchment'] .btn.choice { font-family: var(--serif); font-size: 17px; }
+[data-theme='parchment'] input,
+[data-theme='parchment'] textarea,
+[data-theme='parchment'] select { background: #fbf6ea; border-color: var(--border); color: var(--fg); }
+
+/* the editor canvas is a map */
+[data-theme='parchment'] .editor-center .react-flow {
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent 40%, rgb(95 62 25 / 0.28) 100%),
+    radial-gradient(circle at 18% 22%, rgb(150 105 50 / 0.10) 0 9%, transparent 22%),
+    radial-gradient(circle at 78% 70%, rgb(150 105 50 / 0.09) 0 7%, transparent 18%),
+    repeating-linear-gradient(0deg, rgb(110 80 40 / 0.07) 0 1px, transparent 1px 96px),
+    repeating-linear-gradient(90deg, rgb(110 80 40 / 0.07) 0 1px, transparent 1px 96px),
+    #dcc69c;
+}
+[data-theme='parchment'] .react-flow__background { opacity: 0.35; }
+[data-theme='parchment'] .react-flow__edge-path { stroke: var(--ink); stroke-opacity: 0.75; }
+[data-theme='parchment'] .react-flow__edge-text { font-family: var(--serif); font-style: italic; fill: var(--ink); }
+[data-theme='parchment'] .react-flow__edge-textbg { fill: #e9d8b0; }
+[data-theme='parchment'] .react-flow__minimap { background: #efe2c4; border: 1px solid var(--border); }
+[data-theme='parchment'] .react-flow__controls button { background: #f5ecd7; border-color: var(--border); color: var(--ink); }
+
+/* scenes are worn notes: cream paper, soft shadow, a coloured wax strip on top instead of a border */
+[data-theme='parchment'] .snode {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.5), transparent 30%),
+    repeating-linear-gradient(0deg, transparent 0 17px, rgb(120 90 50 / 0.06) 17px 18px),
+    #f8f0dc;
+  border: 1px solid #cdb68a;
+  border-top: 5px solid var(--node-story);
+  border-radius: 2px 2px 3px 3px;
+  box-shadow: 0 2px 3px rgb(60 40 20 / 0.18), 0 10px 18px -10px rgb(60 40 20 / 0.5);
+}
+[data-theme='parchment'] .snode.start { border-top-color: var(--node-start); }
+[data-theme='parchment'] .snode.encounter { border-style: dashed; border-top-style: solid; border-top-color: var(--node-encounter); background-color: #f6ead0; }
+[data-theme='parchment'] .snode.ending.victory { border-top-color: var(--node-ending-victory); }
+[data-theme='parchment'] .snode.ending.defeat { border-top-color: var(--node-ending-defeat); }
+[data-theme='parchment'] .snode.selected { box-shadow: 0 0 0 3px rgb(138 47 28 / 0.45), 0 10px 18px -10px rgb(60 40 20 / 0.5); }
+[data-theme='parchment'] .snode-choices { border-top-color: #dcc8a0; font-family: var(--serif); }
+[data-theme='parchment'] .folder { border-color: rgb(80 55 30 / 0.45) !important; background: rgb(120 85 40 / 0.07) !important; }
+[data-theme='parchment'] .folder-label { font-family: var(--serif); }
+[data-theme='parchment'] .folder.collapsed { background: #f3e6c8 !important; }
+
+/* play screen: book-like reading */
+[data-theme='parchment'] .scene-title { font-size: 2em; }
+[data-theme='parchment'] .play .slide,
+[data-theme='parchment'] .play .slide,
+[data-theme='parchment'] .narration { font-family: var(--serif); font-size: 1.08em; line-height: 1.6; }
+[data-theme='parchment'] .chip { background: #faf3e2; }
+[data-theme='parchment'] .bar,
+[data-theme='parchment'] .hp-bar { filter: saturate(0.8); }
+
+/* TV display: candle-lit parchment-on-dark, extra contrast */
+[data-theme='parchment'] .display {
+  background:
+    radial-gradient(ellipse at 50% 35%, rgb(90 60 25 / 0.35), transparent 65%),
+    radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.6) 100%),
+    #120e0a;
+}
+[data-theme='parchment'] .display h1 { font-family: var(--serif); color: #f3dfb0; }
+[data-theme='parchment'] .display .d-slide { font-family: var(--serif); }

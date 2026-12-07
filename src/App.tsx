@@ -12,6 +12,7 @@ import { EditorView } from './editor/EditorView'
 import { DisplayView } from './player/display/DisplayView'
 import { PlayScreen } from './player/PlayScreen'
 import { usePlayer } from './player/store'
+import { getPrefs, setPrefs } from './storage'
 
 type Route = 'home' | 'play' | 'dm' | 'display' | 'editor'
 
@@ -53,6 +54,7 @@ export default function App() {
         {link('editor', 'Editor', '#/editor')}
         <span className="spacer" />
         {title && <span className="member-sub">{title}</span>}
+        <ThemeToggle />
       </header>
       {storageError && <div className="error" style={{ padding: '6px 18px' }}>{storageError}</div>}
       {route === 'home' && <Home />}
@@ -60,5 +62,23 @@ export default function App() {
       {route === 'dm' && <PlayScreen dm={true} />}
       {route === 'editor' && <EditorView />}
     </div>
+  )
+}
+
+function ThemeToggle() {
+  const [theme, setTheme] = useState(() => getPrefs().theme ?? 'parchment')
+  return (
+    <button
+      className="btn small ghost"
+      title="Switch between the parchment look and a plain one"
+      onClick={() => {
+        const next = theme === 'parchment' ? 'plain' : 'parchment'
+        setPrefs({ ...getPrefs(), theme: next })
+        document.documentElement.dataset.theme = next
+        setTheme(next)
+      }}
+    >
+      {theme === 'parchment' ? '📜 Parchment' : '▫ Plain'}
+    </button>
   )
 }

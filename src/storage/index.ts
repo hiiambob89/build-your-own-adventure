@@ -30,6 +30,7 @@ export interface SaveMeta {
 }
 export interface Prefs {
   lastAdventureId?: string
+  theme?: 'parchment' | 'plain'
 }
 
 export type StoreResult = { ok: true } | { ok: false; error: string }
