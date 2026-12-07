@@ -13,10 +13,10 @@ import { resolveTarget } from './targets'
 export interface ReactionSource {
   reaction: Reaction
   ownerId: string
-  origin: { kind: 'item'; itemId: string } | { kind: 'tag'; tagId: string } | { kind: 'class'; classId: string }
+  origin: { kind: 'item'; itemId: string } | { kind: 'tag'; tagId: string } | { kind: 'class'; classId: string } | { kind: 'enemy'; enemyId: string }
 }
 
-const ORIGIN_RANK = { item: 0, tag: 1, class: 2 } as const
+const ORIGIN_RANK = { item: 0, tag: 1, class: 2, enemy: 2 } as const
 
 export function reactionsFor(ctx: EngineContext, characterId: string): ReactionSource[] {
   const out: ReactionSource[] = []
@@ -30,6 +30,7 @@ export function reactionsFor(ctx: EngineContext, characterId: string): ReactionS
     for (const r of ctx.idx.tags.get(t.tagId)?.reactions ?? []) out.push({ reaction: r, ownerId: characterId, origin: { kind: 'tag', tagId: t.tagId } })
   }
   if (c.classId) for (const r of ctx.idx.classes.get(c.classId)?.reactions ?? []) out.push({ reaction: r, ownerId: characterId, origin: { kind: 'class', classId: c.classId } })
+  if (c.enemy) for (const r of ctx.idx.enemies.get(c.enemy.enemyId)?.reactions ?? []) out.push({ reaction: r, ownerId: characterId, origin: { kind: 'enemy', enemyId: c.enemy.enemyId } })
   return out
     .map((x, i) => ({ x, i }))
     .sort(
@@ -51,6 +52,7 @@ export function matches(reaction: Reaction, effect: Effect, categories: string[]
 function originName(ctx: EngineContext, src: ReactionSource): string {
   if (src.origin.kind === 'item') return ctx.idx.items.get(src.origin.itemId)?.name ?? src.origin.itemId
   if (src.origin.kind === 'tag') return ctx.idx.tags.get(src.origin.tagId)?.name ?? src.origin.tagId
+  if (src.origin.kind === 'enemy') return ctx.idx.enemies.get(src.origin.enemyId)?.name ?? src.origin.enemyId
   return ctx.idx.classes.get(src.origin.classId)?.name ?? src.origin.classId
 }
 

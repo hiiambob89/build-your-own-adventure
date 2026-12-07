@@ -13,7 +13,7 @@ import type { ExecFrame, Trigger, TriggerEvent } from '../schema'
 import { log, type EngineContext } from './context'
 import { evaluate } from './conditions'
 import { computeChance } from './odds'
-import { activeGroup, characterName, getTags, getTagValue, inventoryOf, partyOrder, removeTag, setTag, type TagHolder } from './state'
+import { activeGroup, characterName, getTags, getTagValue, inventoryOf, removeTag, setTag, type TagHolder, combatantOrder } from './state'
 
 interface Firing {
   trigger: Trigger
@@ -45,8 +45,9 @@ function collect(ctx: EngineContext, event: TriggerEvent, opts: EmitOptions): Fi
     const entry = ctx.idx.entries.get(enc.entryId)?.entry
     if (entry) add(entry.triggers, `entry:${entry.id}`, entry.name, 2, subject)
   }
-  for (const cid of partyOrder(ctx)) {
+  for (const cid of combatantOrder(ctx)) {
     const c = ctx.state.characters[cid]
+    if (c.enemy) add(ctx.idx.enemies.get(c.enemy.enemyId)?.triggers, `enemy:${cid}`, c.name, 3, cid)
     if (c.classId) add(ctx.idx.classes.get(c.classId)?.triggers, `class:${c.classId}:${cid}`, `${c.name}'s class`, 3, cid)
     for (const [itemId, qty] of Object.entries(inventoryOf(ctx, cid))) {
       if (qty > 0) add(ctx.idx.items.get(itemId)?.triggers, `item:${itemId}:${cid}`, `${c.name}'s ${ctx.idx.items.get(itemId)?.name ?? itemId}`, 4, cid)
@@ -104,7 +105,7 @@ export function emit(ctx: EngineContext, event: TriggerEvent, opts: EmitOptions 
 function applyDecay(ctx: EngineContext, event: TriggerEvent): void {
   const decaying = ctx.idx.adventure.tags.filter((t) => t.decay?.on === event)
   if (!decaying.length) return
-  const holders: TagHolder[] = [{ scope: 'game' }, ...partyOrder(ctx).map((id) => ({ scope: 'character' as const, id }))]
+  const holders: TagHolder[] = [{ scope: 'game' }, ...combatantOrder(ctx).map((id) => ({ scope: 'character' as const, id }))]
   for (const def of decaying) {
     for (const h of holders) {
       const v = getTagValue(ctx, h, def.id)

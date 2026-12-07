@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { Id, TagInstance } from './common'
 import { TriggerSchema } from './logic'
 import {
+  AbilityDef,
   CampaignSettings,
   CharacterDef,
   CurrencyDef,
@@ -63,6 +64,7 @@ export const Adventure = z.object({
   lore: z.array(LoreEntry).optional(),
   currencies: z.array(CurrencyDef).optional(),
   shops: z.array(ShopDef).optional(),
+  abilities: z.array(AbilityDef).optional(), // combat abilities
   scatter: z.array(ScatterRule).optional(),
   editor: z
     .object({

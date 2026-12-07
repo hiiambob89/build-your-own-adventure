@@ -9,6 +9,9 @@ import { walkAdventure, walkEffects, type RefKind, type WalkCtx } from './walk'
 
 export type ProblemCode =
   | 'noStart'
+  | 'combatNoSpec'
+  | 'combatNoHealth'
+  | 'combatNoEnemies'
   | 'multipleStarts'
   | 'unreachable'
   | 'cannotFinish'
@@ -201,6 +204,20 @@ export function validateAdventure(adv: Adventure): Problem[] {
   adv.items.forEach((i) => idCheck('item', i.id))
   adv.tags.forEach((t) => idCheck('tag', t.id))
   adv.stats.forEach((s) => idCheck('stat', s.id))
+  ;(adv.abilities ?? []).forEach((a) => idCheck('ability', a.id))
+  adv.enemies.forEach((e) => idCheck('enemy', e.id))
+
+  // ---- combat encounters
+  for (const p of adv.pools)
+    for (const e of p.entries) {
+      if (e.resolution !== 'combat') continue
+      const nodeId = e.node.id
+      if (!e.combat) push({ severity: 'warning', code: 'combatNoSpec', message: `Encounter "${e.name}" is set to combat but has no fight outcomes; the DM picks the result from its choices.`, nodeId })
+      else {
+        if (!adv.settings.healthEnabled) push({ severity: 'warning', code: 'combatNoHealth', message: `Encounter "${e.name}" is a fight, but health is off in Settings, so nobody can be hurt.`, nodeId })
+        if (!(e.enemies ?? []).length) push({ severity: 'warning', code: 'combatNoEnemies', message: `Encounter "${e.name}" is a fight with no enemies; it ends in victory at once.`, nodeId })
+      }
+    }
 
   // ---- start
   const starts = adv.nodes.filter((n) => n.type === 'start')
@@ -289,6 +306,7 @@ export function validateAdventure(adv: Adventure): Problem[] {
     lore: new Set((adv.lore ?? []).map((x) => x.id)),
     currency: new Set((adv.currencies ?? []).map((x) => x.id)),
     shop: new Set((adv.shops ?? []).map((x) => x.id)),
+    ability: new Set((adv.abilities ?? []).map((x) => x.id)),
   } satisfies Record<RefKind, Set<string>>
   const tagDefs = new Map(adv.tags.map((t) => [t.id, t]))
   const health = adv.settings.healthEnabled

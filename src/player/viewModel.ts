@@ -88,6 +88,7 @@ export function buildView(adv: Adventure, run: RunState): PlayView {
   if (beat > 0 && beats[beat - 1]) slides.push(renderForView(adv, run, beats[beat - 1].text))
   const views = run.status === 'playing' ? getChoiceViews(adv, run) : []
   const party: CharacterView[] = Object.values(run.characters)
+    .filter((c) => !c.enemy)
     .sort((a, b) => a.joinOrder - b.joinOrder)
     .map((c) => {
       const tags = c.tags.map((t) => {

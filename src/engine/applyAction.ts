@@ -7,6 +7,7 @@
  * - Never throws for player/author mistakes: logs and returns.
  * - No React/DOM imports anywhere in src/engine.
  */
+import { combatAct, endHeroTurn } from './combat'
 import type { Action, Adventure, RunState, StatePatch } from '../schema'
 import { indexAdventure, log, type EngineContext } from './context'
 import { takeChoice } from './choices'
@@ -110,6 +111,16 @@ export function applyAction(adventure: Adventure, state: RunState, action: Actio
       draft.pendingInput = undefined
       draft.status = 'playing'
       log(ctx, { kind: 'system', message: `Chosen: ${ids.map((i) => draft.characters[i]?.name ?? i).join(', ')}.` })
+      break
+    }
+    case 'combatAct': {
+      const err = combatAct(ctx, action, (cid, itemId) => useItem(ctx, cid, itemId))
+      if (err) log(ctx, { kind: 'system', message: err })
+      break
+    }
+    case 'combatEndTurn': {
+      const err = endHeroTurn(ctx)
+      if (err) log(ctx, { kind: 'system', message: err })
       break
     }
     case 'resolveCombatManually': {

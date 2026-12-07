@@ -76,7 +76,7 @@ export function makeEnv(ctx: EngineContext, scope: Scope, extras: { amount?: num
       }
       if (root === 'party' && field === 'money' && rest[0]) {
         if (ctx.idx.adventure.settings.inventoryMode === 'shared') return ctx.state.sharedMoney?.[rest[0]] ?? 0
-        return Object.values(ctx.state.characters).reduce((a, c) => a + (c.money?.[rest[0]] ?? 0), 0)
+        return Object.values(ctx.state.characters).filter((c) => !c.enemy).reduce((a, c) => a + (c.money?.[rest[0]] ?? 0), 0)
       }
       if ((root === 'group' || root === 'party') && field === 'alive') {
         if (root === 'group') return livingMembers(ctx, activeGroup(ctx).id).length

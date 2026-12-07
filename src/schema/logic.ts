@@ -65,7 +65,7 @@ export type SelectBy =
   | { type: 'itemQty'; itemId: string }
   | { type: 'formula'; formula: string } // evaluated per candidate; `self.*` is the candidate
 
-export type CharacterPool = 'group' | 'party' | 'encounter'
+export type CharacterPool = 'group' | 'party' | 'encounter' | 'enemies' | 'combatants'
 
 export type Target =
   | TargetShorthand
@@ -220,9 +220,11 @@ export type Effect = EffectBase &
     | { type: '__resolveChoice'; choiceId: string }
     | { type: '__enterNode'; target: string; groupId?: string; encounterPoolId?: string; forceEntryId?: string }
     | { type: '__emit'; event: TriggerEvent; subjectId?: string }
+    | { type: '__combatEnemy'; enemyId: string }
+    | { type: '__combatRound' }
   )
 
-export const INTERNAL_EFFECT_TYPES = ['__resolveChoice', '__enterNode', '__emit'] as const
+export const INTERNAL_EFFECT_TYPES = ['__resolveChoice', '__enterNode', '__emit', '__combatEnemy', '__combatRound'] as const
 
 export type EffectType = Effect['type']
 
@@ -315,7 +317,7 @@ export const TargetSchema: z.ZodType<Target> = z.lazy(() =>
     z.object({
       type: z.literal('select'),
       pick: z.enum(['all', 'random', 'first', 'best', 'worst', 'firstDied', 'lastDied', 'firstJoined', 'lastActed']),
-      from: z.enum(['group', 'party', 'encounter']),
+      from: z.enum(['group', 'party', 'encounter', 'enemies', 'combatants']),
       filter: ConditionSchema.optional(),
       by: SelectBySchema.optional(),
       count: z.union([z.number().int().min(1), Range]).optional(),
@@ -324,7 +326,7 @@ export const TargetSchema: z.ZodType<Target> = z.lazy(() =>
     z.object({
       type: z.literal('choose'),
       by: z.enum(['actingPlayer', 'dm', 'dmOrPlayer']),
-      from: z.enum(['group', 'party', 'encounter']),
+      from: z.enum(['group', 'party', 'encounter', 'enemies', 'combatants']),
       filter: ConditionSchema.optional(),
       includeDead: z.boolean().optional(),
       count: z.union([z.number().int().min(1), Range]).optional(),
@@ -505,6 +507,8 @@ export const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
     z.object({ ...effectBase, type: z.literal('__resolveChoice'), choiceId: Id }),
     z.object({ ...effectBase, type: z.literal('__enterNode'), target: z.string(), groupId: optStr, encounterPoolId: optStr, forceEntryId: optStr }),
     z.object({ ...effectBase, type: z.literal('__emit'), event: z.enum(TRIGGER_EVENTS), subjectId: optStr }),
+    z.object({ ...effectBase, type: z.literal('__combatEnemy'), enemyId: Id }),
+    z.object({ ...effectBase, type: z.literal('__combatRound') }),
   ]),
 )
 

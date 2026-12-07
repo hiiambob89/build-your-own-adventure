@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { Id, ItemStack, NodeRef, TagInstance } from './common'
 import {
+  AmountSchema,
   ChanceSchema,
   ConditionSchema,
   EffectSchema,
@@ -18,6 +19,26 @@ const statMap = z.record(z.string(), z.number())
 // Definitions
 // ---------------------------------------------------------------------------
 
+/**
+ * A combat ability (Fireball, Heal, Shield Bash…). Granted by classes, items, tags and enemies.
+ * Resolution: optional hit roll (chance; default = the attack formula vs the target's defense),
+ * then `damage` to each target and `effects` with the binding "target" = that target.
+ */
+export const AbilityDef = z.object({
+  id: Id,
+  name: z.string(),
+  description: optStr,
+  target: z.enum(['enemy', 'ally', 'self', 'allEnemies', 'allAllies']),
+  roll: z.enum(['attack', 'none', 'custom']).optional(), // default: 'attack' for enemy targets, 'none' otherwise
+  chance: ChanceSchema.optional(), // when roll = 'custom'
+  stat: optStr, // attack stat for roll 'attack' (default: settings.combat.attackStat)
+  damage: AmountSchema.optional(),
+  effects: z.array(EffectSchema).optional(), // per target; use {type:'ref', name:'target'} and 'self' (the user)
+  missEffects: z.array(EffectSchema).optional(),
+  usesPerCombat: z.number().int().min(1).optional(),
+})
+export type AbilityDef = z.infer<typeof AbilityDef>
+
 export const TagScope = z.enum(['game', 'character', 'node', 'encounter', 'enemy', 'item'])
 export type TagScope = z.infer<typeof TagScope>
 
@@ -32,6 +53,7 @@ export const TagDef = z.object({
   reactions: z.array(ReactionSchema).optional(),
   triggers: z.array(TriggerSchema).optional(),
   decay: TagDecaySchema.optional(), // countdown: value -= by on event; removed at 0 if removeAtZero
+  abilities: z.array(Id).optional(), // combat abilities granted while the tag is on a character
 })
 export type TagDef = z.infer<typeof TagDef>
 
@@ -56,6 +78,7 @@ export const ClassDef = z.object({
   startingMoney: z.record(z.string(), z.number().int()).optional(),
   reactions: z.array(ReactionSchema).optional(),
   triggers: z.array(TriggerSchema).optional(),
+  abilities: z.array(Id).optional(), // combat abilities
 })
 export type ClassDef = z.infer<typeof ClassDef>
 
@@ -90,6 +113,9 @@ export const ItemDef = z.object({
   onUse: z.array(EffectSchema).optional(),
   readable: z.object({ text: z.string(), loreId: optStr }).optional(), // a note: "Read" shows the text (and adds loreId to the journal)
   value: Price.optional(), // base price for shops
+  damage: AmountSchema.optional(), // a weapon: the basic Attack uses the best carried weapon's damage
+  attackStat: optStr, // stat this weapon attacks with (default settings.combat.attackStat)
+  abilities: z.array(Id).optional(), // combat abilities while carried
   reactions: z.array(ReactionSchema).optional(),
   triggers: z.array(TriggerSchema).optional(),
 })
@@ -160,6 +186,13 @@ export const EnemyDef = z.object({
   stats: statMap,
   maxHp: z.number().int().min(1).optional(),
   tags: z.array(TagInstance),
+  damage: AmountSchema.optional(), // basic attack damage (default 1–3)
+  attackStat: optStr,
+  abilities: z.array(Id).optional(),
+  abilityChance: z.number().min(0).max(100).optional(), // % chance per turn to use an ability instead of attacking (default 30)
+  targeting: z.enum(['random', 'weakest', 'strongest', 'lowestHp']).optional(), // default random
+  reactions: z.array(ReactionSchema).optional(),
+  triggers: z.array(TriggerSchema).optional(),
 })
 export type EnemyDef = z.infer<typeof EnemyDef>
 
@@ -268,6 +301,16 @@ export const EnemyGroup = z.object({
 })
 export type EnemyGroup = z.infer<typeof EnemyGroup>
 
+/** How a 'combat' encounter ends. Each outcome is an Outcome (effects + where to go; usually '$return'). */
+export const CombatSpec = z.object({
+  victory: Outcome,
+  defeat: Outcome.optional(), // omitted: normal death / game-over rules apply
+  flee: z.object({ chance: ChanceSchema, outcome: Outcome, fledTag: optStr }).optional(), // omitted: can't flee
+  enemiesFirst: z.boolean().optional(), // ambush: enemies act before the first hero round
+  intro: optStr,
+})
+export type CombatSpec = z.infer<typeof CombatSpec>
+
 export const EncounterEntry = z.object({
   id: Id,
   name: z.string(),
@@ -278,7 +321,8 @@ export const EncounterEntry = z.object({
   tags: z.array(TagInstance).optional(),
   node: StoryNode, // node.type should be 'encounter'; its choices may resolve to '$return'
   enemies: z.array(EnemyGroup).optional(),
-  resolution: z.enum(['probabilistic', 'combat']), // 'combat' = stub in v1
+  resolution: z.enum(['probabilistic', 'combat']), // 'combat' = round-based fight (engine/combat.ts) using `combat`
+  combat: CombatSpec.optional(),
   triggers: z.array(TriggerSchema).optional(), // active while this encounter is active
 })
 export type EncounterEntry = z.infer<typeof EncounterEntry>
@@ -309,6 +353,18 @@ export const CampaignSettings = z.object({
   defaultChanceMin: z.number(), // default 0
   defaultChanceMax: z.number(), // default 100
   reactionDepthLimit: z.number().int().min(1), // default 10
+  combat: z
+    .object({
+      baseHitChance: z.number().optional(), // default 60
+      perStatPoint: z.number().optional(), // default 5 (% per point of attack stat over defense stat)
+      minChance: z.number().optional(), // default 5
+      maxChance: z.number().optional(), // default 95
+      attackStat: optStr, // default first stat, e.g. STR
+      defenseStat: optStr, // default second stat, e.g. DEX
+      unarmedDamage: AmountSchema.optional(), // default 1–2
+      enemyDamage: AmountSchema.optional(), // default 1–3
+    })
+    .optional(),
 })
 export type CampaignSettings = z.infer<typeof CampaignSettings>
 

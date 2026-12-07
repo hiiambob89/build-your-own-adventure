@@ -102,6 +102,7 @@ export function availableChoices(ctx: EngineContext): ChoiceView[] {
   if (!node) return []
   const dm = ctx.state.mode === 'dm'
   const scope = { bindings: {} }
+  if (ctx.state.combat) return [] // the fight replaces the scene's choices until it ends
   const hasParty = Object.keys(ctx.state.characters).length > 0
   const beat = activeGroup(ctx).beat ?? 0
   const lastBeat = node.beats?.length ?? 0

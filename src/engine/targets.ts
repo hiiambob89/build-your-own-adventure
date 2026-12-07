@@ -140,6 +140,11 @@ export function resolveTarget(ctx: EngineContext, target: Target, scope: Scope, 
 /** Members of a character pool in party order (including the dead; callers filter). */
 export function poolMembers(ctx: EngineContext, from: CharacterPool): string[] {
   if (from === 'party') return partyOrder(ctx)
+  if (from === 'enemies' || from === 'combatants') {
+    const cb = ctx.state.combat
+    const enemies = (cb?.enemyIds ?? []).filter((id) => ctx.state.characters[id])
+    return from === 'enemies' ? enemies : [...sortByParty(ctx, cb?.heroIds ?? []), ...enemies]
+  }
   if (from === 'encounter' && ctx.state.activeEncounter) {
     const g = ctx.state.groups.find((x) => x.id === ctx.state.activeEncounter!.groupId)
     if (g) return sortByParty(ctx, g.characterIds)

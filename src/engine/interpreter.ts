@@ -13,6 +13,7 @@
  *   'pushed' → executeEffect already advanced the index and pushed child frames
  *   'pause'  → waiting for human input; index not advanced (the same effect re-runs with frame.answer)
  */
+import { endRound, enemyTurn } from './combat'
 import { BUILTIN_CATEGORIES, SYSTEM_TAGS, type Effect, type ExecFrame } from '../schema'
 import { evalAmount } from './amounts'
 import { describeCondition, describeTarget, evaluate, type NameLookup } from './conditions'
@@ -533,6 +534,10 @@ export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): 
       frame.index++
       emit(ctx, e.event, { subjectId: e.subjectId, depth: frame.context.reactionDepth })
       return 'pushed'
+    case '__combatEnemy':
+      return enemyTurn(ctx, e.enemyId, frame)
+    case '__combatRound':
+      return endRound(ctx, frame)
   }
 }
 

@@ -1,6 +1,7 @@
 /**
  * Node entry, death, party wipe, group merge, ending detection.
  */
+import { checkCombat, startCombat } from './combat'
 import { SYSTEM_TAGS, type ExecFrame } from '../schema'
 import { log, type EngineContext } from './context'
 import { COMBAT_STUB_MESSAGE, insertEncounter, popReturn } from './encounters'
@@ -33,7 +34,10 @@ export function enterNode(ctx: EngineContext, groupId: string, nodeId: string, r
   // leaveNode triggers of the previous node run FIRST → push them last
   if (prev !== nodeId && ctx.idx.nodes.has(prev)) emit(ctx, 'leaveNode', { nodeId: prev })
   const entryId = ctx.idx.entryByNodeId.get(nodeId)
-  if (entryId && ctx.idx.entries.get(entryId)?.entry.resolution === 'combat') log(ctx, { kind: 'system', message: COMBAT_STUB_MESSAGE })
+  if (entryId && ctx.idx.entries.get(entryId)?.entry.resolution === 'combat') {
+    if (ctx.idx.entries.get(entryId)?.entry.combat) startCombat(ctx, entryId, groupId)
+    else log(ctx, { kind: 'system', message: COMBAT_STUB_MESSAGE })
+  }
 }
 
 /** Handles '$return' and encounter insertion for a resolved choice target. */
@@ -59,6 +63,14 @@ export function enterOrReturn(ctx: EngineContext, targetIn: string, groupId?: st
   if (target === '$return') {
     dest = popReturn(ctx)
     if (!dest) return
+  } else if (!ctx.idx.entryByNodeId.has(dest)) {
+    // leaving an encounter for a regular scene (not "return to the path"): the encounter is over
+    const g = ctx.state.groups.find((x) => x.id === gid)
+    while (g && ctx.state.activeEncounter?.groupId === gid) {
+      emit(ctx, 'encounterEnd')
+      ctx.state.activeEncounter = ctx.state.encounterStack.pop()
+      g.returnStack.pop()
+    }
   }
   enterNode(ctx, gid, dest)
 }
@@ -141,8 +153,10 @@ export function afterSettle(ctx: EngineContext): boolean {
     for (const c of Object.values(s.characters)) if (c.hp && c.hp.current <= 0 && !isDead(ctx, c.id)) markDead(ctx, c.id)
     if (s.execStack.length) return true // let characterDied triggers run first
   }
+  // 1b. combat: next phase or end of the fight
+  if (checkCombat(ctx)) return true
   // 2. party wipe
-  const all = Object.keys(s.characters)
+  const all = Object.keys(s.characters).filter((id) => !s.characters[id].enemy)
   if (all.length && all.every((id) => isDead(ctx, id))) {
     const go = settings.gameOverNodeId
     if (go && ctx.idx.nodes.has(go) && !s.groups.every((g) => g.nodeId === go)) {

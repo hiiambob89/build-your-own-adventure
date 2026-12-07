@@ -47,6 +47,15 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('splitParty'), characterIds: z.array(Id).min(1) }),
   z.object({ type: z.literal('switchGroup'), groupId: Id }),
   z.object({ type: z.literal('provideInput'), resumeToken: z.string(), characterIds: z.array(Id) }),
+  z.object({
+    type: z.literal('combatAct'),
+    actorId: Id,
+    act: z.enum(['attack', 'ability', 'defend', 'flee', 'item']),
+    abilityId: Id.optional(),
+    itemId: Id.optional(),
+    targetIds: z.array(Id).optional(),
+  }),
+  z.object({ type: z.literal('combatEndTurn') }), // DM: skip remaining heroes, enemies act now
   z.object({ type: z.literal('resolveCombatManually'), outcomeIndex: z.number().int() }),
   // ---- DM only ----
   z.object({ type: z.literal('dmForceRoll'), override: PendingOverride }),

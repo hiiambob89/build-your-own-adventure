@@ -98,6 +98,7 @@ export function removeTag(ctx: EngineContext, holder: TagHolder, tagId: string):
 
 /** Inventory the character effectively uses: their own items (individual) or the shared pool (shared). */
 export function inventoryOf(ctx: EngineContext, characterId: string): Record<string, number> {
+  if (ctx.state.characters[characterId]?.enemy) return ctx.state.characters[characterId].items // enemies never share the party's bag
   if (ctx.idx.adventure.settings.inventoryMode === 'shared') return ctx.state.sharedItems
   return ctx.state.characters[characterId]?.items ?? {}
 }
@@ -184,8 +185,14 @@ export function activeGroup(ctx: EngineContext) {
 /** Characters in party order (joinOrder). */
 export function partyOrder(ctx: EngineContext): string[] {
   return Object.values(ctx.state.characters)
+    .filter((c) => !c.enemy)
     .sort((a, b) => a.joinOrder - b.joinOrder)
     .map((c) => c.id)
+}
+
+/** Party members, then enemies in the current fight (for triggers and decay). */
+export function combatantOrder(ctx: EngineContext): string[] {
+  return [...partyOrder(ctx), ...(ctx.state.combat?.enemyIds ?? []).filter((id) => ctx.state.characters[id])]
 }
 
 /** Sort ids by party order. */

@@ -16,6 +16,7 @@ export const CharacterState = z.object({
   money: z.record(z.string(), z.number().int()).optional(), // currencyId -> amount; used when inventoryMode = 'individual'
   joinOrder: z.number().int(), // for pick 'firstJoined'
   deathSeq: z.number().int().optional(), // set when 'dead' is applied, cleared on revive; for firstDied/lastDied
+  enemy: z.object({ enemyId: Id }).optional(), // a combatant spawned for a fight (not in any group; removed when the fight ends)
 })
 export type CharacterState = z.infer<typeof CharacterState>
 
@@ -36,6 +37,21 @@ export const ActiveEncounter = z.object({
   enemies: z.array(z.object({ enemyId: Id, count: z.number().int() })),
 })
 export type ActiveEncounter = z.infer<typeof ActiveEncounter>
+
+/** A fight in progress (encounter resolution 'combat'). Enemies live in `characters` with `enemy` set. */
+export const CombatState = z.object({
+  entryId: Id,
+  groupId: Id,
+  round: z.number().int().min(1),
+  phase: z.enum(['heroes', 'enemies']),
+  heroIds: z.array(Id), // fighters on the party side (living or not)
+  enemyIds: z.array(Id),
+  acted: z.array(Id), // heroes who acted this round
+  defending: z.array(Id),
+  uses: z.record(z.string(), z.number().int()), // `${characterId}:${abilityId}` -> uses this fight
+  fled: z.array(Id).optional(), // enemies that escaped (tagged when the fight ends)
+})
+export type CombatState = z.infer<typeof CombatState>
 
 export const PendingOverride = z.discriminatedUnion('type', [
   z.object({ type: z.literal('success') }),
@@ -117,6 +133,7 @@ export const RunState = z.object({
   currentActorIds: z.array(Id), // actors of the choice being resolved (or last resolved)
   lastActorId: z.string().optional(),
   activeEncounter: ActiveEncounter.optional(),
+  combat: CombatState.optional(),
   encounterStack: z.array(ActiveEncounter), // outer encounters saved while a nested one runs
   usedUniqueEncounters: z.array(Id),
   usedChoices: z.array(z.string()).optional(),

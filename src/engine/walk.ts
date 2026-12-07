@@ -7,7 +7,7 @@
  */
 import type { Adventure, Amount, Chance, Condition, Effect, Modifier, Reaction, StoryNode, Target, Trigger } from '../schema'
 
-export type RefKind = 'node' | 'item' | 'tag' | 'stat' | 'class' | 'character' | 'enemy' | 'pool' | 'entry' | 'lore' | 'currency' | 'shop'
+export type RefKind = 'node' | 'item' | 'tag' | 'stat' | 'class' | 'character' | 'enemy' | 'pool' | 'entry' | 'lore' | 'currency' | 'shop' | 'ability'
 
 export interface WalkCtx {
   path: string
@@ -319,11 +319,44 @@ export function walkAdventure(adv: Adventure, v: Visitor) {
         for (const m of g.countModifiers ?? []) walkCondition(m.when, ec, v)
       }
       walkTriggers(e.triggers, ec, v, false)
+      if (e.combat) {
+        const out = (o: { to: string; effects?: Effect[] } | undefined, key: string) => {
+          if (!o) return
+          const oc = { ...ec, path: `${ec.path}.combat.${key}`, inEncounterNode: true }
+          v.nodeTarget?.(o.to, oc)
+          walkEffects(o.effects, oc, v)
+        }
+        out(e.combat.victory, 'victory')
+        out(e.combat.defeat, 'defeat')
+        if (e.combat.flee) {
+          out(e.combat.flee.outcome, 'flee.outcome')
+          walkChance(e.combat.flee.chance, { ...ec, path: `${ec.path}.combat.flee.chance` }, v)
+          if (e.combat.flee.fledTag) v.ref?.('tag', e.combat.flee.fledTag, ec)
+        }
+      }
       walkNode(e.node, `${ec.path}.node`, true, v)
     }),
   )
   walkTriggers(adv.triggers, root('', 'Global rule'), v, false)
+  ;(adv.abilities ?? []).forEach((a, i) => {
+    const ac = root(`abilities[${i}]`, `Ability "${a.name}"`)
+    if (a.stat) v.ref?.('stat', a.stat, ac)
+    if (a.chance) walkChance(a.chance, { ...ac, path: ac.path + '.chance' }, v)
+    if (a.damage !== undefined) walkAmount(a.damage, ac, v)
+    walkEffects(a.effects, { ...ac, path: ac.path + '.effects', bindings: new Set(['self', 'target']) }, v)
+    walkEffects(a.missEffects, { ...ac, path: ac.path + '.missEffects', bindings: new Set(['self', 'target']) }, v)
+  })
+  adv.enemies.forEach((en, i) => {
+    const ec = root(`enemies[${i}]`, `Enemy "${en.name}"`)
+    for (const k of Object.keys(en.stats)) v.ref?.('stat', k, ec)
+    for (const t of en.tags) v.ref?.('tag', t.tagId, ec)
+    for (const a of en.abilities ?? []) v.ref?.('ability', a, ec)
+    if (en.attackStat) v.ref?.('stat', en.attackStat, ec)
+    walkTriggers(en.triggers, ec, v, true)
+    walkReactions(en.reactions, ec, v, `Enemy "${en.name}"`)
+  })
   adv.tags.forEach((t, i) => {
+    for (const a of t.abilities ?? []) v.ref?.('ability', a, root(`tags[${i}]`, `Tag "${t.name}"`))
     walkTriggers(t.triggers, root(`tags[${i}]`, `Tag "${t.name}"`), v, true)
     walkReactions(t.reactions, root(`tags[${i}]`, `Tag "${t.name}"`), v, `Tag "${t.name}"`)
   })
@@ -334,6 +367,8 @@ export function walkAdventure(adv: Adventure, v: Visitor) {
     walkEffects(it.onUse, { ...ic, path: ic.path + '.onUse', bindings: new Set(['self']) }, v)
     if (it.readable?.loreId) v.ref?.('lore', it.readable.loreId, ic)
     if (it.value) v.ref?.('currency', it.value.currencyId, ic)
+    for (const a of it.abilities ?? []) v.ref?.('ability', a, ic)
+    if (it.attackStat) v.ref?.('stat', it.attackStat, ic)
     walkTriggers(it.triggers, ic, v, true)
     walkReactions(it.reactions, ic, v, `Item "${it.name}"`)
   })
@@ -343,6 +378,7 @@ export function walkAdventure(adv: Adventure, v: Visitor) {
     for (const t of cl.startingTags) v.ref?.('tag', t.tagId, cc)
     for (const s of cl.startingItems) v.ref?.('item', s.itemId, cc)
     for (const k of Object.keys(cl.startingMoney ?? {})) v.ref?.('currency', k, cc)
+    for (const a of cl.abilities ?? []) v.ref?.('ability', a, cc)
     walkTriggers(cl.triggers, cc, v, true)
     walkReactions(cl.reactions, cc, v, `Class "${cl.name}"`)
   })
