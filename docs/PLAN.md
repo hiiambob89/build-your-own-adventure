@@ -2,6 +2,12 @@
 
 **Goal:** Kaden runs a campaign for friends. He's the DM on his laptop; players watch a TV (or screen share) showing a clean display window. Everything is ordered so a real session is possible as early as possible. Multiplayer, sharing and templates are nice-to-haves.
 
+> **Engine status (Dec 7):** the whole runtime engine is implemented and tested (54 tests): every E-*, F-*, ED-13 and ED-14 ticket is done,
+> including features added after the first plan: **beats/slides**, **explore choices + `$stay`**, **once-only choices**, **gate display modes (incl. try-and-fail)**,
+> **triggers** (DoTs, room hazards, global rules, tag decay), **lore** (journal, readable notes, scatter), **teleport / placeThing**, **currencies + shops**,
+> **DM physical dice entry**. Remaining non-UI work: **V-01..V-03 validation** (`src/engine/validate.ts` outline). Everything else is UI. Public engine API: `src/engine/index.ts`.
+> Behavior reference: `src/engine/scenarios.test.ts` (read it before building UI; it shows how every feature is driven).
+
 Read `AGENTS.md` first. Do tickets **in order**. Each ticket: read the listed files' outline comments, implement,
 write the listed tests, make `npm test && npm run typecheck && npm run build` pass, tick the box, commit with the ticket id.
 
@@ -30,25 +36,25 @@ Milestones:
 
 ## Phase 1: Minimum engine (plain adventures playable in tests)
 
-- [ ] **E-03 State helpers.** Files: `engine/state.ts`. Implement every function per outline (tags on all holders with runtime overlay + NaN tombstones, effectiveStat with passive item modifiers and clamping, hp/changeHp, inventoryOf/changeItem for shared vs individual, isDead/isGhost/livingMembers).
+- [x] **E-03 State helpers.** Files: `engine/state.ts`. Implement every function per outline (tags on all holders with runtime overlay + NaN tombstones, effectiveStat with passive item modifiers and clamping, hp/changeHp, inventoryOf/changeItem for shared vs individual, isDead/isGhost/livingMembers).
   Tests: `state.test.ts` (tag overlay & tombstone; passive modifier in shared AND individual modes; clamp to StatDef min/max; changeHp clamps 0..max and returns actual delta; changeItem never negative and deletes zero keys). Build a tiny `testkit.ts` in `src/engine/` exporting `makeCtx(adventure, partialState?)` for all engine tests.
 
-- [ ] **E-04 createRun.** Files: `engine/createRun.ts`. Per outline. Zero characters must work.
+- [x] **E-04 createRun.** Files: `engine/createRun.ts`. Per outline. Zero characters must work.
   Tests: minimal sample → one group at start, no characters; showcase → 3 characters with class stats, HP max from class, individual items (Osric has 2 potions + amulet, Brann has torch + thorn mail), tags merged; `startNodeId` and `stateOverrides` honored; same seed → identical state; `adventureHash` set.
 
-- [ ] **E-05 Targets: shorthands.** Files: `engine/targets.ts` (`resolveTarget` for everything EXCEPT select/choose → leave those calling `selectCharacters`/needsInput stubs). Dead exclusion rules per outline.
+- [x] **E-05 Targets: shorthands.** Files: `engine/targets.ts` (`resolveTarget` for everything EXCEPT select/choose → leave those calling `selectCharacters`/needsInput stubs). Dead exclusion rules per outline.
   Tests: each shorthand; 'initiator' falls back outside encounters; bestInGroup uses statHint; ref bindings; holders for game/currentNode/node/pool/entry.
 
-- [ ] **E-06 Conditions.** Files: `engine/conditions.ts` (`evaluate`; leave `formula` returning false + TODO until F-02). Quantifier rules; unknown ids → false.
+- [x] **E-06 Conditions.** Files: `engine/conditions.ts` (`evaluate`; leave `formula` returning false + TODO until F-02). Quantifier rules; unknown ids → false.
   Tests: all/any/not with empty lists; each leaf type; quantifier any vs all; allInGroup forces all; health percent; health disabled → false; actorCount/actorsInclude.
 
-- [ ] **E-11 Interpreter core.** Files: `engine/interpreter.ts`. `pushEffects`, `runStack`, `executeEffect` for: addTag, removeTag, modifyTag, modifyStat, setStat, damage, heal, revive, giveItem, removeItem, transferItem, message, bind, gotoNode, endGame, `__enterNode` (stub `__resolveChoice` → E-13). Amounts: support plain numbers only for now (`evalAmount` stub → E-09; inline `typeof === 'number'` fallback OK until then). No reactions yet (leave a clearly marked hook call that's a no-op).
+- [x] **E-11 Interpreter core.** Files: `engine/interpreter.ts`. `pushEffects`, `runStack`, `executeEffect` for: addTag, removeTag, modifyTag, modifyStat, setStat, damage, heal, revive, giveItem, removeItem, transferItem, message, bind, gotoNode, endGame, `__enterNode` (stub `__resolveChoice` → E-13). Amounts: support plain numbers only for now (`evalAmount` stub → E-09; inline `typeof === 'number'` fallback OK until then). No reactions yet (leave a clearly marked hook call that's a no-op).
   Tests: each effect on characters and holders; zero targets logs skip; `as` binding visible after an `if` (add `if` minimal support now: then/else push); step cap prevents infinite loops; log messages readable.
 
-- [ ] **E-12 Death & settle.** Files: `engine/lifecycle.ts` (`afterSettle`). Per outline: death/ghost tagging with deathSeq, wipe → gameOverNodeId or status gameOver, pendingGoto, merge (implement merge here too), actor reset.
+- [x] **E-12 Death & settle.** Files: `engine/lifecycle.ts` (`afterSettle`). Per outline: death/ghost tagging with deathSeq, wipe → gameOverNodeId or status gameOver, pendingGoto, merge (implement merge here too), actor reset.
   Tests: damage to 0 → dead (+ghost when enabled); revive clears; wipe with and without gameOverNodeId; pendingGoto 'all'; two groups at same node merge, different returnStacks don't.
 
-- [ ] **E-13 Choices, node entry, applyAction skeleton.** Files: `engine/choices.ts` (`availableChoices`, `takeChoice` incl. `__resolveChoice` for `goto` only), `engine/lifecycle.ts` (`enterNode`), `engine/applyAction.ts` (full outline except provideInput/DM bits → stub with system log), `engine/interpreter.ts` (`__resolveChoice`). takenBy validation for 'one' and 'group' only (rest → E-21).
+- [x] **E-13 Choices, node entry, applyAction skeleton.** Files: `engine/choices.ts` (`availableChoices`, `takeChoice` incl. `__resolveChoice` for `goto` only), `engine/lifecycle.ts` (`enterNode`), `engine/applyAction.ts` (full outline except provideInput/DM bits → stub with system log), `engine/interpreter.ts` (`__resolveChoice`). takenBy validation for 'one' and 'group' only (rest → E-21).
   Tests: **golden test**: play `minimal.adventure.json` start → right path → ferry → status 'ended' with endingNodeId 'town'; locked choice (enabledIf false) is listed but disabled and taking it logs + no-op; hidden choice not listed; input state never mutated (deep-freeze the input in the test); game over status rejects further actions.
 
 ## Phase 2: Core editor, player and storage (M1)
@@ -56,6 +62,7 @@ Milestones:
 - [ ] **P-01 Player store.** Files: `src/player/store.ts`. Zustand `{ adventure, run, past, future, dispatch, undo, redo, startRun }` per `player/README.md`. Undo stack capped at 200.
   Tests: `store.test.ts` dispatch/undo/redo with the minimal sample.
 
+- [ ] **P-02b Beats, explore, things lying around.** In PlayView: show slides up to `group.beat` (node text, then each reached beat's text) with a **Continue** button (`advanceBeat`) while `beat < beats.length`; split choices into **Actions** and **Look around** using `ChoiceView.kind`; list `placementsHere()` under Look around as "Pick up: <label>" (`takePlacement`); messages logged since the last move show as narration.
 - [ ] **P-02 Play view (plain).** Files: `src/player/PlayView.tsx` + CSS. Node title, text, choice buttons (enabled/locked with reason), "The End" screen with ending kind, restart button, a collapsible log list. Wire `#/play` route in `App.tsx` to play the adventure currently open in the editor store (or a sample picker if none).
   Done when: minimal sample fully playable in the browser.
 
@@ -82,30 +89,30 @@ Milestones:
 
 ## Phase 3: Numbers: formulas, amounts, odds
 
-- [ ] **F-01 Formula parser.** Files: `engine/formula/index.ts` (+ `tokenize.ts`, `parse.ts` if you prefer). Grammar per header comment. Errors with position. Cache by source string.
+- [x] **F-01 Formula parser.** Files: `engine/formula/index.ts` (+ `tokenize.ts`, `parse.ts` if you prefer). Grammar per header comment. Errors with position. Cache by source string.
   Tests: precedence, ternary, unary, calls, paths with dashes (`game.alarm-level`), aggregate calls (`actors.sum(STR)`), error positions for `1 +`, `max(1,`, `@`.
 
-- [ ] **F-02 Evaluator.** `evaluateAst` with `FormulaEnv`. Booleans as 1/0, div by zero → 0, rand via env.
+- [x] **F-02 Evaluator.** `evaluateAst` with `FormulaEnv`. Booleans as 1/0, div by zero → 0, rand via env.
   Tests: arithmetic, comparisons, logic short-circuit, functions incl. clamp, unknown function → warn + 0.
 
-- [ ] **F-03 Engine variables + checkFormula.** Files: `engine/formula/env.ts` (build `FormulaEnv` from ctx + scope), `checkFormula`. Wire `formula` into `conditions.evaluate`.
+- [x] **F-03 Engine variables + checkFormula.** Files: `engine/formula/env.ts` (build `FormulaEnv` from ctx + scope), `checkFormula`. Wire `formula` into `conditions.evaluate`.
   Tests: every variable root from the header using the showcase run; binding names; `checkFormula` flags unknown stat/tag names with positions.
 
-- [ ] **E-09 Amounts.** Files: `engine/amounts.ts`; replace E-11's number-only fallback.
+- [x] **E-09 Amounts.** Files: `engine/amounts.ts`; replace E-11's number-only fallback.
   Tests: number, range (seeded), percentOf current/max with rounding modes and the "min 1" rule, stat × multiplier, formula with `self`.
 
-- [ ] **E-10 Odds.** Files: `engine/odds.ts`. computeChance/modifierTotal/rollChance/pickWeighted incl. pendingOverride consumption and log breakdown.
+- [x] **E-10 Odds.** Files: `engine/odds.ts`. computeChance/modifierTotal/rollChance/pickWeighted incl. pendingOverride consumption and log breakdown.
   Tests: base+mods clamped to defaults and custom min/max; aggregate sum/avg/max/min; formula base; override success/failure/outcome; all-zero weights warning.
 
-- [ ] **E-14 Check & weighted resolution.** Files: `engine/choices.ts` (`__resolveChoice` for check + weighted, outcome text as message, outcome effects), `availableChoices` odds display.
+- [x] **E-14 Check & weighted resolution.** Files: `engine/choices.ts` (`__resolveChoice` for check + weighted, outcome text as message, outcome effects), `availableChoices` odds display.
   Tests: seeded showcase: lockpick check success and failure paths (find seeds for each); river weighted with DEX modifier; odds hidden vs shown vs DM mode.
 
-- [ ] **E-23 Text placeholders.** Files: `engine/text.ts`; use in PlayView for node text and message effects.
+- [x] **E-23 Text placeholders.** Files: `engine/text.ts`; use in PlayView for node text and message effects.
   Tests: names, bindings, enemy counts, `{= formula}`, unknown placeholder left as-is.
 
 ## Phase 4: DM mode + TV display (M2: first session)
 
-- [ ] **E-22 DM actions & permissions.** Files: `engine/applyAction.ts` (dmForceRoll, dmJump, dmEditState, dmSetMode, DM bypass of takenBy/gates with 'override' logs), `engine/permissions.ts`.
+- [x] **E-22 DM actions & permissions.** Files: `engine/applyAction.ts` (dmForceRoll, dmJump, dmEditState, dmSetMode, DM bypass of takenBy/gates with 'override' logs), `engine/permissions.ts`.
   Tests: each DM action; non-DM rejected; bypass logged.
 
 - [ ] **ED-08 Library: stats & tags.** CRUD tables; system tags read-only; tag kind/scopes/hasValue; "find usages" + delete-in-use warning come later (add them in V-01 once `walkLogic` exists; for now deleting asks a plain confirm).
@@ -114,11 +121,13 @@ Milestones:
 
 - [ ] **ED-18 Campaign settings panel.** All `CampaignSettings` fields with short help text.
 
+- [ ] **P-08 Journal.** Panel listing `discoveredLore` grouped by category, newest first; click to read. Note items in inventory get a **Read** button (`readItem`).
+- [ ] **P-09 Shop panel.** When `shopHere()` returns a shop: greeting, stock with prices (in the acting character's view, with haggling applied), remaining stock, Buy (qty) and Sell (if `buybackRate`), wallet / party purse display. Actions `buyItem` / `sellItem`.
 - [ ] **P-04 Party panel.** HP bars, stats (effective, with modifier tooltip), tags, inventory with Use / Give, acting character selector, dead/ghost styling.
 
 - [ ] **DM-01 DM layout.** Files: `src/player/dm/DmView.tsx`. Same PlayView plus side panels; route `#/play/dm` starts/continues the run in DM mode. Odds + breakdown always visible.
 
-- [ ] **DM-02 Force next roll / encounter.** Toolbar control setting `pendingOverride` (success/failure, outcome index for weighted, entry or none for encounter), shows what's armed.
+- [ ] **DM-02 Force next roll / encounter / enter dice.** Toolbar control setting `pendingOverride`: success / failure / **enter a d100 value** (`rollValue`, for physical dice) / weighted outcome index / specific encounter entry / no encounter. Shows what's armed. When a check choice is about to be clicked, the DM view shows its chance next to a "Roll real dice" input.
 
 - [ ] **DM-03 Jump & take-as.** Node jump picker (search by title, option "run on-enter"); choice buttons in DM mode let the DM pick actors freely (any character/subgroup/group).
 
@@ -126,7 +135,8 @@ Milestones:
 
 - [ ] **DM-05 Log & undo.** Full log panel with filters (rolls, effects, overrides, reactions), roll breakdown expandable; undo/redo buttons (store stacks) + Ctrl+Z/Y.
 
-- [ ] **DSP-01 TV / table display window.** Files: `src/player/display/DisplayView.tsx`, `src/player/sync.ts`. Route `#/display`: a clean, player-facing view for a TV or screen share: big text, node title + rendered text, narration since the last move, the visible choices (non-interactive, or clickable if the DM enables "players click"), party HP bars and dead/ghost status, and the `pendingInput` prompt when it's for players. NO log, odds breakdowns, DM controls or editor chrome. Sync from the DM window with `BroadcastChannel('cyoa-run')` (same browser, second window dragged to the TV): the DM window posts `{ adventureId, run }` after every dispatch; the display renders it; on open, the display asks for the current state. Fallback: poll the autosave slot in localStorage every 500 ms if BroadcastChannel is unavailable. Button in DM view: "Open display window". Respect odds visibility rules (DM-only info never shown). Large-type CSS that reads from across a room (body ≥ 28px, high contrast, optional dark theme).
+- [ ] **DSP-01 TV / table display window.** (Also show: slides with a big "…" while more beats remain, the Look around list, picked-up lore as a full-screen card, shop stock when a shop is open.)
+  Files: `src/player/display/DisplayView.tsx`, `src/player/sync.ts`. Route `#/display`: a clean, player-facing view for a TV or screen share: big text, node title + rendered text, narration since the last move, the visible choices (non-interactive, or clickable if the DM enables "players click"), party HP bars and dead/ghost status, and the `pendingInput` prompt when it's for players. NO log, odds breakdowns, DM controls or editor chrome. Sync from the DM window with `BroadcastChannel('cyoa-run')` (same browser, second window dragged to the TV): the DM window posts `{ adventureId, run }` after every dispatch; the display renders it; on open, the display asks for the current state. Fallback: poll the autosave slot in localStorage every 500 ms if BroadcastChannel is unavailable. Button in DM view: "Open display window". Respect odds visibility rules (DM-only info never shown). Large-type CSS that reads from across a room (body ≥ 28px, high contrast, optional dark theme).
   Tests: `sync.test.ts` for message shape + the "request current state" handshake (mock BroadcastChannel).
 
 - [ ] **ST-02 Save slots.** Save/load named slots per adventure, autosave slot after every action, export/import save JSON, adventure-changed warning per storage outline.
@@ -135,16 +145,16 @@ Milestones:
 
 ## Phase 5: Logic engine
 
-- [ ] **E-15 Logic effects.** Files: `engine/interpreter.ts`: `if` (full), `random`, `roll`; bindings shared across nested frames.
+- [x] **E-15 Logic effects.** Files: `engine/interpreter.ts`: `if` (full), `random`, `roll`; bindings shared across nested frames.
   Tests: nested if→random→roll; `as` inside a branch visible after; showcase "Read the inscription" success/failure (seeded).
 
-- [ ] **E-16 Select targets.** Files: `engine/targets.ts` (`selectCharacters`, `filterCandidates`). All picks, `by` variants, count number/range, includeDead, filter with `self`.
+- [x] **E-16 Select targets.** Files: `engine/targets.ts` (`selectCharacters`, `filterCandidates`). All picks, `by` variants, count number/range, includeDead, filter with `self`.
   Tests: each pick strategy incl. firstDied/lastDied ordering, ties by party order, filter, range count (seeded).
 
-- [ ] **E-17 Choose targets: pause & resume.** Files: `engine/targets.ts` (needsInput), `engine/interpreter.ts` (pause, `frame.answer`), `engine/applyAction.ts` (`provideInput`). Auto-pick when candidates == fixed count. `resumeToken` = `String(state.seq)` at pause time.
+- [x] **E-17 Choose targets: pause & resume.** Files: `engine/targets.ts` (needsInput), `engine/interpreter.ts` (pause, `frame.answer`), `engine/applyAction.ts` (`provideInput`). Auto-pick when candidates == fixed count. `resumeToken` = `String(state.seq)` at pause time.
   Tests: showcase chalice: takeChoice → status awaitingInput with candidates; other actions rejected while waiting; provideInput with wrong token/ids rejected; correct input → chain continues (random branch applies to the chosen character) and the choice's goto still happens afterwards; **serialize the paused state with JSON.stringify/parse and resume from the copy**.
 
-- [ ] **E-19 Story-moving effects.** gotoNode (last wins, applied after chain), endGame, triggerEncounter (calls E-18; stub until then).
+- [x] **E-19 Story-moving effects.** gotoNode (last wins, applied after chain), endGame, triggerEncounter (calls E-18; stub until then).
   Tests: gotoNode inside onEnter and inside choice effects; two gotoNodes → last wins; endGame stops remaining effects.
 
 - [ ] **P-05 Input prompt.** Modal for `pendingInput` (choose N of candidates, prompt text); in DM mode shows who it's waiting on.
@@ -157,10 +167,10 @@ Milestones:
 
 - [ ] **ED-11 Logic wizard + effect list.** Files: `src/editor/logic/{EffectListEditor,LogicWizard}.tsx`. Add-block flow per SPEC "Logic wizard" (pick block → who/what → how much → remember as). Indented sentence tree, drag to reorder, edit in place, copy/paste blocks (internal clipboard), categories field. Used for choice effects, outcome effects, node onEnter, item onUse, reaction effects.
 
-- [ ] **ED-13 summarizeEffect.** Files: `engine/interpreter.ts` (`summarizeEffect`) used by tree, badges, logs.
+- [x] **ED-13 summarizeEffect.** Files: `engine/interpreter.ts` (`summarizeEffect`) used by tree, badges, logs.
   Tests: one summary per effect type incl. nested.
 
-- [ ] **ED-14 describeCondition + locked text.** `conditions.describeCondition`; ChoicePanel shows auto text unless `lockedText` is set.
+- [x] **ED-14 describeCondition + locked text.** `conditions.describeCondition`; ChoicePanel shows auto text unless `lockedText` is set.
   Tests: summaries for each condition type.
 
 - [ ] **ED-05b Choice panel (full).** visibleIf/enabledIf (ED-10), effects (ED-11), takenBy + actorFilter, encounterRoll (pool + chance), check/weighted full editors (ED-12), outcome effects and text.
@@ -181,24 +191,29 @@ Milestones:
 
 ## Phase 7: Random encounters
 
-- [ ] **E-18 Encounter insertion.** Files: `engine/encounters.ts`, `__resolveChoice` encounterRoll path, `resolveCombatManually` action.
+- [x] **E-18 Encounter insertion.** Files: `engine/encounters.ts`, `__resolveChoice` encounterRoll path, `resolveCombatManually` action.
   Tests (showcase): forest road roll hit → in an encounter, returnStack has 'forest-road'; `$return` comes back; enemy counts with torch (−2) and wolves-enraged (+2), floor 0; goblin chief only eligible after `fled-goblin-chief`; unique not repeated; nested encounter via triggerEncounter restores outer activeEncounter; DM override picks a specific entry / noEncounter; no eligible entries → continue normally; initiator = actors of the choice that triggered it.
 
+- [ ] **ED-23 Folders.** Visual folders on the canvas (`adventure.editor.folders`: name, color, collapsed, nodeIds, parentId for nesting). Select nodes → "New folder" (name it); rename inline; drag nodes in/out; collapse to one labeled box (edges to/from inside nodes attach to the box); color picker. Editor-only: no gameplay effect.
+- [ ] **ED-24 Beats & explore editing.** NodePanel: beats list (text, effects, showIf; reorder); ChoicePanel: kind (action/explore), once, fromBeat, target dropdown offers "Stay here" ($stay) and "Return to the path" ($return); gateDisplay (show reason / hide reason / hide choice / let them try and fail) + gateFailOutcome editor.
+- [ ] **ED-25 Triggers editor.** Trigger list editor (event, when, chance, every, maxFires, effects via the wizard) in: adventure settings (global rules), NodePanel, encounter entries, tags (+ decay countdown), items, classes.
+- [ ] **ED-26 Lore & scatter.** Library tab: lore entries (title, text, category); scatter rules (things → lore/item + label, rooms by list or tag, spread, chance); items get "Readable note" (text + lore link).
+- [ ] **ED-27 Currencies & shops.** Library tabs: currencies (name, symbol); shops (greeting, stock lines with price override / limited qty / visibleIf, price multiplier, price modifiers, buyback rate); items get Value; classes/characters get starting money; NodePanel gets "Shop here".
 - [ ] **ED-16 Encounter pool editor.** Library tab: pools → entries (weight, modifiers, eligibleIf, unique, tags, enemies with count/range and countModifiers, resolution). Each entry's node opens in a mini canvas or a focused node panel (its choices typically use `$return`, offered as "Return to the path" in target dropdowns).
 
 ## Phase 8: Reactions and party (M4: full engine)
 
-- [ ] **E-20 Reactions.** Files: `engine/reactions.ts`, hook calls in `interpreter.ts`. Built-in categories per interpreter outline.
+- [x] **E-20 Reactions.** Files: `engine/reactions.ts`, hook calls in `interpreter.ts`. Built-in categories per interpreter outline.
   Tests (showcase): Amulet of Warding makes Osric un-pickable by a random curse (targeted) and blocks a direct curse once (consumed); Cleric Faith 50% block (seeded both ways); Undead bane halves necrotic damage; Thorn Mail damages effectSource; redirect; depth limit stops a reaction loop with a warning.
 
 - [ ] **ED-17 Reaction editor.** In item, tag and class forms: on / match (categories + effect types) / when / chance / do (block, change amount, redirect, run logic) / consume / priority.
 
-- [ ] **E-21 Party actions.** Files: `engine/party.ts`, takenBy 'some' and ranges in `choices.ts`, actorFilter, ghostAllowed.
+- [x] **E-21 Party actions.** Files: `engine/party.ts`, takenBy 'some' and ranges in `choices.ts`, actorFilter, ghostAllowed.
   Tests: setActingCharacter rules; split only at allow-split nodes when partyMode allows; switchGroup skips all-dead groups; groups re-merge (E-12); transferItem rules; useItem potion heals self and is consumed; "Force the gate together" requires 2–3 actors and sums STR; ghost can take ghost-allowed choice only.
 
 - [ ] **P-07 Split groups UI.** "Split party" at allow-split nodes (pick who goes), group tabs to switch, reunion notice.
 
-- [ ] **E-25 Golden runs.** Files: `engine/golden.test.ts`. Scripted action lists through the showcase with fixed seeds, asserting final state snapshots (`toMatchSnapshot`) and key log lines. Include: altar with relic + a dead member (firstDied revived at 50%), altar without relic (everyone halved), chalice chosen target, split → separate paths → merge, party wipe → game-over node.
+- [x] **E-25 Golden runs.** Files: `engine/golden.test.ts`. Scripted action lists through the showcase with fixed seeds, asserting final state snapshots (`toMatchSnapshot`) and key log lines. Include: altar with relic + a dead member (firstDied revived at 50%), altar without relic (everyone halved), chalice chosen target, split → separate paths → merge, party wipe → game-over node.
 
 ---
 

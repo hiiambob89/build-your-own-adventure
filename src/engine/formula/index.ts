@@ -1,37 +1,24 @@
 /**
- * Formula language. Tickets F-01 (tokenizer + parser), F-02 (evaluator), F-03 (variables).
+ * Formula language: tokenizer + Pratt parser + evaluator. No eval / new Function, ever.
  *
- * NEVER use eval / new Function. Adventures are shared files; a formula must not be able to run code.
- *
- * GRAMMAR (Pratt parser, precedence low → high)
- *   expr     := ternary
- *   ternary  := or ( '?' expr ':' expr )?
+ * GRAMMAR (precedence low → high)
+ *   ternary  := or ( '?' ternary ':' ternary )?
  *   or       := and ( '||' and )*
  *   and      := cmp ( '&&' cmp )*
  *   cmp      := add ( ('<'|'<='|'=='|'!='|'>='|'>') add )?
  *   add      := mul ( ('+'|'-') mul )*
  *   mul      := unary ( ('*'|'/'|'%') unary )*
- *   unary    := ('-'|'!') unary | call
- *   call     := primary ( '(' args ')' )?          -- only for function names
- *   primary  := NUMBER | path | '(' expr ')'
- *   path     := IDENT ( '.' (IDENT | '-' allowed inside segment) )*   e.g. initiator.STR, game.alarm-level,
- *               actors.sum(STR) is parsed as call on path 'actors.sum' with arg path 'STR'
+ *   unary    := ('-'|'!') unary | postfix
+ *   postfix  := primary ( '(' args ')' )?        -- calls only on paths (function names)
+ *   primary  := NUMBER | path | '(' ternary ')'
+ *   path     := IDENT ( '.' SEGMENT )*
+ *   SEGMENT  := IDENT, where segments after a '.' may contain '-' when followed by a letter
+ *               (so `game.alarm-level` works; write `a - b` with spaces for subtraction)
  *
- * VALUES: numbers only. Booleans are 1/0. Division by zero → 0 (and a warning in validation if literal).
- * Final results used as amounts/chances are truncated toward zero by the caller.
- *
- * FUNCTIONS: min(a,b,...), max(a,b,...), floor(x), ceil(x), round(x), abs(x), clamp(x,lo,hi), rand(a,b) (run RNG)
- * AGGREGATES: actors.sum(STAT) actors.avg(STAT) actors.max(STAT) actors.min(STAT), same for group.* and party.*
- *
- * VARIABLES (F-03) — first path segment:
- *   initiator, acting, self, source, <bindingName>  → character: .<statId> (effective) | .hp | .maxHp | .<tagId>
- *     (tag value, 0 if absent) | .alive (1/0) | .items.<itemId> (qty)
- *     Bindings with several characters use the first.
- *   game.<tagId>, node.<tagId> (current node), encounter.enemies.<enemyId> (count), encounter.enemies (total)
- *   actors.count, group.count, group.alive, party.count, party.alive
- *   amount (only inside reaction modifyAmount formulas)
- * Lookup order for a bare segment: reserved roots above, then binding names. Unknown → validation error
- * ("Unknown variable 'foo' at 12"); at runtime unknown → 0 + warning log.
+ * VALUES: numbers only. Booleans are 1/0. Division/modulo by zero → 0.
+ * FUNCTIONS: min max floor ceil round abs clamp(x,lo,hi) rand(a,b)
+ * AGGREGATES: <root>.sum(STAT) / .avg / .max / .min for root actors | group | party
+ * VARIABLES: resolved by FormulaEnv (see env.ts).
  */
 
 export type Ast =
@@ -44,12 +31,183 @@ export type Ast =
 
 export type ParseResult = { ok: true; ast: Ast } | { ok: false; error: string; pos: number }
 
-/** Parse a formula string. Cache results by string (Map) — formulas are re-evaluated often. */
-export function parseFormula(_src: string): ParseResult {
-  throw new Error('Not implemented yet (ticket F-01)')
+type Tok =
+  | { t: 'num'; v: number; pos: number }
+  | { t: 'path'; parts: string[]; pos: number }
+  | { t: 'op'; v: string; pos: number }
+  | { t: 'eof'; pos: number }
+
+const OPS = ['<=', '>=', '==', '!=', '&&', '||', '+', '-', '*', '/', '%', '<', '>', '!', '?', ':', '(', ')', ',']
+const isIdStart = (c: string) => /[A-Za-z_]/.test(c)
+const isIdChar = (c: string) => /[A-Za-z0-9_]/.test(c)
+
+class FormulaSyntaxError extends Error {
+  pos: number
+  constructor(message: string, pos: number) {
+    super(message)
+    this.pos = pos
+  }
 }
 
-/** Variable resolver supplied by the engine (F-03) so the evaluator stays independent of RunState. */
+function tokenize(src: string): Tok[] {
+  const toks: Tok[] = []
+  let i = 0
+  while (i < src.length) {
+    const c = src[i]
+    if (/\s/.test(c)) {
+      i++
+      continue
+    }
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1] ?? ''))) {
+      const start = i
+      while (i < src.length && /[0-9.]/.test(src[i])) i++
+      const v = Number(src.slice(start, i))
+      if (Number.isNaN(v)) throw new FormulaSyntaxError(`Bad number "${src.slice(start, i)}"`, start)
+      toks.push({ t: 'num', v, pos: start })
+      continue
+    }
+    if (isIdStart(c)) {
+      const start = i
+      const parts: string[] = []
+      let seg = ''
+      while (i < src.length && isIdChar(src[i])) seg += src[i++]
+      parts.push(seg)
+      while (src[i] === '.' && isIdStart(src[i + 1] ?? '')) {
+        i++
+        seg = ''
+        while (i < src.length) {
+          if (isIdChar(src[i])) seg += src[i++]
+          else if (src[i] === '-' && /[A-Za-z]/.test(src[i + 1] ?? '') && seg.length > 0) seg += src[i++]
+          else break
+        }
+        parts.push(seg)
+      }
+      toks.push({ t: 'path', parts, pos: start })
+      continue
+    }
+    const op = OPS.find((o) => src.startsWith(o, i))
+    if (op) {
+      toks.push({ t: 'op', v: op, pos: i })
+      i += op.length
+      continue
+    }
+    throw new FormulaSyntaxError(`Unexpected character "${c}"`, i)
+  }
+  toks.push({ t: 'eof', pos: src.length })
+  return toks
+}
+
+function parseTokens(toks: Tok[]): Ast {
+  let p = 0
+  const peek = () => toks[p]
+  const isOp = (v: string) => {
+    const t = toks[p]
+    return t.t === 'op' && t.v === v
+  }
+  const expect = (v: string) => {
+    if (!isOp(v)) throw new FormulaSyntaxError(`Expected "${v}"`, peek().pos)
+    p++
+  }
+
+  function ternary(): Ast {
+    const cond = or()
+    if (isOp('?')) {
+      p++
+      const then = ternary()
+      expect(':')
+      const els = ternary()
+      return { kind: 'ternary', cond, then, else: els }
+    }
+    return cond
+  }
+  function binaryLevel(next: () => Ast, ops: string[], single = false): () => Ast {
+    return () => {
+      let left = next()
+      while (true) {
+        const t = peek()
+        if (t.t === 'op' && ops.includes(t.v)) {
+          p++
+          left = { kind: 'binary', op: t.v, left, right: next() }
+          if (single) break
+        } else break
+      }
+      return left
+    }
+  }
+  function unary(): Ast {
+    const t = peek()
+    if (t.t === 'op' && (t.v === '-' || t.v === '!')) {
+      p++
+      return { kind: 'unary', op: t.v, arg: unary() }
+    }
+    return postfix()
+  }
+  function postfix(): Ast {
+    const t = peek()
+    if (t.t === 'path') {
+      p++
+      if (isOp('(')) {
+        p++
+        const args: Ast[] = []
+        if (!isOp(')')) {
+          args.push(ternary())
+          while (isOp(',')) {
+            p++
+            args.push(ternary())
+          }
+        }
+        expect(')')
+        return { kind: 'call', callee: t.parts, args, pos: t.pos }
+      }
+      return { kind: 'path', parts: t.parts, pos: t.pos }
+    }
+    return primary()
+  }
+  function primary(): Ast {
+    const t = peek()
+    if (t.t === 'num') {
+      p++
+      return { kind: 'num', value: t.v }
+    }
+    if (t.t === 'op' && t.v === '(') {
+      p++
+      const e = ternary()
+      expect(')')
+      return e
+    }
+    if (t.t === 'eof') throw new FormulaSyntaxError('Unexpected end of formula', t.pos)
+    throw new FormulaSyntaxError(`Unexpected "${t.t === 'op' ? t.v : '?'}"`, t.pos)
+  }
+  const mul = binaryLevel(unary, ['*', '/', '%'])
+  const add = binaryLevel(mul, ['+', '-'])
+  const cmp = binaryLevel(add, ['<', '<=', '==', '!=', '>=', '>'], true)
+  const and = binaryLevel(cmp, ['&&'])
+  const or = binaryLevel(and, ['||'])
+
+  const ast = ternary()
+  if (peek().t !== 'eof') throw new FormulaSyntaxError('Unexpected extra input', peek().pos)
+  return ast
+}
+
+const parseCache = new Map<string, ParseResult>()
+
+/** Parse a formula string (cached). */
+export function parseFormula(src: string): ParseResult {
+  const cached = parseCache.get(src)
+  if (cached) return cached
+  let result: ParseResult
+  try {
+    result = { ok: true, ast: parseTokens(tokenize(src)) }
+  } catch (e) {
+    if (e instanceof FormulaSyntaxError) result = { ok: false, error: e.message, pos: e.pos }
+    else throw e
+  }
+  if (parseCache.size > 2000) parseCache.clear()
+  parseCache.set(src, result)
+  return result
+}
+
+/** Variable resolver supplied by the engine so the evaluator stays independent of RunState. */
 export interface FormulaEnv {
   variable(parts: string[]): number | undefined // undefined = unknown variable
   aggregate(root: string, fn: 'sum' | 'avg' | 'max' | 'min', statId: string): number | undefined
@@ -57,14 +215,198 @@ export interface FormulaEnv {
   warn(message: string): void
 }
 
-export function evaluateAst(_ast: Ast, _env: FormulaEnv): number {
-  throw new Error('Not implemented yet (ticket F-02)')
+export const FUNCTIONS = ['min', 'max', 'floor', 'ceil', 'round', 'abs', 'clamp', 'rand'] as const
+export const AGG_ROOTS = ['actors', 'group', 'party'] as const
+export const AGG_FNS = ['sum', 'avg', 'max', 'min'] as const
+
+const truthy = (n: number) => n !== 0
+const b = (x: boolean) => (x ? 1 : 0)
+
+export function evaluateAst(ast: Ast, env: FormulaEnv): number {
+  switch (ast.kind) {
+    case 'num':
+      return ast.value
+    case 'path': {
+      const v = env.variable(ast.parts)
+      if (v === undefined) {
+        env.warn(`Unknown variable "${ast.parts.join('.')}"`)
+        return 0
+      }
+      return v
+    }
+    case 'unary': {
+      const a = evaluateAst(ast.arg, env)
+      return ast.op === '-' ? -a : b(!truthy(a))
+    }
+    case 'ternary':
+      return truthy(evaluateAst(ast.cond, env)) ? evaluateAst(ast.then, env) : evaluateAst(ast.else, env)
+    case 'binary': {
+      if (ast.op === '&&') return b(truthy(evaluateAst(ast.left, env)) && truthy(evaluateAst(ast.right, env)))
+      if (ast.op === '||') return b(truthy(evaluateAst(ast.left, env)) || truthy(evaluateAst(ast.right, env)))
+      const l = evaluateAst(ast.left, env)
+      const r = evaluateAst(ast.right, env)
+      switch (ast.op) {
+        case '+':
+          return l + r
+        case '-':
+          return l - r
+        case '*':
+          return l * r
+        case '/':
+          return r === 0 ? 0 : l / r
+        case '%':
+          return r === 0 ? 0 : l % r
+        case '<':
+          return b(l < r)
+        case '<=':
+          return b(l <= r)
+        case '==':
+          return b(l === r)
+        case '!=':
+          return b(l !== r)
+        case '>=':
+          return b(l >= r)
+        case '>':
+          return b(l > r)
+      }
+      return 0
+    }
+    case 'call': {
+      if (ast.callee.length === 2 && (AGG_ROOTS as readonly string[]).includes(ast.callee[0]) && (AGG_FNS as readonly string[]).includes(ast.callee[1])) {
+        const arg = ast.args[0]
+        if (!arg || arg.kind !== 'path' || arg.parts.length !== 1) {
+          env.warn(`${ast.callee.join('.')}() needs a stat name, e.g. ${ast.callee.join('.')}(STR)`)
+          return 0
+        }
+        const v = env.aggregate(ast.callee[0], ast.callee[1] as 'sum', arg.parts[0])
+        if (v === undefined) {
+          env.warn(`Unknown stat "${arg.parts[0]}"`)
+          return 0
+        }
+        return v
+      }
+      const name = ast.callee.join('.')
+      const args = ast.args.map((a) => evaluateAst(a, env))
+      switch (name) {
+        case 'min':
+          return args.length ? Math.min(...args) : 0
+        case 'max':
+          return args.length ? Math.max(...args) : 0
+        case 'floor':
+          return Math.floor(args[0] ?? 0)
+        case 'ceil':
+          return Math.ceil(args[0] ?? 0)
+        case 'round':
+          return Math.round(args[0] ?? 0)
+        case 'abs':
+          return Math.abs(args[0] ?? 0)
+        case 'clamp':
+          return Math.min(Math.max(args[0] ?? 0, args[1] ?? -Infinity), args[2] ?? Infinity)
+        case 'rand':
+          return env.rand(Math.trunc(args[0] ?? 0), Math.trunc(args[1] ?? 0))
+      }
+      env.warn(`Unknown function "${name}"`)
+      return 0
+    }
+  }
 }
 
-/** For the editor: list unknown variables / bad function names given the adventure's known names. */
-export function checkFormula(
-  _src: string,
-  _known: { stats: string[]; tags: string[]; items: string[]; enemies: string[]; bindings: string[] },
-): { pos: number; message: string }[] {
-  throw new Error('Not implemented yet (ticket F-03)')
+/** Parse + evaluate. Syntax errors warn and return 0. */
+export function evaluateFormula(src: string, env: FormulaEnv): number {
+  const r = parseFormula(src)
+  if (!r.ok) {
+    env.warn(`Formula error in "${src}": ${r.error} at ${r.pos}`)
+    return 0
+  }
+  const v = evaluateAst(r.ast, env)
+  return Number.isFinite(v) ? v : 0
+}
+
+export interface KnownNames {
+  stats: string[]
+  tags: string[]
+  items: string[]
+  enemies: string[]
+  bindings: string[]
+  currencies?: string[]
+}
+
+const CHAR_ROOTS = ['initiator', 'acting', 'self', 'source']
+const CHAR_FIELDS = ['hp', 'maxHp', 'alive']
+
+/** Static check for the editor/validation: syntax errors, unknown variables and functions, with positions. */
+export function checkFormula(src: string, known: KnownNames): { pos: number; message: string }[] {
+  const r = parseFormula(src)
+  if (!r.ok) return [{ pos: r.pos, message: r.error }]
+  const problems: { pos: number; message: string }[] = []
+  const stats = new Set(known.stats)
+  const tags = new Set(known.tags)
+  const checkCharField = (field: string | undefined, rest: string[], pos: number, full: string) => {
+    if (field === undefined) return problems.push({ pos, message: `"${full}" needs a field, e.g. ${full}.hp` })
+    if (CHAR_FIELDS.includes(field) || stats.has(field) || tags.has(field)) return
+    if (field === 'items' && rest.length === 1) {
+      if (!known.items.includes(rest[0])) problems.push({ pos, message: `Unknown item "${rest[0]}"` })
+      return
+    }
+    if (field === 'money' && rest.length === 1) {
+      if (!(known.currencies ?? []).includes(rest[0])) problems.push({ pos, message: `Unknown currency "${rest[0]}"` })
+      return
+    }
+    problems.push({ pos, message: `Unknown stat or tag "${field}" in "${full}"` })
+  }
+  const visit = (a: Ast): void => {
+    switch (a.kind) {
+      case 'num':
+        return
+      case 'unary':
+        return visit(a.arg)
+      case 'binary':
+        visit(a.left)
+        return visit(a.right)
+      case 'ternary':
+        visit(a.cond)
+        visit(a.then)
+        return visit(a.else)
+      case 'call': {
+        const name = a.callee.join('.')
+        if (a.callee.length === 2 && (AGG_ROOTS as readonly string[]).includes(a.callee[0])) {
+          if (!(AGG_FNS as readonly string[]).includes(a.callee[1])) problems.push({ pos: a.pos, message: `Unknown function "${name}"` })
+          const arg = a.args[0]
+          if (!arg || arg.kind !== 'path' || arg.parts.length !== 1) problems.push({ pos: a.pos, message: `${name}() needs a stat name` })
+          else if (!stats.has(arg.parts[0])) problems.push({ pos: arg.pos, message: `Unknown stat "${arg.parts[0]}"` })
+          return
+        }
+        if (!(FUNCTIONS as readonly string[]).includes(name)) problems.push({ pos: a.pos, message: `Unknown function "${name}"` })
+        a.args.forEach(visit)
+        return
+      }
+      case 'path': {
+        const [root, field, ...rest] = a.parts
+        const full = a.parts.join('.')
+        if (CHAR_ROOTS.includes(root) || known.bindings.includes(root)) return void checkCharField(field, rest, a.pos, full)
+        if (root === 'game' || root === 'node') {
+          if (!field) problems.push({ pos: a.pos, message: `"${root}" needs a tag name, e.g. ${root}.alarm` })
+          else if (!tags.has(field)) problems.push({ pos: a.pos, message: `Unknown tag "${field}"` })
+          return
+        }
+        if (root === 'encounter') {
+          if (field !== 'enemies') problems.push({ pos: a.pos, message: `Use encounter.enemies or encounter.enemies.<enemyId>` })
+          else if (rest[0] && !known.enemies.includes(rest[0])) problems.push({ pos: a.pos, message: `Unknown enemy "${rest[0]}"` })
+          return
+        }
+        if ((AGG_ROOTS as readonly string[]).includes(root)) {
+          if (root === 'party' && field === 'money') {
+            if (!rest[0] || !(known.currencies ?? []).includes(rest[0])) problems.push({ pos: a.pos, message: `Use party.money.<currency>` })
+            return
+          }
+          if (!['count', 'alive'].includes(field ?? '')) problems.push({ pos: a.pos, message: `Use ${root}.count or ${root}.alive` })
+          return
+        }
+        if (root === 'amount' && a.parts.length === 1) return
+        problems.push({ pos: a.pos, message: `Unknown variable "${full}"` })
+      }
+    }
+  }
+  visit(r.ast)
+  return problems
 }

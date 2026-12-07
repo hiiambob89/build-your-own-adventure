@@ -9,9 +9,9 @@ reactions, party splitting, death and ghosts. Static site on GitHub Pages; LAN m
 - Rules for AI agents: [AGENTS.md](AGENTS.md)
 
 ## Status
-Scaffold done: schema + validation + migrations (complete, tested), seeded RNG (complete, tested),
-engine modules stubbed with detailed outlines, two sample adventures, Pages deploy workflow.
-Next: ticket E-03 in docs/PLAN.md.
+Schema, load/migrate pipeline and the full game engine are implemented and tested (54 tests), plus
+two sample adventures (the showcase exercises every feature) and the Pages deploy workflow.
+Next: UI tickets in docs/PLAN.md (start at P-01), and V-01..V-03 validation.
 
 ## Develop
 ```

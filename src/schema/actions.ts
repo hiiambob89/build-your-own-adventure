@@ -16,10 +16,12 @@ export const StatePatch = z.object({
         hp: z.object({ current: z.number().int().optional(), max: z.number().int().optional() }).optional(),
         tags: z.array(TagInstance).optional(), // replaces the tag list
         items: z.record(z.string(), z.number().int()).optional(), // replaces the inventory
+        money: z.record(z.string(), z.number().int()).optional(), // replaces the wallet
       }),
     )
     .optional(),
   sharedItems: z.record(z.string(), z.number().int()).optional(),
+  sharedMoney: z.record(z.string(), z.number().int()).optional(),
   gameTags: z.array(TagInstance).optional(),
   nodeTags: z.record(z.string(), z.array(TagInstance)).optional(),
   groups: z.array(z.object({ id: Id, characterIds: z.array(Id) })).optional(),
@@ -28,6 +30,11 @@ export type StatePatch = z.infer<typeof StatePatch>
 
 export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('setActingCharacter'), characterId: Id }),
+  z.object({ type: z.literal('advanceBeat') }), // Continue: next slide in the active group's node
+  z.object({ type: z.literal('takePlacement'), placementId: z.string() }), // pick up a scattered note/item in this room
+  z.object({ type: z.literal('readItem'), characterId: Id, itemId: Id }), // read a note item
+  z.object({ type: z.literal('buyItem'), shopId: Id, itemId: Id, characterId: Id, qty: z.number().int().min(1) }),
+  z.object({ type: z.literal('sellItem'), shopId: Id, itemId: Id, characterId: Id, qty: z.number().int().min(1) }),
   z.object({ type: z.literal('takeChoice'), choiceId: Id, actorIds: z.array(Id).optional() }),
   z.object({ type: z.literal('useItem'), characterId: Id, itemId: Id }),
   z.object({

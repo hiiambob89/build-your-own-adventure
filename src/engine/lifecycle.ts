@@ -1,37 +1,207 @@
 /**
- * Node entry, death/ghost checks, party wipe, group merge, ending detection.
- * Tickets E-12 (death), E-13 (enterNode), E-21 (merge).
+ * Node entry, death, party wipe, group merge, ending detection.
  */
-import { notImplemented, type EngineContext } from './context'
+import { SYSTEM_TAGS, type ExecFrame } from '../schema'
+import { log, type EngineContext } from './context'
+import { COMBAT_STUB_MESSAGE, insertEncounter, popReturn } from './encounters'
+import { evaluate } from './conditions'
+import { emit } from './events'
+import { renderText } from './text'
+import { isDead, isGhost, livingMembers, setTag, sortByParty } from './state'
 
 /**
- * Move a group to a node and run its onEnter.
- * OUTLINE
- * 1. group.nodeId = nodeId; log 'move' "<group label> → <node title>".
- * 2. If runOnEnter: pushEffects(node.onEnter) with context label "Enter: <title>".
- *    enterNode NEVER calls runStack itself — it is called from inside the interpreter (__enterNode), and the
- *    running loop picks the new frame up. Callers outside the interpreter (createRun, dmJump) call runStack after.
- * Ending nodes: if node.type === 'ending' → mark the group finished (it stays there). When EVERY group is on an
- * ending node → status 'ended', endingNodeId = active group's node.
- * Encounter-entry nodes with resolution 'combat': log the COMBAT_STUB_MESSAGE.
+ * Move a group to a node and queue its onEnter (+ enter/leave triggers). Never runs the stack itself.
+ * Order of execution: leaveNode triggers (old node) → onEnter → enterNode triggers.
  */
-export function enterNode(_ctx: EngineContext, _groupId: string, _nodeId: string, _runOnEnter = true): void {
-  return notImplemented('E-13')
+export function enterNode(ctx: EngineContext, groupId: string, nodeId: string, runOnEnter = true, opts: { silent?: boolean } = {}): void {
+  const group = ctx.state.groups.find((g) => g.id === groupId)
+  const node = ctx.idx.nodes.get(nodeId)
+  if (!group || !node) {
+    log(ctx, { kind: 'warning', message: `Can't move to unknown scene "${nodeId}".` })
+    return
+  }
+  const prev = group.nodeId
+  group.nodeId = nodeId
+  group.beat = 0
+  ;(ctx.moved ??= new Set()).add(groupId)
+  if (!opts.silent) log(ctx, { kind: 'move', message: `→ ${node.title}` })
+  // enterNode triggers run LAST → push them first
+  emit(ctx, 'enterNode', { nodeId })
+  if (runOnEnter && node.onEnter?.length) {
+    ctx.state.execStack.push({ effects: node.onEnter, index: 0, bindings: {}, context: { reactionDepth: 0, label: `Enter: ${node.title}` } })
+  }
+  // leaveNode triggers of the previous node run FIRST → push them last
+  if (prev !== nodeId && ctx.idx.nodes.has(prev)) emit(ctx, 'leaveNode', { nodeId: prev })
+  const entryId = ctx.idx.entryByNodeId.get(nodeId)
+  if (entryId && ctx.idx.entries.get(entryId)?.entry.resolution === 'combat') log(ctx, { kind: 'system', message: COMBAT_STUB_MESSAGE })
+}
+
+/** Handles '$return' and encounter insertion for a resolved choice target. */
+export function enterOrReturn(ctx: EngineContext, targetIn: string, groupId?: string, encounterPoolId?: string, forceEntryId?: string): void {
+  const gid = groupId ?? ctx.state.activeGroupId
+  let target = targetIn
+  if (target === '$stay') {
+    if (!encounterPoolId) return // stay put: no re-entry, beats keep their place
+    target = ctx.state.groups.find((g) => g.id === gid)?.nodeId ?? target // encounter, then come back here
+  }
+  let dest: string | undefined = target
+  if (encounterPoolId) {
+    // the choice's normal destination is where we come back to after the encounter
+    if (target === '$return') {
+      // returning from one encounter straight into another: keep the outer return target
+      const outer = popReturn(ctx)
+      if (outer && insertEncounter(ctx, encounterPoolId, outer, forceEntryId)) return
+      if (outer) return enterNode(ctx, gid, outer)
+      return
+    }
+    if (insertEncounter(ctx, encounterPoolId, target, forceEntryId)) return
+  }
+  if (target === '$return') {
+    dest = popReturn(ctx)
+    if (!dest) return
+  }
+  enterNode(ctx, gid, dest)
 }
 
 /**
- * Run by applyAction after runStack returns 'done' (stack empty). Steps 2–3 may push new effects
- * (onEnter of the game-over / goto node): if so, applyAction runs the stack again and calls afterSettle
- * again, until nothing new happens (cap 20 loops → warning).
- * 1. Death (E-12): if healthEnabled && deathAtZeroHealth: every character with hp.current <= 0 and no 'dead' →
- *    add 'dead', deathSeq = state.seq++, plus 'ghost' if ghostsEnabled. Log "<name> has died".
- * 2. Wipe: if there is ≥1 character and all are dead (ghosts count as dead) → gameOverNodeId ? move active group
- *    there (enterNode, runOnEnter true) : status 'gameOver'. Log.
- * 3. pendingGoto: apply (group 'all' → every group) via enterNode; clear it first.
- * 4. Merge (E-21): groups with same nodeId AND equal returnStack → merge into the lower id (concat members in
- *    party order). Fix activeGroupId if it was removed. Log "Groups reunited".
- * 5. If the acting character is dead and not a ghost → set currentActorIds to [first living member] or [].
+ * Continue: advance the active group to the next slide whose showIf passes, and queue its effects.
+ * If no later slide qualifies, jump to the last slide (so choices appear). Returns false if already at the end.
  */
-export function afterSettle(_ctx: EngineContext): void {
-  notImplemented('E-12')
+export function advanceBeat(ctx: EngineContext): boolean {
+  const s = ctx.state
+  const g = s.groups.find((x) => x.id === s.activeGroupId)
+  const node = g ? ctx.idx.nodes.get(g.nodeId) : undefined
+  if (!g || !node) return false
+  const beats = node.beats ?? []
+  const cur = g.beat ?? 0
+  if (cur >= beats.length) return false
+  for (let i = cur + 1; i <= beats.length; i++) {
+    const b = beats[i - 1]
+    if (!evaluate(ctx, b.showIf, { bindings: {} })) continue
+    g.beat = i
+    log(ctx, { kind: 'message', message: renderText(ctx, b.text, { bindings: {} }) })
+    if (b.effects?.length) s.execStack.push({ effects: b.effects, index: 0, bindings: {}, context: { reactionDepth: 0, label: `${node.title} (beat ${i})` } })
+    return true
+  }
+  g.beat = beats.length
+  return true
 }
+
+/**
+ * Move characters to a room. Whole groups move (with onEnter); a subset of a group splits off into a new
+ * group at the destination (its onEnter is not run, since logic targets the active group).
+ */
+export function teleport(ctx: EngineContext, ids: string[], nodeId: string): void {
+  const s = ctx.state
+  const node = ctx.idx.nodes.get(nodeId)
+  if (!node || ids.length === 0) {
+    log(ctx, { kind: 'effect', message: node ? 'Teleport: nobody to move.' : `Teleport: unknown scene "${nodeId}".` })
+    return
+  }
+  for (const g of [...s.groups]) {
+    const moving = g.characterIds.filter((id) => ids.includes(id))
+    if (!moving.length) continue
+    const names = moving.map((id) => s.characters[id]?.name ?? id).join(', ')
+    if (moving.length === g.characterIds.length) {
+      log(ctx, { kind: 'move', message: `${names} vanish and reappear in "${node.title}".` })
+      g.returnStack = []
+      if (s.activeEncounter?.groupId === g.id) s.activeEncounter = undefined
+      enterNode(ctx, g.id, nodeId, true, { silent: true })
+    } else {
+      const n = Math.max(0, ...s.groups.map((x) => Number(x.id.replace(/\D/g, '')) || 0)) + 1
+      g.characterIds = g.characterIds.filter((id) => !moving.includes(id))
+      s.groups.push({ id: `g${n}`, characterIds: moving, nodeId, returnStack: [], beat: 0 })
+      ;(ctx.moved ??= new Set()).add(`g${n}`)
+      log(ctx, { kind: 'move', message: `${names} vanish and reappear in "${node.title}", separated from the others.` })
+    }
+  }
+}
+
+/** Mark a character dead (and ghost if enabled). Queues characterDied triggers. */
+export function markDead(ctx: EngineContext, id: string): void {
+  const c = ctx.state.characters[id]
+  if (!c) return
+  setTag(ctx, { scope: 'character', id }, SYSTEM_TAGS.dead)
+  c.deathSeq = ctx.state.seq++
+  const ghosts = ctx.idx.adventure.settings.ghostsEnabled
+  if (ghosts) setTag(ctx, { scope: 'character', id }, SYSTEM_TAGS.ghost)
+  log(ctx, { kind: 'effect', message: `${c.name} has died${ghosts ? ' and lingers as a ghost' : ''}.` })
+  emit(ctx, 'characterDied', { subjectId: id })
+}
+
+/**
+ * Run after the stack empties. May queue new work (game-over node, pending goto) — applyAction loops.
+ */
+export function afterSettle(ctx: EngineContext): boolean {
+  const s = ctx.state
+  const settings = ctx.idx.adventure.settings
+  if (s.status !== 'playing') return false
+  // 1. death sweep (catches HP set to 0 by setStat-like edits)
+  if (settings.healthEnabled && settings.deathAtZeroHealth) {
+    for (const c of Object.values(s.characters)) if (c.hp && c.hp.current <= 0 && !isDead(ctx, c.id)) markDead(ctx, c.id)
+    if (s.execStack.length) return true // let characterDied triggers run first
+  }
+  // 2. party wipe
+  const all = Object.keys(s.characters)
+  if (all.length && all.every((id) => isDead(ctx, id))) {
+    const go = settings.gameOverNodeId
+    if (go && ctx.idx.nodes.has(go) && !s.groups.every((g) => g.nodeId === go)) {
+      log(ctx, { kind: 'system', message: 'The whole party has fallen.' })
+      for (const g of s.groups) if (g.id !== s.activeGroupId) g.nodeId = go
+      enterNode(ctx, s.activeGroupId, go)
+      return true
+    }
+    if (!go) {
+      s.status = 'gameOver'
+      log(ctx, { kind: 'system', message: 'Game over: the whole party has fallen.' })
+      return false
+    }
+  }
+  // 3. pending goto
+  if (s.pendingGoto) {
+    const { nodeId, group } = s.pendingGoto
+    s.pendingGoto = undefined
+    const ids = group === 'all' ? s.groups.map((g) => g.id) : [s.activeGroupId]
+    for (const gid of ids) enterNode(ctx, gid, nodeId)
+    return true
+  }
+  // 4. merge groups that moved into the same node (same return stack)
+  mergeGroups(ctx)
+  ctx.moved?.clear()
+  // 5. ending: every group stands on an ending node
+  if (s.groups.every((g) => ctx.idx.nodes.get(g.nodeId)?.type === 'ending')) {
+    s.status = 'ended'
+    s.endingNodeId = s.groups.find((g) => g.id === s.activeGroupId)?.nodeId
+    const n = s.endingNodeId ? ctx.idx.nodes.get(s.endingNodeId) : undefined
+    log(ctx, { kind: 'system', message: `The End: ${n?.title ?? ''}` })
+    return false
+  }
+  // 6. acting character must be able to act
+  const g = s.groups.find((x) => x.id === s.activeGroupId)
+  const actor = s.currentActorIds[0]
+  if (g && (!actor || !g.characterIds.includes(actor) || (isDead(ctx, actor) && !isGhost(ctx, actor)))) {
+    const living = livingMembers(ctx, g.id)
+    s.currentActorIds = living.length ? [living[0]] : g.characterIds.filter((id) => isGhost(ctx, id)).slice(0, 1)
+  }
+  return false
+}
+
+export function mergeGroups(ctx: EngineContext): void {
+  const s = ctx.state
+  if (s.groups.length < 2) return
+  const keep: typeof s.groups = []
+  for (const g of [...s.groups].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))) {
+    const moved = ctx.moved ?? new Set<string>()
+    const into = keep.find(
+      (k) => k.nodeId === g.nodeId && JSON.stringify(k.returnStack) === JSON.stringify(g.returnStack) && (moved.has(k.id) || moved.has(g.id)),
+    )
+    if (into) {
+      into.characterIds = sortByParty(ctx, [...into.characterIds, ...g.characterIds])
+      if (s.activeGroupId === g.id) s.activeGroupId = into.id
+      log(ctx, { kind: 'system', message: 'The party is reunited.' })
+    } else keep.push(g)
+  }
+  s.groups = keep
+}
+
+export type { ExecFrame }

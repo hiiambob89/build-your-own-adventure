@@ -7,6 +7,8 @@ import {
   EffectSchema,
   ModifierSchema,
   ReactionSchema,
+  TagDecaySchema,
+  TriggerSchema,
 } from './logic'
 
 const optStr = z.string().optional()
@@ -28,6 +30,8 @@ export const TagDef = z.object({
   description: optStr,
   system: z.boolean().optional(), // built-in, not deletable
   reactions: z.array(ReactionSchema).optional(),
+  triggers: z.array(TriggerSchema).optional(),
+  decay: TagDecaySchema.optional(), // countdown: value -= by on event; removed at 0 if removeAtZero
 })
 export type TagDef = z.infer<typeof TagDef>
 
@@ -49,7 +53,9 @@ export const ClassDef = z.object({
   baseMaxHp: z.number().int().min(1).optional(),
   startingTags: z.array(TagInstance),
   startingItems: z.array(ItemStack),
+  startingMoney: z.record(z.string(), z.number().int()).optional(),
   reactions: z.array(ReactionSchema).optional(),
+  triggers: z.array(TriggerSchema).optional(),
 })
 export type ClassDef = z.infer<typeof ClassDef>
 
@@ -63,8 +69,16 @@ export const CharacterDef = z.object({
   maxHp: z.number().int().min(1).optional(),
   tags: z.array(TagInstance),
   items: z.array(ItemStack),
+  money: z.record(z.string(), z.number().int()).optional(), // added to the class's starting money
 })
 export type CharacterDef = z.infer<typeof CharacterDef>
+
+/** A currency (gold, silver, favors…). */
+export const CurrencyDef = z.object({ id: Id, name: z.string(), symbol: optStr })
+export type CurrencyDef = z.infer<typeof CurrencyDef>
+
+export const Price = z.object({ currencyId: Id, amount: z.number().int().min(0) })
+export type Price = z.infer<typeof Price>
 
 export const ItemDef = z.object({
   id: Id,
@@ -74,9 +88,70 @@ export const ItemDef = z.object({
   consumable: z.boolean().optional(), // removes 1 after onUse
   passiveModifiers: z.array(z.object({ statId: Id, add: z.number() })).optional(),
   onUse: z.array(EffectSchema).optional(),
+  readable: z.object({ text: z.string(), loreId: optStr }).optional(), // a note: "Read" shows the text (and adds loreId to the journal)
+  value: Price.optional(), // base price for shops
   reactions: z.array(ReactionSchema).optional(),
+  triggers: z.array(TriggerSchema).optional(),
 })
 export type ItemDef = z.infer<typeof ItemDef>
+
+/** A lore entry: a note, journal page, riddle, rumor. Discovered entries go in the party's journal. */
+export const LoreEntry = z.object({
+  id: Id,
+  title: z.string(),
+  text: z.string(),
+  category: optStr, // e.g. 'Notes', 'History', 'Riddles' (journal grouping)
+})
+export type LoreEntry = z.infer<typeof LoreEntry>
+
+/**
+ * Scatter rule: at the start of a run, place each thing in a random room from `where`.
+ * Placed things appear in that room's "Look around" section; taking one gives the item to the
+ * acting character or reveals the lore entry.
+ */
+export const ScatterRule = z.object({
+  id: Id,
+  name: z.string(),
+  things: z.array(
+    z.object({
+      kind: z.enum(['lore', 'item']),
+      id: Id, // loreId or itemId
+      qty: z.number().int().min(1).optional(), // items only
+      label: optStr, // what players see before taking it, e.g. "A torn scrap of paper"
+    }),
+  ),
+  where: z.object({
+    nodeIds: z.array(Id).optional(), // candidate rooms
+    nodeTag: optStr, // or: every room with this authored tag
+  }),
+  spread: z.boolean().optional(), // true: at most one thing per room while rooms remain (default true)
+  chance: z.number().min(0).max(100).optional(), // each thing is placed with this % chance (default 100)
+})
+export type ScatterRule = z.infer<typeof ScatterRule>
+
+
+/**
+ * A merchant. Put `shopId` on a node to open it there. Prices default to ItemDef.value.
+ * Final price = round(base × priceMultiplier × (100 + Σ priceModifiers) / 100), min 0.
+ * Selling back pays round(value × buybackRate) if buybackRate is set (otherwise the shop doesn't buy).
+ */
+export const ShopDef = z.object({
+  id: Id,
+  name: z.string(),
+  greeting: optStr,
+  stock: z.array(
+    z.object({
+      itemId: Id,
+      price: Price.optional(), // overrides ItemDef.value
+      qty: z.number().int().min(0).optional(), // limited stock; omit = unlimited
+      visibleIf: ConditionSchema.optional(),
+    }),
+  ),
+  priceMultiplier: z.number().min(0).optional(), // default 1
+  priceModifiers: z.array(ModifierSchema).optional(), // percent, e.g. -5 per CHA point above 3 (evaluated for the buyer as acting character)
+  buybackRate: z.number().min(0).max(1).optional(), // e.g. 0.5 = buys items at half value
+})
+export type ShopDef = z.infer<typeof ShopDef>
 
 export const EnemyDef = z.object({
   id: Id,
@@ -125,6 +200,25 @@ export const Choice = z.object({
   visibleIf: ConditionSchema.optional(), // hidden when false
   enabledIf: ConditionSchema.optional(), // shown but locked when false
   lockedText: optStr, // e.g. "Requires the Iron Key"; editor can auto-generate from enabledIf
+  /**
+   * How a failed enabledIf is shown (default: settings.defaultGateDisplay):
+   * - showReason: locked button + reason
+   * - hideReason: locked button, just "Locked"
+   * - hidden: the choice doesn't appear at all
+   * - tryAndFail: looks like a normal choice; taking it while the gate fails runs gateFailOutcome
+   *   (default: stay here with the message lockedText ?? "That didn't work.")
+   */
+  gateDisplay: z.enum(['showReason', 'hideReason', 'hidden', 'tryAndFail']).optional(),
+  gateFailOutcome: Outcome.optional(),
+  fromBeat: z.number().int().min(0).optional(), // first slide index at which this choice appears (default: the last slide)
+  once: z.boolean().optional(), // disappears after it's taken (per run); great with '$stay' for exploring
+  /**
+   * UI grouping. 'explore' choices are shown in a separate "Look around" section (examine objects,
+   * search, read). Default: 'explore' when the resolution's every target is '$stay', otherwise 'action'.
+   * Room state for multi-step exploration lives in node tags (e.g. set 'drawer-open' on currentNode,
+   * and a second explore choice has visibleIf hasTag currentNode drawer-open).
+   */
+  kind: z.enum(['action', 'explore']).optional(),
   ghostAllowed: z.boolean().optional(),
   takenBy: TakenBy.optional(), // default 'one'
   actorFilter: ConditionSchema.optional(), // evaluated per candidate with `self`
@@ -134,6 +228,19 @@ export const Choice = z.object({
   showOdds: z.enum(['shown', 'hidden']).optional(), // overrides campaign default
 })
 export type Choice = z.infer<typeof Choice>
+
+/**
+ * A beat ("slide") inside a node. Slide 0 is the node's own text + onEnter (run on arrival).
+ * Slides 1..n are node.beats; the DM (or player) clicks Continue to advance. Each beat's effects run
+ * when it is reached, so a room can be described first and its event happen on the next click.
+ */
+export const Beat = z.object({
+  id: Id,
+  text: z.string(),
+  effects: z.array(EffectSchema).optional(),
+  showIf: ConditionSchema.optional(), // skipped (and its effects not run) when false at the moment it would be reached
+})
+export type Beat = z.infer<typeof Beat>
 
 export const NodeType = z.enum(['start', 'story', 'encounter', 'ending'])
 export type NodeType = z.infer<typeof NodeType>
@@ -145,8 +252,11 @@ export const StoryNode = z.object({
   text: z.string(), // plain text in v1; may contain {placeholders} (see engine/text.ts)
   position: z.object({ x: z.number(), y: z.number() }),
   tags: z.array(TagInstance),
-  onEnter: z.array(EffectSchema).optional(),
+  onEnter: z.array(EffectSchema).optional(), // runs on arrival, with slide 0 (the node text)
+  beats: z.array(Beat).optional(), // further slides, advanced with Continue
+  shopId: optStr, // a merchant is open here
   choices: z.array(Choice),
+  triggers: z.array(TriggerSchema).optional(), // active while the active group is here
   ending: z.object({ kind: z.enum(['victory', 'defeat', 'neutral']) }).optional(),
 })
 export type StoryNode = z.infer<typeof StoryNode>
@@ -169,6 +279,7 @@ export const EncounterEntry = z.object({
   node: StoryNode, // node.type should be 'encounter'; its choices may resolve to '$return'
   enemies: z.array(EnemyGroup).optional(),
   resolution: z.enum(['probabilistic', 'combat']), // 'combat' = stub in v1
+  triggers: z.array(TriggerSchema).optional(), // active while this encounter is active
 })
 export type EncounterEntry = z.infer<typeof EncounterEntry>
 
@@ -188,14 +299,15 @@ export const CampaignSettings = z.object({
   inventoryMode: z.enum(['shared', 'individual']),
   partyMode: z.enum(['together', 'allowSplit']),
   defaultShowOdds: z.enum(['shown', 'hidden']),
+  defaultGateDisplay: z.enum(['showReason', 'hideReason', 'hidden', 'tryAndFail']).optional(), // default showReason
   healthEnabled: z.boolean(),
   defaultMaxHp: z.number().int().min(1),
   deathAtZeroHealth: z.boolean(),
   ghostsEnabled: z.boolean(),
   gameOverNodeId: optStr,
   allowPlayerCharacterCreation: z.boolean(), // later phase; schema only
-  defaultChanceMin: z.number(), // default 5
-  defaultChanceMax: z.number(), // default 95
+  defaultChanceMin: z.number(), // default 0
+  defaultChanceMax: z.number(), // default 100
   reactionDepthLimit: z.number().int().min(1), // default 10
 })
 export type CampaignSettings = z.infer<typeof CampaignSettings>
@@ -209,7 +321,7 @@ export const DEFAULT_SETTINGS: CampaignSettings = {
   deathAtZeroHealth: true,
   ghostsEnabled: false,
   allowPlayerCharacterCreation: false,
-  defaultChanceMin: 5,
-  defaultChanceMax: 95,
+  defaultChanceMin: 0,
+  defaultChanceMax: 100,
   reactionDepthLimit: 10,
 }

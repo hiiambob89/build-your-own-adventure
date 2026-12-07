@@ -389,7 +389,7 @@ UX requirements:
 interface Chance {
   base: number;                 // 0–100
   modifiers?: Modifier[];
-  min?: number; max?: number;   // default 5 / 95 so nothing is ever 100% certain unless the author sets it
+  min?: number; max?: number;   // default 0 / 100
 }
 type Modifier =
   | { kind: 'perStatPoint'; target: Target; statId: string; perPoint: number; above?: number }
@@ -528,7 +528,7 @@ effectiveStat(c, s) = c.stats[s] + Σ passiveModifiers of items held (individual
 modifierValue:
   perStatPoint → perPoint × max(0, effectiveStat(target, statId) − (above ?? 0))
   ifCondition  → add if evaluate(when) else 0
-chance  = clamp(base + Σ modifierValue, min ?? 5, max ?? 95)
+chance  = clamp(base + Σ modifierValue, min ?? 0, max ?? 100)
 roll    = rng.int(1, 100);   success = roll ≤ chance
 weights = outcomes.map(o => max(0, o.weight + Σ modifierValue(o.modifiers)));  pick ∝ weights (all zero → first outcome + log a warning)
 Range   = rng.int(min, max) inclusive
@@ -598,6 +598,18 @@ Run validation debounced (about 300 ms) on edit. Results are `{ severity, nodeId
 - Every DM intervention is itself an Action and is logged
 
 ---
+
+## Features added Dec 7 (all implemented in the engine; see src/schema + src/engine/scenarios.test.ts)
+
+- **Beats / slides in a node:** node text = slide 0 (with onEnter); `beats[]` are further slides with text, effects, showIf, advanced by Continue (`advanceBeat`). Choices appear at the last slide unless `fromBeat` says otherwise. Lets the DM describe a room before its event fires.
+- **Exploring inside a room:** target `$stay` = don't leave, don't re-run onEnter, keep the beat. `once` choices vanish after use. `kind: 'explore'` (auto for all-`$stay` choices) shows them under "Look around". Room state = node tags.
+- **Gate display:** per choice (default from settings): show reason / hide reason / hide the choice / **try and fail** (looks normal; failing runs `gateFailOutcome`). Gates are checked against whoever would take the choice.
+- **Triggers:** `{ on: event, when, chance, every, maxFires, effects }` on the adventure (global), nodes, encounter entries, tags, items, classes. Events: gameStart, before/afterChoice, enter/leaveNode, encounterStart/End, characterDied/Revived. Tag `decay` countdowns (e.g. poisoned 3 → 0). Used for DoTs, regen, flooding rooms, encounter hazards.
+- **Lore:** lore library + journal (`revealLore`, `knowsLore`), readable note items (`readItem`), and **scatter rules** placing notes/items into random rooms at run start (picked up via `takePlacement`).
+- **Teleport & placeThing:** move specific characters to a room (subsets split off), drop items/lore into rooms (optionally taking from a character).
+- **Currency & shops:** currencies, wallets (or shared purse), starting money, `giveMoney`/`takeMoney`/`hasMoney`, `*.money.<id>` in formulas, item values, shops on nodes with stock/limited qty/price multiplier/price modifiers/buyback (`buyItem`/`sellItem`).
+- **DM physical dice:** override `rollValue` = the next check uses the DM's d100 result. Chance defaults are now **0–100%** (no forced 5/95 floor/ceiling).
+- **Folders:** editor-only visual grouping of nodes (`adventure.editor.folders`), named, colored, collapsible, nestable.
 
 ## TV / table display window (DECIDED, high priority)
 

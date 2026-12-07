@@ -1,54 +1,126 @@
 /**
- * Chance and weight math. Ticket E-10.
+ * Chance and weight math, rolls, and DM overrides.
  */
 import type { Chance, Modifier } from '../schema'
-import { notImplemented, type EngineContext } from './context'
-import type { Scope } from './targets'
+import { log, type EngineContext } from './context'
+import { evaluate } from './conditions'
+import { evalFormula } from './formula/env'
+import { effectiveStat } from './state'
+import { resolveTarget, type Scope } from './targets'
 
 export interface Breakdown {
   total: number
-  parts: { label: string; add: number }[] // first part is "Base"
+  parts: { label: string; add: number }[]
 }
 
-/**
- * OUTLINE
- * perStatPoint: values = effectiveStat for each resolved character (purpose 'condition', statHint);
- *   aggregate (default 'max'; 'sum'|'avg'|'min'); v = aggregate(values) (none → 0);
- *   add = perPoint * max(0, v - (above ?? 0)). Label default "<STAT name> (<v>)".
- * ifCondition: add if evaluate(when). Label default from describeCondition or "Condition".
- * formula: add = evaluateFormula(formula).
- * Skip zero contributions in the breakdown list (but keep Base).
- */
-export function modifierTotal(_ctx: EngineContext, _mods: Modifier[] | undefined, _scope: Scope): Breakdown {
-  return notImplemented('E-10')
+function statName(ctx: EngineContext, id: string) {
+  return ctx.idx.stats.get(id)?.name ?? id
 }
 
-/**
- * chance = clamp(base + Σ mods, chance.min ?? settings.defaultChanceMin, chance.max ?? settings.defaultChanceMax)
- * base may be a formula. Returns integer percent + breakdown.
- */
-export function computeChance(_ctx: EngineContext, _chance: Chance, _scope: Scope): Breakdown {
-  return notImplemented('E-10')
+/** Sum of modifiers with an itemized breakdown (zero contributions omitted). */
+export function modifierTotal(ctx: EngineContext, mods: Modifier[] | undefined, scope: Scope): Breakdown {
+  const parts: { label: string; add: number }[] = []
+  let total = 0
+  for (const m of mods ?? []) {
+    let add = 0
+    let label = m.label ?? ''
+    if (m.type === 'perStatPoint') {
+      const r = resolveTarget(ctx, m.target, scope, { purpose: 'condition', statHint: m.statId })
+      const vals = r.kind === 'characters' ? r.ids.map((id) => effectiveStat(ctx, id, m.statId)) : []
+      let v = 0
+      if (vals.length) {
+        const agg = m.aggregate ?? 'max'
+        v =
+          agg === 'sum'
+            ? vals.reduce((a, b) => a + b, 0)
+            : agg === 'avg'
+              ? Math.floor(vals.reduce((a, b) => a + b, 0) / vals.length)
+              : agg === 'min'
+                ? Math.min(...vals)
+                : Math.max(...vals)
+      }
+      add = m.perPoint * Math.max(0, v - (m.above ?? 0))
+      label ||= `${statName(ctx, m.statId)} (${v})`
+    } else if (m.type === 'ifCondition') {
+      add = evaluate(ctx, m.when, scope) ? m.add : 0
+      label ||= 'Condition'
+    } else {
+      add = evalFormula(ctx, m.formula, scope)
+      label ||= m.formula
+    }
+    add = Math.trunc(add)
+    if (add !== 0) parts.push({ label, add })
+    total += add
+  }
+  return { total, parts }
 }
 
-/**
- * Roll d100 against a chance. Consumes state.pendingOverride if it is success/failure (log as 'override').
- * Logs a 'roll' entry with chance, roll, breakdown, outcome. Returns success.
- */
-export function rollChance(_ctx: EngineContext, _chance: Chance, _scope: Scope, _label: string): boolean {
-  return notImplemented('E-10')
+/** chance = clamp(base + Σ mods, min, max) as an integer percent. */
+export function computeChance(ctx: EngineContext, chance: Chance, scope: Scope): Breakdown {
+  const s = ctx.idx.adventure.settings
+  const base = Math.trunc(typeof chance.base === 'number' ? chance.base : evalFormula(ctx, chance.base.formula, scope))
+  const mods = modifierTotal(ctx, chance.modifiers, scope)
+  const min = chance.min ?? s.defaultChanceMin
+  const max = chance.max ?? s.defaultChanceMax
+  const total = Math.max(min, Math.min(max, base + mods.total))
+  return { total, parts: [{ label: 'Base', add: base }, ...mods.parts] }
 }
 
-/**
- * Pick an index from weighted options: weight_i = max(0, weight + modifierTotal(mods_i)).
- * Consumes pendingOverride {type:'outcome', index} if valid. All zero → index 0 + warning log.
- * Logs a 'roll' entry listing each option's final weight and the pick.
- */
+/** Roll d100 against a chance (consuming a DM success/failure override). Logs the roll. */
+export function rollChance(ctx: EngineContext, chance: Chance, scope: Scope, label: string): boolean {
+  const c = computeChance(ctx, chance, scope)
+  const o = ctx.state.pendingOverride
+  if (o && (o.type === 'success' || o.type === 'failure')) {
+    ctx.state.pendingOverride = undefined
+    const success = o.type === 'success'
+    log(ctx, {
+      kind: 'override',
+      message: `${label}: forced ${success ? 'success' : 'failure'} by the DM (chance was ${c.total}%).`,
+      detail: { chance: c.total, breakdown: c.parts, outcome: success ? 'success' : 'failure' },
+    })
+    return success
+  }
+  let roll: number
+  let who = 'rolled'
+  if (o?.type === 'rollValue') {
+    ctx.state.pendingOverride = undefined
+    roll = o.value
+    who = 'DM rolled'
+  } else roll = ctx.rng.int(1, 100)
+  const success = roll <= c.total
+  log(ctx, {
+    kind: who === 'DM rolled' ? 'override' : 'roll',
+    message: `${label}: ${c.total}% — ${who} ${roll} — ${success ? 'success' : 'failure'}.`,
+    detail: { chance: c.total, roll, breakdown: c.parts, outcome: success ? 'success' : 'failure' },
+  })
+  return success
+}
+
+/** Pick an index from weighted options (consuming a DM outcome override). Logs the pick. */
 export function pickWeighted(
-  _ctx: EngineContext,
-  _options: { weight: number; modifiers?: Modifier[]; label?: string }[],
-  _scope: Scope,
-  _label: string,
+  ctx: EngineContext,
+  options: { weight: number; modifiers?: Modifier[]; label?: string }[],
+  scope: Scope,
+  label: string,
 ): number {
-  return notImplemented('E-10')
+  const weights = options.map((o) => Math.max(0, Math.trunc(o.weight + modifierTotal(ctx, o.modifiers, scope).total)))
+  const names = options.map((o, i) => o.label ?? `Option ${i + 1}`)
+  const o = ctx.state.pendingOverride
+  if (o?.type === 'outcome' && o.index >= 0 && o.index < options.length) {
+    ctx.state.pendingOverride = undefined
+    log(ctx, { kind: 'override', message: `${label}: DM chose "${names[o.index]}".`, detail: { outcome: names[o.index] } })
+    return o.index
+  }
+  const total = weights.reduce((a, b) => a + b, 0)
+  if (total <= 0) {
+    log(ctx, { kind: 'warning', message: `${label}: every option has zero weight; using the first.` })
+    return 0
+  }
+  const i = ctx.rng.weightedIndex(weights)
+  log(ctx, {
+    kind: 'roll',
+    message: `${label}: ${names[i]} (${Math.round((weights[i] / total) * 100)}% chance).`,
+    detail: { outcome: names[i], breakdown: names.map((n, k) => ({ label: n, add: weights[k] })) },
+  })
+  return i
 }

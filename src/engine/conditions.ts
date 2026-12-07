@@ -1,9 +1,11 @@
 /**
- * Condition evaluation. Ticket E-06.
+ * Condition evaluation and human-readable descriptions.
  */
-import type { Cmp, Condition } from '../schema'
-import { notImplemented, type EngineContext } from './context'
-import type { Scope } from './targets'
+import type { Cmp, Condition, Target } from '../schema'
+import type { EngineContext } from './context'
+import { evalFormula } from './formula/env'
+import { effectiveStat, getTagValue, hp, inventoryOf, moneyOf, type TagHolder } from './state'
+import { resolveTarget, type Scope } from './targets'
 
 export function compare(a: number, op: Cmp, b: number): boolean {
   switch (op) {
@@ -22,25 +24,212 @@ export function compare(a: number, op: Cmp, b: number): boolean {
   }
 }
 
-/**
- * OUTLINE
- * - always → true; all/any/not → recurse (all of [] = true, any of [] = false)
- * - character conditions (hasTag/tagValue/stat/hasItem/isClass/health):
- *     resolveTarget(purpose 'condition'). Holders (game/node/...) are valid for hasTag/tagValue only.
- *     quantifier: default 'any'; shorthand 'allInGroup' forces 'all'; empty set → false.
- *     A `choose` target inside a condition is an authoring error → validation flags it; at runtime treat as false + warning.
- * - hasTag: tag present (and value >= minValue if given). Uses getTagValue.
- * - stat: effectiveStat vs value.  hasItem: inventoryOf(id)[itemId] >= (minQty ?? 1).
- * - health: requires healthEnabled; percent → floor(current/max*100). Health disabled → false + no warning.
- * - actorCount: state.currentActorIds.length.  actorsInclude: any current actor matches characterId/classId/tagId (all given fields must match).
- * - formula: evaluateFormula(...) !== 0 (E-08).
- * Never throws for bad references: unknown id → false (validation reports it).
- */
-export function evaluate(_ctx: EngineContext, _cond: Condition | undefined, _scope: Scope): boolean {
-  return notImplemented('E-06')
+type Leaf = Extract<Condition, { target: Target }>
+
+/** Evaluate a per-character predicate over a target, with any/all quantifier. Holders allowed for tag conditions. */
+function quantified(
+  ctx: EngineContext,
+  cond: Leaf,
+  scope: Scope,
+  test: (holder: TagHolder) => boolean,
+  statHint?: string,
+): boolean {
+  const r = resolveTarget(ctx, cond.target, scope, { purpose: 'condition', statHint })
+  let holders: TagHolder[]
+  if (r.kind === 'characters') holders = r.ids.map((id) => ({ scope: 'character', id }))
+  else if (r.kind === 'holders') holders = r.holders
+  else return false
+  if (holders.length === 0) return false
+  const q = cond.target === 'allInGroup' ? 'all' : (cond.quantifier ?? 'any')
+  return q === 'all' ? holders.every(test) : holders.some(test)
 }
 
-/** Human-readable explanation, used for locked-choice text ("Requires STR ≥ 6"). Ticket ED-14. */
-export function describeCondition(_cond: Condition, _names: (kind: string, id: string) => string): string {
-  return notImplemented('ED-14')
+const charId = (h: TagHolder) => (h.scope === 'character' ? h.id : undefined)
+
+export function evaluate(ctx: EngineContext, cond: Condition | undefined, scope: Scope): boolean {
+  if (!cond) return true
+  switch (cond.type) {
+    case 'always':
+      return true
+    case 'all':
+      return cond.conditions.every((c) => evaluate(ctx, c, scope))
+    case 'any':
+      return cond.conditions.some((c) => evaluate(ctx, c, scope))
+    case 'not':
+      return !evaluate(ctx, cond.condition, scope)
+    case 'hasTag':
+      return quantified(ctx, cond, scope, (h) => {
+        const v = getTagValue(ctx, h, cond.tagId)
+        return v !== undefined && (cond.minValue === undefined || v >= cond.minValue)
+      })
+    case 'tagValue':
+      return quantified(ctx, cond, scope, (h) => compare(getTagValue(ctx, h, cond.tagId) ?? 0, cond.op, cond.value))
+    case 'stat':
+      return quantified(
+        ctx,
+        cond,
+        scope,
+        (h) => {
+          const id = charId(h)
+          return !!id && compare(effectiveStat(ctx, id, cond.statId), cond.op, cond.value)
+        },
+        cond.statId,
+      )
+    case 'hasItem':
+      return quantified(ctx, cond, scope, (h) => {
+        const id = charId(h)
+        return !!id && (inventoryOf(ctx, id)[cond.itemId] ?? 0) >= (cond.minQty ?? 1)
+      })
+    case 'isClass':
+      return quantified(ctx, cond, scope, (h) => {
+        const id = charId(h)
+        return !!id && ctx.state.characters[id]?.classId === cond.classId
+      })
+    case 'health':
+      if (!ctx.idx.adventure.settings.healthEnabled) return false
+      return quantified(ctx, cond, scope, (h) => {
+        const id = charId(h)
+        const v = id ? hp(ctx, id) : undefined
+        if (!v) return false
+        const n = cond.percent ? Math.floor(v.max > 0 ? (v.current / v.max) * 100 : 0) : v.current
+        return compare(n, cond.op, cond.value)
+      })
+    case 'actorCount':
+      return compare(ctx.state.currentActorIds.length, cond.op, cond.value)
+    case 'actorsInclude':
+      return ctx.state.currentActorIds.some((id) => {
+        const c = ctx.state.characters[id]
+        if (!c) return false
+        if (cond.characterId && id !== cond.characterId) return false
+        if (cond.classId && c.classId !== cond.classId) return false
+        if (cond.tagId && !c.tags.some((t) => t.tagId === cond.tagId)) return false
+        return true
+      })
+    case 'formula':
+      return evalFormula(ctx, cond.formula, scope) !== 0
+    case 'knowsLore':
+      return (ctx.state.discoveredLore ?? []).includes(cond.loreId)
+    case 'hasMoney':
+      return quantified(ctx, cond, scope, (h) => {
+        const id = charId(h)
+        return !!id && (moneyOf(ctx, id)[cond.currencyId] ?? 0) >= cond.min
+      })
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Descriptions (for locked-choice text and editor summaries)
+// ---------------------------------------------------------------------------
+
+export type NameLookup = (kind: 'stat' | 'tag' | 'item' | 'class' | 'character' | 'node' | 'pool' | 'entry' | 'lore' | 'currency', id: string) => string
+
+const OP_WORDS: Record<Cmp, string> = { '<': '<', '<=': '≤', '==': '=', '!=': '≠', '>=': '≥', '>': '>' }
+
+export function describeTarget(t: Target, names: NameLookup): string {
+  if (typeof t === 'string') {
+    const map: Record<string, string> = {
+      actingCharacter: 'the acting character',
+      actors: 'the actors',
+      initiator: 'the initiator',
+      initiators: 'the initiators',
+      self: 'self',
+      effectSource: 'the source',
+      anyInGroup: 'anyone in the group',
+      allInGroup: 'everyone in the group',
+      bestInGroup: 'the best in the group',
+      game: 'the world',
+      currentNode: 'this scene',
+    }
+    return map[t] ?? t
+  }
+  switch (t.type) {
+    case 'character':
+      return names('character', t.characterId)
+    case 'ref':
+      return t.name
+    case 'node':
+      return `scene "${names('node', t.nodeId)}"`
+    case 'encounterEntry':
+      return `encounter "${names('entry', t.entryId)}"`
+    case 'pool':
+      return `pool "${names('pool', t.poolId)}"`
+    case 'select': {
+      const from = t.from === 'party' ? 'party member' : t.from === 'encounter' ? 'character in the encounter' : 'group member'
+      const n = t.count === undefined ? 1 : typeof t.count === 'number' ? t.count : `${t.count.min}–${t.count.max}`
+      const pl = n === 1 ? '' : 's'
+      const byName =
+        t.by?.type === 'stat' ? names('stat', t.by.statId) : t.by?.type === 'hp' ? 'HP' : t.by?.type === 'hpPercent' ? 'HP %' : t.by?.type ?? ''
+      switch (t.pick) {
+        case 'all':
+          return `every ${from}`
+        case 'random':
+          return n === 1 ? `a random ${from}` : `${n} random ${from}s`
+        case 'first':
+          return `the first ${from}${pl}`
+        case 'best':
+          return `the ${from}${pl} with the highest ${byName}`
+        case 'worst':
+          return `the ${from}${pl} with the lowest ${byName}`
+        case 'firstDied':
+          return `the first ${from} who died`
+        case 'lastDied':
+          return `the last ${from} who died`
+        case 'firstJoined':
+          return `the first ${from} to join`
+        case 'lastActed':
+          return `the last ${from} to act`
+      }
+      return from
+    }
+    case 'choose':
+      return t.by === 'dm' ? 'someone the DM picks' : 'someone the player picks'
+  }
+}
+
+export function describeCondition(cond: Condition, names: NameLookup): string {
+  const tgt = (t: Target) => describeTarget(t, names)
+  switch (cond.type) {
+    case 'always':
+      return 'always'
+    case 'all':
+      return cond.conditions.map((c) => describeCondition(c, names)).join(' and ') || 'always'
+    case 'any':
+      return cond.conditions.map((c) => describeCondition(c, names)).join(' or ') || 'never'
+    case 'not':
+      return `not (${describeCondition(cond.condition, names)})`
+    case 'hasTag':
+      return `${tgt(cond.target)} has ${names('tag', cond.tagId)}${cond.minValue !== undefined ? ` ${cond.minValue}+` : ''}`
+    case 'tagValue':
+      return `${tgt(cond.target)}'s ${names('tag', cond.tagId)} ${OP_WORDS[cond.op]} ${cond.value}`
+    case 'stat':
+      return `${tgt(cond.target)}'s ${names('stat', cond.statId)} ${OP_WORDS[cond.op]} ${cond.value}`
+    case 'hasItem':
+      return `${tgt(cond.target)} has ${cond.minQty && cond.minQty > 1 ? `${cond.minQty}× ` : ''}${names('item', cond.itemId)}`
+    case 'isClass':
+      return `${tgt(cond.target)} is a ${names('class', cond.classId)}`
+    case 'health':
+      return `${tgt(cond.target)}'s HP ${OP_WORDS[cond.op]} ${cond.value}${cond.percent ? '%' : ''}`
+    case 'actorCount':
+      return `number of actors ${OP_WORDS[cond.op]} ${cond.value}`
+    case 'actorsInclude': {
+      const parts = [
+        cond.characterId && names('character', cond.characterId),
+        cond.classId && `a ${names('class', cond.classId)}`,
+        cond.tagId && `someone with ${names('tag', cond.tagId)}`,
+      ].filter(Boolean)
+      return `actors include ${parts.join(', ')}`
+    }
+    case 'formula':
+      return cond.formula
+    case 'knowsLore':
+      return `the party knows "${names('lore', cond.loreId)}"`
+    case 'hasMoney':
+      return `${tgt(cond.target)} has ${cond.min} ${names('currency', cond.currencyId)}`
+  }
+}
+
+/** Locked-choice text: "Requires …". */
+export function lockedReason(cond: Condition | undefined, names: NameLookup): string | undefined {
+  if (!cond) return undefined
+  return `Requires: ${describeCondition(cond, names)}`
 }

@@ -14,8 +14,8 @@
     "deathAtZeroHealth": true,
     "ghostsEnabled": true,
     "allowPlayerCharacterCreation": false,
-    "defaultChanceMin": 5,
-    "defaultChanceMax": 95,
+    "defaultChanceMin": 0,
+    "defaultChanceMax": 100,
     "reactionDepthLimit": 10,
     "gameOverNodeId": "game-over"
   },
@@ -164,6 +164,47 @@
           }
         }
       ]
+    },
+    {
+      "id": "poisoned",
+      "name": "Poisoned",
+      "kind": "status",
+      "scopes": [
+        "character"
+      ],
+      "hasValue": true,
+      "description": "Lose 1 HP after every choice; the number counts down.",
+      "decay": {
+        "on": "afterChoice",
+        "by": 1,
+        "removeAtZero": true
+      },
+      "triggers": [
+        {
+          "id": "t-poison",
+          "name": "Poison",
+          "on": "afterChoice",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "self",
+              "amount": 1,
+              "categories": [
+                "poison"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "flood",
+      "name": "Flood level",
+      "kind": "plain",
+      "scopes": [
+        "node"
+      ],
+      "hasValue": true
     }
   ],
   "classes": [
@@ -182,7 +223,10 @@
           "itemId": "torch",
           "qty": 1
         }
-      ]
+      ],
+      "startingMoney": {
+        "gold": 5
+      }
     },
     {
       "id": "rogue",
@@ -198,7 +242,10 @@
           "tagId": "lockpicking"
         }
       ],
-      "startingItems": []
+      "startingItems": [],
+      "startingMoney": {
+        "gold": 12
+      }
     },
     {
       "id": "cleric",
@@ -243,7 +290,10 @@
             "type": "block"
           }
         }
-      ]
+      ],
+      "startingMoney": {
+        "gold": 8
+      }
     }
   ],
   "characters": [
@@ -266,7 +316,12 @@
       "classId": "rogue",
       "stats": {},
       "tags": [],
-      "items": []
+      "items": [
+        {
+          "itemId": "elder-letter",
+          "qty": 1
+        }
+      ]
     },
     {
       "id": "osric",
@@ -297,13 +352,21 @@
             "max": 8
           }
         }
-      ]
+      ],
+      "value": {
+        "currencyId": "gold",
+        "amount": 8
+      }
     },
     {
       "id": "torch",
       "name": "Torch",
       "tags": [],
-      "description": "Wolves keep their distance."
+      "description": "Wolves keep their distance.",
+      "value": {
+        "currencyId": "gold",
+        "amount": 2
+      }
     },
     {
       "id": "iron-key",
@@ -314,12 +377,11 @@
     {
       "id": "holy-relic",
       "name": "Holy Relic",
-      "tags": []
-    },
-    {
-      "id": "gold",
-      "name": "Gold coin",
-      "tags": []
+      "tags": [],
+      "value": {
+        "currencyId": "gold",
+        "amount": 50
+      }
     },
     {
       "id": "lucky-charm",
@@ -330,7 +392,11 @@
           "statId": "DEX",
           "add": 1
         }
-      ]
+      ],
+      "value": {
+        "currencyId": "gold",
+        "amount": 10
+      }
     },
     {
       "id": "amulet-warding",
@@ -371,39 +437,34 @@
     },
     {
       "id": "thorn-mail",
-      "name": "Thorn Mail",
+      "name": "Chain Mail",
       "tags": [],
+      "description": "Reduces each hit by 1.",
       "reactions": [
         {
-          "id": "r-thorns",
-          "name": "Thorns",
-          "on": "afterEffect",
+          "id": "r-mail",
+          "name": "Chain Mail",
+          "on": "beforeEffect",
           "match": {
             "effectTypes": [
               "damage"
             ]
           },
-          "when": {
-            "type": "health",
-            "target": "self",
-            "op": ">",
-            "value": 0
-          },
           "do": {
-            "type": "effects",
-            "effects": [
-              {
-                "type": "damage",
-                "target": "effectSource",
-                "amount": 1,
-                "categories": [
-                  "thorns"
-                ]
-              }
-            ]
+            "type": "modifyAmount",
+            "add": -1
           }
         }
       ]
+    },
+    {
+      "id": "elder-letter",
+      "name": "Elder's letter",
+      "tags": [],
+      "readable": {
+        "text": "The shrine was sealed by our grandfathers. They say the old word still opens the lower door.",
+        "loreId": "lore-history"
+      }
     }
   ],
   "enemies": [
@@ -637,10 +698,10 @@
                     "tagId": "fled-goblin-chief"
                   },
                   {
-                    "type": "giveItem",
+                    "type": "giveMoney",
                     "target": "initiator",
-                    "itemId": "gold",
-                    "qty": 10
+                    "currencyId": "gold",
+                    "amount": 10
                   }
                 ]
               },
@@ -690,18 +751,18 @@
                 "id": "c-buy",
                 "label": "Buy the charm (5 gold)",
                 "enabledIf": {
-                  "type": "hasItem",
+                  "type": "hasMoney",
                   "target": "actingCharacter",
-                  "itemId": "gold",
-                  "minQty": 5
+                  "currencyId": "gold",
+                  "min": 5
                 },
                 "lockedText": "Needs 5 gold",
                 "effects": [
                   {
-                    "type": "removeItem",
+                    "type": "takeMoney",
                     "target": "actingCharacter",
-                    "itemId": "gold",
-                    "qty": 5
+                    "currencyId": "gold",
+                    "amount": 5
                   },
                   {
                     "type": "giveItem",
@@ -721,6 +782,76 @@
                 "resolution": {
                   "type": "goto",
                   "to": "$return"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "e-spiders",
+          "name": "Spider nest",
+          "weight": 30,
+          "resolution": "probabilistic",
+          "triggers": [
+            {
+              "id": "t-webs",
+              "name": "Clinging webs",
+              "on": "afterChoice",
+              "effects": [
+                {
+                  "type": "message",
+                  "text": "Sticky webs slow everyone down."
+                }
+              ]
+            }
+          ],
+          "node": {
+            "id": "enc-spiders",
+            "type": "encounter",
+            "title": "Spider nest",
+            "text": "Webs everywhere. Something skitters above.",
+            "position": {
+              "x": 300,
+              "y": 500
+            },
+            "tags": [],
+            "choices": [
+              {
+                "id": "c-spiders-cut",
+                "label": "Cut through the webs",
+                "resolution": {
+                  "type": "check",
+                  "chance": {
+                    "base": 50,
+                    "modifiers": [
+                      {
+                        "type": "perStatPoint",
+                        "target": "actingCharacter",
+                        "statId": "DEX",
+                        "perPoint": 5,
+                        "above": 3
+                      }
+                    ]
+                  },
+                  "success": {
+                    "to": "$return",
+                    "text": "You slip through."
+                  },
+                  "failure": {
+                    "to": "$return",
+                    "text": "A spider bites!",
+                    "effects": [
+                      {
+                        "type": "addTag",
+                        "target": "actingCharacter",
+                        "tagId": "poisoned",
+                        "value": 3,
+                        "categories": [
+                          "poison"
+                        ]
+                      }
+                    ]
+                  }
                 }
               }
             ]
@@ -783,7 +914,8 @@
           "type": "message",
           "text": "Tip: you can split the party here."
         }
-      ]
+      ],
+      "shopId": "shop-fenmoor"
     },
     {
       "id": "goblin-camp",
@@ -823,10 +955,10 @@
                   "tagId": "fled-goblin-chief"
                 },
                 {
-                  "type": "giveItem",
+                  "type": "giveMoney",
                   "target": "actingCharacter",
-                  "itemId": "gold",
-                  "qty": 6
+                  "currencyId": "gold",
+                  "amount": 6
                 }
               ]
             },
@@ -1141,6 +1273,50 @@
       "tags": [],
       "choices": [
         {
+          "id": "c-carvings",
+          "label": "Examine the carvings",
+          "kind": "explore",
+          "once": true,
+          "fromBeat": 0,
+          "resolution": {
+            "type": "goto",
+            "to": "$stay"
+          },
+          "effects": [
+            {
+              "type": "revealLore",
+              "loreId": "lore-altar"
+            }
+          ]
+        },
+        {
+          "id": "c-rubble",
+          "label": "Search the rubble",
+          "once": true,
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 50
+            },
+            "success": {
+              "to": "$stay",
+              "text": "Under a stone: a Holy Relic!",
+              "effects": [
+                {
+                  "type": "giveItem",
+                  "target": "actingCharacter",
+                  "itemId": "holy-relic",
+                  "qty": 1
+                }
+              ]
+            },
+            "failure": {
+              "to": "$stay",
+              "text": "Just rocks."
+            }
+          }
+        },
+        {
           "id": "c-altar",
           "label": "Use the altar",
           "resolution": {
@@ -1368,6 +1544,88 @@
             }
           ]
         }
+      ],
+      "beats": [
+        {
+          "id": "b-tiles",
+          "text": "As you step closer, the floor tiles shift under your feet...",
+          "effects": [
+            {
+              "type": "roll",
+              "label": "Dodge the falling stones",
+              "chance": {
+                "base": 50,
+                "modifiers": [
+                  {
+                    "type": "perStatPoint",
+                    "target": "bestInGroup",
+                    "statId": "DEX",
+                    "perPoint": 5,
+                    "above": 3
+                  }
+                ]
+              },
+              "success": [
+                {
+                  "type": "message",
+                  "text": "Everyone leaps clear of the falling stones."
+                }
+              ],
+              "failure": [
+                {
+                  "type": "damage",
+                  "target": {
+                    "type": "select",
+                    "pick": "random",
+                    "from": "group"
+                  },
+                  "amount": 2,
+                  "as": "hit"
+                },
+                {
+                  "type": "message",
+                  "text": "A stone clips {hit.name}."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "id": "t-flood",
+          "name": "Rising water",
+          "on": "afterChoice",
+          "effects": [
+            {
+              "type": "modifyTag",
+              "target": "currentNode",
+              "tagId": "flood",
+              "add": 1
+            },
+            {
+              "type": "if",
+              "when": {
+                "type": "tagValue",
+                "target": "currentNode",
+                "tagId": "flood",
+                "op": ">=",
+                "value": 3
+              },
+              "then": [
+                {
+                  "type": "message",
+                  "text": "The water is chest-deep and freezing."
+                },
+                {
+                  "type": "damage",
+                  "target": "allInGroup",
+                  "amount": 1
+                }
+              ]
+            }
+          ]
+        }
       ]
     },
     {
@@ -1381,6 +1639,29 @@
       },
       "tags": [],
       "choices": [
+        {
+          "id": "c-password",
+          "label": "Speak a word at the sealed door",
+          "enabledIf": {
+            "type": "knowsLore",
+            "loreId": "lore-password"
+          },
+          "gateDisplay": "tryAndFail",
+          "gateFailOutcome": {
+            "to": "$stay",
+            "text": "Nothing happens. Maybe the word is written down somewhere."
+          },
+          "resolution": {
+            "type": "goto",
+            "to": "victory"
+          },
+          "effects": [
+            {
+              "type": "message",
+              "text": "\"Fenmoor.\" The door grinds open onto the relic chamber."
+            }
+          ]
+        },
         {
           "id": "c-final",
           "label": "Descend",
@@ -1475,6 +1756,92 @@
       "ending": {
         "kind": "defeat"
       }
+    }
+  ],
+  "lore": [
+    {
+      "id": "lore-history",
+      "title": "The sealing of the shrine",
+      "text": "Fenmoor's founders sealed the shrine with a spoken word.",
+      "category": "History"
+    },
+    {
+      "id": "lore-password",
+      "title": "A scratched riddle",
+      "text": "'Speak the name of home and the deep door listens.' (The answer: Fenmoor.)",
+      "category": "Riddles"
+    },
+    {
+      "id": "lore-altar",
+      "title": "Altar carvings",
+      "text": "The altar accepts a relic... or takes its due in blood.",
+      "category": "Notes"
+    }
+  ],
+  "scatter": [
+    {
+      "id": "sc-notes",
+      "name": "Notes around the region",
+      "spread": true,
+      "things": [
+        {
+          "kind": "lore",
+          "id": "lore-password",
+          "label": "A scratched stone tablet"
+        },
+        {
+          "kind": "item",
+          "id": "healing-potion",
+          "qty": 1,
+          "label": "A dusty vial"
+        }
+      ],
+      "where": {
+        "nodeIds": [
+          "forest-road",
+          "river",
+          "far-bank",
+          "goblin-camp"
+        ]
+      }
+    }
+  ],
+  "currencies": [
+    {
+      "id": "gold",
+      "name": "Gold",
+      "symbol": "g"
+    }
+  ],
+  "shops": [
+    {
+      "id": "shop-fenmoor",
+      "name": "Fenmoor General Store",
+      "greeting": "Everything a hero needs. Mostly.",
+      "stock": [
+        {
+          "itemId": "healing-potion",
+          "qty": 3
+        },
+        {
+          "itemId": "torch"
+        },
+        {
+          "itemId": "lucky-charm",
+          "qty": 1
+        }
+      ],
+      "priceModifiers": [
+        {
+          "type": "perStatPoint",
+          "target": "actingCharacter",
+          "statId": "INT",
+          "perPoint": -5,
+          "above": 3,
+          "label": "Haggling (INT)"
+        }
+      ],
+      "buybackRate": 0.5
     }
   ]
 }

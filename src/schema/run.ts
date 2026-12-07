@@ -13,6 +13,7 @@ export const CharacterState = z.object({
   hp: z.object({ current: z.number().int(), max: z.number().int() }).optional(),
   tags: z.array(TagInstance),
   items: z.record(z.string(), z.number().int()), // itemId -> qty; used when inventoryMode = 'individual'
+  money: z.record(z.string(), z.number().int()).optional(), // currencyId -> amount; used when inventoryMode = 'individual'
   joinOrder: z.number().int(), // for pick 'firstJoined'
   deathSeq: z.number().int().optional(), // set when 'dead' is applied, cleared on revive; for firstDied/lastDied
 })
@@ -23,6 +24,7 @@ export const Group = z.object({
   characterIds: z.array(Id),
   nodeId: Id,
   returnStack: z.array(NodeRef),
+  beat: z.number().int().min(0).optional(), // current slide in the node (0 = node text); reset on entering a node
 })
 export type Group = z.infer<typeof Group>
 
@@ -41,6 +43,7 @@ export const PendingOverride = z.discriminatedUnion('type', [
   z.object({ type: z.literal('outcome'), index: z.number().int() }),
   z.object({ type: z.literal('encounterEntry'), entryId: Id }),
   z.object({ type: z.literal('noEncounter') }),
+  z.object({ type: z.literal('rollValue'), value: z.number().int().min(1).max(100) }), // DM rolled real dice: use this d100 result
 ])
 export type PendingOverride = z.infer<typeof PendingOverride>
 
@@ -105,6 +108,8 @@ export const RunState = z.object({
   poolTags: z.record(z.string(), z.array(TagInstance)), // runtime tags on pools
   characters: z.record(z.string(), CharacterState),
   sharedItems: z.record(z.string(), z.number().int()),
+  sharedMoney: z.record(z.string(), z.number().int()).optional(), // the party purse when inventoryMode = 'shared'
+  shopStock: z.record(z.string(), z.record(z.string(), z.number().int())).optional(), // shopId -> itemId -> remaining (limited stock only)
   groups: z.array(Group).min(1),
   activeGroupId: Id,
   currentActorIds: z.array(Id), // actors of the choice being resolved (or last resolved)
@@ -112,6 +117,15 @@ export const RunState = z.object({
   activeEncounter: ActiveEncounter.optional(),
   encounterStack: z.array(ActiveEncounter), // outer encounters saved while a nested one runs
   usedUniqueEncounters: z.array(Id),
+  usedChoices: z.array(z.string()).optional(),
+  discoveredLore: z.array(Id).optional(), // the journal, in discovery order
+  placements: z
+    .record(
+      z.string(), // nodeId
+      z.array(z.object({ id: z.string(), kind: z.enum(['lore', 'item']), refId: Id, qty: z.number().int().optional(), label: z.string().optional() })),
+    )
+    .optional(), // '<nodeId>:<choiceId>' for once-only choices
+  triggerCounts: z.record(z.string(), z.number().int()).optional(), // '<ownerKey>|<triggerId>' -> occurrences seen / fires, for every/maxFires
   pendingOverride: PendingOverride.optional(),
   pendingInput: PendingInput.optional(),
   execStack: z.array(ExecFrame), // empty when not paused

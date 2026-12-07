@@ -84,6 +84,8 @@ export interface EngineContext {
   rng: Rng
   actor: 'player' | 'dm' | string
   actionType: string
+  /** Groups that moved during this call (not serialized). Only moved groups can merge with others. */
+  moved?: Set<string>
 }
 
 export function log(ctx: EngineContext, entry: Omit<LogEntry, 'seq' | 'actionType' | 'actor'>): void {

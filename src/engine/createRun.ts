@@ -1,29 +1,90 @@
 /**
- * Build the initial RunState for an adventure. Ticket E-04.
+ * Build the initial RunState for an adventure.
  */
-import type { Adventure, CreateRunOptions, RunState } from '../schema'
-import { notImplemented } from './context'
+import { SAVE_SCHEMA_VERSION, type Adventure, type CharacterState, type CreateRunOptions, type RunState, type TagInstance } from '../schema'
+import { indexAdventure, log, type EngineContext } from './context'
+import { hashAdventure } from './hash'
+import { runToRest } from './applyAction'
+import { emit } from './events'
+import { enterNode } from './lifecycle'
+import { applyScatter } from './lore'
+import { createRng } from './rng'
 
-/**
- * OUTLINE
- * 1. seed = options.seed ?? (Date.now() >>> 0). rng = { seed, state: seed }.
- * 2. For each CharacterDef (in array order → joinOrder 0..n-1):
- *    stats: for every StatDef: char.stats[id] ?? class.baseStats[id] ?? statDef.default
- *    hp (only if settings.healthEnabled): max = char.maxHp ?? class.baseMaxHp ?? settings.defaultMaxHp; current = max
- *    tags: class.startingTags then char.tags (char wins on same tagId)
- *    items: if inventoryMode 'individual' → class.startingItems + char.items summed into characters[id].items
- *           if 'shared' → summed into sharedItems instead; characters[id].items = {}
- * 3. One group { id: 'g1', characterIds: all characters, nodeId: options.startNodeId ?? start node id, returnStack: [] }
- *    activeGroupId 'g1'; currentActorIds = [first character] (or [] if no characters — plain CYOA with no party is valid!)
- * 4. Apply options.stateOverrides (shallow merge per key) — used by "play from here".
- * 5. adventureHash = hashAdventure(adventure) (see hash.ts).
- * 6. status 'playing', empty log, seq 0, execStack [], usedUniqueEncounters [], nodeTags/entryTags/poolTags {}.
- * 7. Run the start node's onEnter effects through the interpreter (same as entering any node) and log
- *    "Started <title>". If startNodeId was given, also log a system entry "Test run from <node title>".
- *
- * A run with ZERO characters must work: choices are then taken with no actors, conditions on
- * actingCharacter evaluate false, and character-targeted effects do nothing (logged as skipped).
- */
-export function createRun(_adventure: Adventure, _options: CreateRunOptions = {}): RunState {
-  return notImplemented('E-04')
+function mergeTags(a: TagInstance[], b: TagInstance[]): TagInstance[] {
+  const m = new Map<string, TagInstance>()
+  for (const t of [...a, ...b]) m.set(t.tagId, { ...t })
+  return [...m.values()]
+}
+
+export function createRun(adventure: Adventure, options: CreateRunOptions = {}): RunState {
+  const idx = indexAdventure(adventure)
+  const settings = adventure.settings
+  const seed = (options.seed ?? Date.now()) >>> 0
+  const characters: Record<string, CharacterState> = {}
+  const sharedItems: Record<string, number> = {}
+  const sharedMoney: Record<string, number> = {}
+  adventure.characters.forEach((ch, i) => {
+    const cls = ch.classId ? idx.classes.get(ch.classId) : undefined
+    const stats: Record<string, number> = {}
+    for (const sd of adventure.stats) stats[sd.id] = ch.stats[sd.id] ?? cls?.baseStats[sd.id] ?? sd.default
+    for (const [k, v] of Object.entries(ch.stats)) stats[k] ??= v
+    const items: Record<string, number> = {}
+    const target = settings.inventoryMode === 'individual' ? items : sharedItems
+    for (const st of [...(cls?.startingItems ?? []), ...ch.items]) target[st.itemId] = (target[st.itemId] ?? 0) + st.qty
+    const money: Record<string, number> = {}
+    const purse = settings.inventoryMode === 'individual' ? money : sharedMoney
+    for (const src of [cls?.startingMoney ?? {}, ch.money ?? {}]) for (const [k, v] of Object.entries(src)) purse[k] = (purse[k] ?? 0) + v
+    const max = ch.maxHp ?? cls?.baseMaxHp ?? settings.defaultMaxHp
+    characters[ch.id] = {
+      id: ch.id,
+      name: ch.name,
+      ...(ch.classId ? { classId: ch.classId } : {}),
+      stats,
+      ...(settings.healthEnabled ? { hp: { current: max, max } } : {}),
+      tags: mergeTags(cls?.startingTags ?? [], ch.tags),
+      items,
+      ...(settings.inventoryMode === 'individual' && Object.keys(money).length ? { money } : {}),
+      joinOrder: i,
+    }
+  })
+  const startNodeId = options.startNodeId ?? idx.startNodeId ?? adventure.nodes[0]?.id ?? 'missing-start'
+  const charIds = adventure.characters.map((c) => c.id)
+  let state: RunState = {
+    schemaVersion: SAVE_SCHEMA_VERSION,
+    kind: 'save',
+    adventureId: adventure.id,
+    adventureHash: hashAdventure(adventure),
+    mode: options.mode ?? 'normal',
+    rng: { seed, state: seed },
+    seq: 0,
+    gameTags: [],
+    nodeTags: {},
+    entryTags: {},
+    poolTags: {},
+    characters,
+    sharedItems,
+    ...(Object.keys(sharedMoney).length ? { sharedMoney } : {}),
+    groups: [{ id: 'g1', characterIds: charIds, nodeId: startNodeId, returnStack: [] }],
+    activeGroupId: 'g1',
+    currentActorIds: charIds.slice(0, 1),
+    usedUniqueEncounters: [],
+    encounterStack: [],
+    execStack: [],
+    status: 'playing',
+    log: [],
+  }
+  if (options.stateOverrides) state = { ...state, ...structuredClone(options.stateOverrides) }
+
+  const ctx: EngineContext = { idx, state, rng: createRng(seed), actor: 'system', actionType: 'startRun' }
+  log(ctx, { kind: 'system', message: `Started "${adventure.title}".` })
+  if (options.startNodeId) {
+    const n = idx.nodes.get(options.startNodeId)
+    log(ctx, { kind: 'system', message: `Test run from "${n?.title ?? options.startNodeId}".` })
+  }
+  applyScatter(ctx)
+  enterNode(ctx, 'g1', startNodeId, true, { silent: true })
+  emit(ctx, 'gameStart')
+  runToRest(ctx)
+  ctx.state.rng.state = ctx.rng.getState()
+  return ctx.state
 }

@@ -14,10 +14,16 @@ export type Range = z.infer<typeof Range>
 export const TagInstance = z.object({ tagId: Id, value: z.number().optional() })
 export type TagInstance = z.infer<typeof TagInstance>
 
-/** A node id, or '$return' to pop the group's return stack (used inside inserted encounters). */
+/**
+ * A node id, or a special target:
+ * - '$return': pop the group's return stack (go back to the path after an inserted encounter)
+ * - '$stay': stay in the current node WITHOUT re-entering it (no onEnter, beats keep their place) —
+ *   used for exploring a room ("search the desk", "read the note")
+ */
 export const NodeRef = z.string().min(1)
 export type NodeRef = string
 export const RETURN_REF = '$return'
+export const STAY_REF = '$stay'
 
 export const ItemStack = z.object({ itemId: Id, qty: z.number().int().min(1) })
 export type ItemStack = z.infer<typeof ItemStack>

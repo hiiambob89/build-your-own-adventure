@@ -1,13 +1,18 @@
 /** The adventure file (authored content). */
 import { z } from 'zod'
 import { Id } from './common'
+import { TriggerSchema } from './logic'
 import {
   CampaignSettings,
   CharacterDef,
+  CurrencyDef,
+  ShopDef,
   ClassDef,
   EncounterPool,
   EnemyDef,
   ItemDef,
+  LoreEntry,
+  ScatterRule,
   StatDef,
   StoryNode,
   TagDef,
@@ -33,8 +38,28 @@ export const Adventure = z.object({
   enemies: z.array(EnemyDef),
   nodes: z.array(StoryNode), // exactly one node with type 'start'
   pools: z.array(EncounterPool),
+  triggers: z.array(TriggerSchema).optional(), // global rules, always active
+  lore: z.array(LoreEntry).optional(),
+  currencies: z.array(CurrencyDef).optional(),
+  shops: z.array(ShopDef).optional(),
+  scatter: z.array(ScatterRule).optional(),
   editor: z
-    .object({ viewport: z.object({ x: z.number(), y: z.number(), zoom: z.number() }).optional() })
+    .object({
+      viewport: z.object({ x: z.number(), y: z.number(), zoom: z.number() }).optional(),
+      // purely visual grouping of nodes on the canvas (no gameplay effect)
+      folders: z
+        .array(
+          z.object({
+            id: Id,
+            name: z.string(),
+            color: z.string().optional(),
+            collapsed: z.boolean().optional(),
+            nodeIds: z.array(Id),
+            parentId: z.string().optional(), // folders can nest
+          }),
+        )
+        .optional(),
+    })
     .optional(),
 })
 export type Adventure = z.infer<typeof Adventure>

@@ -56,6 +56,10 @@ export interface Problem {
  *   zeroWeights; chance min > max → badChanceRange; tag used on a scope not in TagDef.scopes → tagScope;
  *   damage/heal/revive/percentOf/health condition while healthEnabled false → healthDisabled (warning);
  *   reaction on:'targeted' with do ≠ block → targetedReactionNotBlock (warning).
+ * NEWER FEATURES to cover too: '$stay' targets are fine anywhere (no edge); beats' effects/showIf and
+ *   triggers (adventure/node/entry/tag/item/class) are walked like other logic; lore/currency/shop ids in
+ *   revealLore/knowsLore/giveMoney/takeMoney/hasMoney/placeThing/shopId/scatter/readable are reference-checked;
+ *   choice.fromBeat > node.beats.length → warning; a node whose every choice has fromBeat > beats count → deadEnd.
  * Sort: errors first, then by node title.
  */
 export function validateAdventure(_adventure: Adventure): Problem[] {

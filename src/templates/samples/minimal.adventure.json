@@ -13,8 +13,8 @@
     "deathAtZeroHealth": true,
     "ghostsEnabled": false,
     "allowPlayerCharacterCreation": false,
-    "defaultChanceMin": 5,
-    "defaultChanceMax": 95,
+    "defaultChanceMin": 0,
+    "defaultChanceMax": 100,
     "reactionDepthLimit": 10
   },
   "stats": [],
