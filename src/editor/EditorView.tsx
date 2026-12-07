@@ -1,6 +1,7 @@
 /**
  * The editor: library tabs (left), canvas (center), selection panel (right), toolbar, problems.
  */
+import { ShareButton } from '../share/ShareButton'
 import { defaultDungeonConfig } from '../engine'
 import { ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { useEffect, useMemo, useState } from 'react'
@@ -188,6 +189,7 @@ function EditorInner() {
           <button className={`btn small${errors ? ' danger' : ''}`} onClick={() => setShowProblems(!showProblems)}>
             {errors ? `⚠ ${errors} error${errors > 1 ? 's' : ''}` : '✓'} {problems.length - errors ? `· ${problems.length - errors} warnings` : 'No problems'}
           </button>
+          <ShareButton adventure={adventure} />
           <button className="btn small ghost" onClick={() => setSearching(true)} title="Ctrl+K">
             🔍
           </button>

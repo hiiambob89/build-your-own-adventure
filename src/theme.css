@@ -116,3 +116,5 @@
 }
 [data-theme='parchment'] .display h1 { font-family: var(--serif); color: #f3dfb0; }
 [data-theme='parchment'] .display .d-slide { font-family: var(--serif); }
+[data-theme='parchment'] body { min-height: 100vh; }
+[data-theme='parchment'] { background: var(--bg); }

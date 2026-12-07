@@ -280,6 +280,11 @@ Milestones:
 - Kaden's answers: phones show own sheet + scene + own choices; TV stays optional; propose + DM approval; pick from unclaimed, DM can reassign. Not done (Kaden's #4 left at default): private DM→player messages.
 - Untested from the sandbox: real internet relays (blocked here). Verified: the Trystero path starts and reports relay errors; the full protocol over the tab transport (E2E) and the in-memory hub (unit).
 
+## Share by link (done, Dec 7)
+
+- [x] **SH-01** `src/share/link.ts`: adventure JSON → deflate-raw (built-in CompressionStream) → base64url in the hash (`#/s/1.<data>`, never sent to the server; "1." = format version). Viewport and test parties are left out. Showcase ≈ 11 k characters.
+- [x] **SH-02** Editor toolbar "🔗 Share": link, length, copy; warns past 30 k characters (some chat apps cut links). `#/s/…` opens a preview (title, description, size, problems) with Run as DM / Play / Save / Save and edit. Saving never overwrites a different local adventure with the same id (makes a "(shared copy)"). Damaged or cut-off links explain themselves. Tests: round trip, damaged links, link parsing; E2E "share link".
+
 ## Later (not planned in detail; ask Kaden before starting)
 
 > For a group in one room or on a call, the DM view + display window covers multiplayer. Only build LAN multiplayer if players want their own devices.
@@ -287,7 +292,6 @@ Milestones:
 - **M-01..M-05 LAN multiplayer** (see `server/README.md`): M-01 server serves dist + ws; M-02 rooms & join codes; M-03 roles, character claiming, `canPerform` ownership; M-04 client sync (dispatch → server, apply broadcast state, reconnect); M-05 party-wide decision rule (vote vs leader: **open question**).
 - **Private messages** DM → one phone (secret notes, whispered results).
   - *Dec 7 note:* works from GitHub Pages (HTTPS satisfies WebRTC's secure-context rule). Plan: the DM's browser is the host and runs `applyAction`; phones send Actions and receive state. Matchmaking via Trystero (default Nostr relays, MQTT/BitTorrent as fallbacks, no account) or PeerJS's free cloud broker. Caveat: strict networks may need a TURN relay; same Wi-Fi and most home networks are fine. Open questions for Kaden: what phones show, how group choices are decided, character claiming, private info.
-- **Share by URL.** Compressed adventure in the link hash (showcase ≈ 8 KB compressed). Opens in the editor or straight into play.
 - **Rich text:** markdown, images (stored as data URLs or uploaded assets), conditional text variants.
 - **Player character creation** from classes when `allowPlayerCharacterCreation` is on.
 - **Share by URL** (lz-string compressed adventure in the hash for small adventures).

@@ -235,3 +235,29 @@ test('phones: DM hosts, a phone joins, claims a character, proposes a choice, DM
   expect([...errors, ...phoneErrors]).toEqual([])
   await ctx.close()
 })
+
+test('share link: make a link in the editor, open it fresh, run it as DM, save a copy', async ({ page, context }) => {
+  const errors = watchErrors(page)
+  await page.getByRole('button', { name: 'Edit' }).first().click()
+  await page.getByRole('button', { name: '🔗 Share' }).click()
+  const url = await page.getByRole('dialog', { name: 'Share link' }).getByLabel('Share link').inputValue()
+  expect(url).toMatch(/#\/s\/1\./)
+  await page.screenshot({ path: 'test-results/share-modal.png' })
+
+  // a friend's browser: fresh storage
+  const friend = await context.browser()!.newPage()
+  const friendErrors = watchErrors(friend)
+  await friend.goto(url)
+  await expect(friend.getByLabel('Shared adventure')).toContainText('The Sunken Shrine')
+  await friend.screenshot({ path: 'test-results/share-open.png' })
+  await friend.getByRole('button', { name: 'Run as DM' }).click()
+  await expect(friend.getByRole('heading', { name: 'Village of Fenmoor' })).toBeVisible()
+  await friend.goto(url)
+  await friend.getByRole('button', { name: 'Save to my adventures' }).click()
+  await expect(friend.getByRole('button', { name: /Saved as/ })).toBeVisible()
+
+  // a cut-off link explains itself
+  await friend.goto(url.slice(0, url.length - 200))
+  await expect(friend.getByRole('heading', { name: 'Couldn’t open this link' })).toBeVisible()
+  expect([...errors, ...friendErrors]).toEqual([])
+})

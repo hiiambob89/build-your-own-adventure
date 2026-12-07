@@ -6,17 +6,19 @@
  *   #/display   TV window (no header)
  *   #/editor    the editor (tickets ED-*)
  *   #/join/CODE a phone joining a hosted game (src/net)
+ *   #/s/<data>  a share link (src/share)
  */
 import { useEffect, useState } from 'react'
 import { Home } from './app/Home'
 import { EditorView } from './editor/EditorView'
 import { JoinScreen } from './net/JoinScreen'
+import { SharedLink } from './share/SharedLink'
 import { DisplayView } from './player/display/DisplayView'
 import { PlayScreen } from './player/PlayScreen'
 import { usePlayer } from './player/store'
 import { getPrefs, setPrefs } from './storage'
 
-type Route = 'home' | 'play' | 'dm' | 'display' | 'editor' | 'join'
+type Route = 'home' | 'play' | 'dm' | 'display' | 'editor' | 'join' | 'shared'
 
 function readRoute(): Route {
   const h = window.location.hash.replace(/^#\/?/, '')
@@ -25,6 +27,7 @@ function readRoute(): Route {
   if (h.startsWith('display')) return 'display'
   if (h.startsWith('editor')) return 'editor'
   if (h.startsWith('join')) return 'join'
+  if (h.startsWith('s/')) return 'shared'
   return 'home'
 }
 
@@ -69,6 +72,7 @@ export default function App() {
       {route === 'dm' && <PlayScreen dm={true} />}
       {route === 'editor' && <EditorView />}
       {route === 'join' && <JoinScreen />}
+      {route === 'shared' && <SharedLink />}
     </div>
   )
 }
