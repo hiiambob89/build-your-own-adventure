@@ -2,6 +2,7 @@
  * Forms for library entries (stats, tags, classes, characters, items, enemies, lore, currencies, shops, scatter),
  * including the visual reaction editor. Every form produces schema-valid values by construction.
  */
+import { ImageButton } from '../ImageButton'
 import type { ReactNode } from 'react'
 import { z } from 'zod'
 import {
@@ -562,7 +563,8 @@ export function LoreForm({ value, onChange }: Props<LoreEntry>) {
     <>
       <Txt label="Title" value={value.title} onChange={(title) => onChange({ ...value, title })} wide />
       <Txt label="Category" value={value.category} placeholder="Notes, Riddles, History…" onChange={(c) => onChange({ ...value, category: c || undefined })} />
-      <Area label="Text" value={value.text} onChange={(text) => onChange({ ...value, text })} />
+      <Area label="Text (**bold**, *italic*, - lists, images)" value={value.text} onChange={(text) => onChange({ ...value, text })} />
+      <ImageButton onInsert={(md) => onChange({ ...value, text: value.text + md })} />
     </>
   )
 }

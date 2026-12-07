@@ -1,4 +1,5 @@
 import { newId, type Adventure, type Beat, type StoryNode } from '../../schema'
+import { ImageButton } from '../ImageButton'
 import { defaultDungeonConfig } from '../../engine'
 import { DungeonPanel } from './DungeonPanel'
 import { CheckField, Section, SelectField, TextField } from '../fields'
@@ -47,7 +48,18 @@ export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adve
           onChange={(v) => v && set({ ending: { kind: v } })}
         />
       )}
-      <TextField label="Text (first slide)" value={node.text} multiline onChange={(v) => set({ text: v })} hint="Placeholders: {acting.name}, {enemies.wolf}, {= formula}" />
+      <TextField
+        label="Text (first slide)"
+        value={node.text}
+        multiline
+        onChange={(v) => set({ text: v })}
+        hint={
+          <>
+            **bold**, *italic*, # heading, - list, &gt; quote · {'{acting.name}'}, {'{enemies.wolf}'}, {'{= formula}'}, {'{if game.alarm > 2}…{else}…{end}'}
+          </>
+        }
+      />
+      <ImageButton onInsert={(md) => set({ text: node.text + md })} />
       {!enc && node.type !== 'ending' && (
         <CheckField label="🏰 This scene is a dungeon entrance (generated floors)" value={!!node.dungeon} onChange={(on) => set({ dungeon: on ? (node.dungeon ?? defaultDungeonConfig(adventure)) : undefined })} />
       )}
@@ -81,6 +93,7 @@ export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adve
               </span>
             </div>
             <TextField label="Text" value={b.text} multiline onChange={(v) => setBeat(i, { text: v })} />
+            <ImageButton onInsert={(md) => setBeat(i, { text: b.text + md })} />
             <EffectsField title="When reached" value={b.effects} onChange={(v) => setBeat(i, { effects: v })} ctx={ctx} nodeId={node.id} />
             <ConditionField title="Only show if" value={b.showIf} onChange={(v) => setBeat(i, { showIf: v })} ctx={ctx} addLabel="+ Only show this beat if…" />
           </div>

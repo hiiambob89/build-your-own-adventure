@@ -12,7 +12,7 @@ reactions, party splitting, death and ghosts. Static site on GitHub Pages; LAN m
 ## Status
 Everything in docs/PLAN.md except the "Later" section (LAN multiplayer and friends) is built:
 - **Engine:** pure reducer, seeded RNG, logic interpreter that can pause for choices, reactions, triggers, tag decay,
-  lore, shops, currency, party splitting, death and ghosts, round-based combat with abilities, procedurally generated dungeons. 144 unit tests incl. a 350-game fuzz test, coverage-gated.
+  lore, shops, currency, party splitting, death and ghosts, round-based combat with abilities, procedurally generated dungeons. 152 unit tests incl. a 350-game fuzz test, coverage-gated.
 - **Play:** player screen, DM screen (force rolls, enter real dice, jump, edit characters, confirm targets, saves, undo),
   TV display in a second window (scene fades, roll animation, lore cards, ending screens, fullscreen).
 - **Editor:** node canvas with folders, visual logic wizard + recipes, library forms, test lab with preset parties and
@@ -20,7 +20,8 @@ Everything in docs/PLAN.md except the "Later" section (LAN multiplayer and frien
 - **Look:** parchment theme (map canvas, paper-note scenes); "Plain" toggle in the header.
 - **Phones:** players join from their phones (Trystero/WebRTC, works on GitHub Pages): room code + QR on the DM screen, claim a character, propose choices the DM approves.
 - **Share by link:** Editor → 🔗 Share makes a link that opens the adventure for anyone (no server; it's all in the link).
-- **E2E:** 13 Playwright journeys in `e2e/`, run in CI before deploy.
+- **Also:** private DM↔player messages, player-made characters, rich text with images, conditional text.
+- **E2E:** 15 Playwright journeys in `e2e/`, run in CI before deploy.
 
 ## Develop
 ```

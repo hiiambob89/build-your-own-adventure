@@ -1,3 +1,4 @@
+import { hasFormatting, RichText } from './RichText'
 import type { PlayView } from '../viewModel'
 import { playerLog } from '../viewModel'
 
@@ -7,9 +8,7 @@ export function SceneCard({ view, onContinue, canContinue }: { view: PlayView; o
       {view.isEncounter && <div className="scene-kind">Encounter</div>}
       <h2 className="scene-title">{view.node.title}</h2>
       {view.slides.map((s, i) => (
-        <p key={i} className={`slide${i < view.slides.length - 1 ? ' prev' : ''}`}>
-          {s}
-        </p>
+        <RichText key={i} text={s} className={`slide${i < view.slides.length - 1 ? ' prev' : ''}`} />
       ))}
       {view.enemies.length > 0 && (
         <div className="enemies">
@@ -40,7 +39,7 @@ export function Narration({ view, showNumbers }: { view: PlayView; showNumbers: 
       <ul className="recent">
         {lines.map((l, i) => (
           <li key={i} className={l.kind}>
-            {l.text}
+            {l.kind === 'message' && hasFormatting(l.text) ? <RichText text={l.text} /> : l.text}
           </li>
         ))}
       </ul>
@@ -53,7 +52,7 @@ export function EndingCard({ view, onRestart }: { view: PlayView; onRestart?: ()
   return (
     <section className={`card ending ${view.ending.kind}`} aria-label="Ending">
       <h2>{view.ending.title}</h2>
-      <p className="slide">{view.ending.text}</p>
+      <RichText text={view.ending.text} className="slide" />
       {onRestart && (
         <button className="btn primary" onClick={onRestart}>
           Play again

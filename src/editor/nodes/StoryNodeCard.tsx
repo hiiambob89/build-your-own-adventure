@@ -31,7 +31,7 @@ export function StoryNodeCard({ data }: { data: CardData }) {
         </span>
       </div>
       <div className="snode-title">{n.title || '(untitled)'}</div>
-      <div className="snode-text">{n.text || <i>No text yet</i>}</div>
+      <div className="snode-text">{n.text ? n.text.replace(/!\[[^\]]*\]\([^)]*\)/g, '🖼').replace(/[*_#>]/g, '') : <i>No text yet</i>}</div>
       {badges.length > 0 && (
         <div className="snode-badges">
           {badges.map((b) => (

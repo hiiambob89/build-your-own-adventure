@@ -11,6 +11,7 @@ export type ProblemCode =
   | 'noStart'
   | 'combatNoSpec'
   | 'dungeonConfig'
+  | 'heavyImages'
   | 'combatNoHealth'
   | 'combatNoEnemies'
   | 'multipleStarts'
@@ -221,6 +222,10 @@ export function validateAdventure(adv: Adventure): Problem[] {
   ;(adv.abilities ?? []).forEach((a) => idCheck('ability', a.id))
   adv.enemies.forEach((e) => idCheck('enemy', e.id))
 
+  // ---- inline images (data URLs) make storage and share links heavy
+  const imageBytes = (JSON.stringify(adv).match(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g) ?? []).reduce((n, s) => n + s.length, 0)
+  if (imageBytes > 400_000) push({ severity: 'warning', code: 'heavyImages', message: `Pictures inside this adventure add up to about ${Math.round(imageBytes / 1024)} KB. Browser storage is limited and share links get very long; consider linking to online images instead.` })
+
   // ---- dungeons
   for (const node of adv.nodes) {
     const dg = node.dungeon
@@ -395,8 +400,17 @@ export function validateAdventure(adv: Adventure): Problem[] {
         push({ severity: 'error', code: 'badFormula', message: `${c.where}: formula "${src}": ${p.message} (at ${p.pos}).`, ...loc(c) })
     },
     text(src, c) {
+      const opens = (src.match(/\{if\s+[^{}]+\}/g) ?? []).length
+      const ends = (src.match(/\{end\}/g) ?? []).length
+      if (opens !== ends) push({ severity: 'warning', code: 'badPlaceholder', message: `${c.where}: {if …} and {end} don't pair up (${opens} if, ${ends} end).`, ...loc(c) })
       for (const m of src.matchAll(/\{([^{}]+)\}/g)) {
         const body = m[1].trim()
+        if (body === 'else' || body === 'end') continue
+        if (body.startsWith('if ')) {
+          for (const p of checkFormula(body.slice(3).trim(), formulaNames(c)))
+            push({ severity: 'warning', code: 'badPlaceholder', message: `${c.where}: {${body}}: ${p.message}.`, ...loc(c) })
+          continue
+        }
         if (body.startsWith('=')) {
           for (const p of checkFormula(body.slice(1).trim(), formulaNames(c)))
             push({ severity: 'warning', code: 'badPlaceholder', message: `${c.where}: {${body}}: ${p.message}.`, ...loc(c) })

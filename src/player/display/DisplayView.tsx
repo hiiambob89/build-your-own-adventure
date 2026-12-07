@@ -2,6 +2,7 @@
  * TV / table display: a clean, big-text, player-facing view synced from the DM (or player) window.
  * Never shows DM-only info (odds breakdowns, log, controls).
  */
+import { RichText } from '../components/RichText'
 import { DungeonMap } from '../components/DungeonMap'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Adventure, LogEntry, RunState } from '../../schema'
@@ -57,7 +58,7 @@ export function DisplayView() {
         <div className="d-lore" key={lore.id}>
           <div className="d-lore-kicker">Lore found</div>
           <h2>{lore.title}</h2>
-          <p>{lore.text}</p>
+          <RichText text={lore.text} />
         </div>
       )}
     </>
@@ -81,7 +82,7 @@ export function DisplayView() {
         <div className={`d-ending ${k}`}>
           <div className="d-ending-kicker">{k === 'victory' ? 'Victory' : k === 'defeat' ? 'Defeat' : 'The End'}</div>
           <h1>{view.ending.title}</h1>
-          <p className="d-slide">{view.ending.text}</p>
+          <RichText text={view.ending.text} className="d-slide" />
           <div className="d-party end">
             {view.party.map((c) => (
               <span key={c.id} className={`d-member${c.dead ? ' dead' : ''}`}>
@@ -101,9 +102,7 @@ export function DisplayView() {
       <div className="d-scene" key={view.node.id}>
       <h1>{view.node.title}</h1>
       {view.slides.map((s, i) => (
-        <div key={i} className={`d-slide${i < view.slides.length - 1 ? ' prev' : ''}`}>
-          {s}
-        </div>
+        <RichText key={i} text={s} className={`d-slide${i < view.slides.length - 1 ? ' prev' : ''}`} />
       ))}
       {view.moreBeats && <div className="d-more">…</div>}
       {view.combat ? (

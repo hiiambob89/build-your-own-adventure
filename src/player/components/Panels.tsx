@@ -1,3 +1,4 @@
+import { RichText } from './RichText'
 import { useState } from 'react'
 import type { Action } from '../../schema'
 import type { PlayView } from '../viewModel'
@@ -14,7 +15,7 @@ export function JournalPanel({ view }: { view: PlayView }) {
               <summary>
                 {l.title} <span className="chip">{l.category}</span>
               </summary>
-              <p>{l.text}</p>
+              <RichText text={l.text} />
             </details>
           </li>
         ))}
