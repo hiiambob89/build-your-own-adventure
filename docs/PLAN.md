@@ -108,7 +108,7 @@ Milestones:
 - [ ] **E-22 DM actions & permissions.** Files: `engine/applyAction.ts` (dmForceRoll, dmJump, dmEditState, dmSetMode, DM bypass of takenBy/gates with 'override' logs), `engine/permissions.ts`.
   Tests: each DM action; non-DM rejected; bypass logged.
 
-- [ ] **ED-08 Library: stats & tags.** CRUD tables; system tags read-only; tag kind/scopes/hasValue; "find usages" via `walkLogic`; deleting something in use warns with the usage list.
+- [ ] **ED-08 Library: stats & tags.** CRUD tables; system tags read-only; tag kind/scopes/hasValue; "find usages" + delete-in-use warning come later (add them in V-01 once `walkLogic` exists; for now deleting asks a plain confirm).
 
 - [ ] **ED-09 Library: classes, characters, items, enemies.** Forms incl. passive modifiers, consumable, onUse (uses ED-11 once available, JSON textarea before), starting items/tags.
 
