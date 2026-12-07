@@ -6,7 +6,9 @@ import { useEditor } from '../store'
 
 
 export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adventure; node: StoryNode; onPlayFromHere: (nodeId: string) => void }) {
-  const { updateNode, addChoice, select, moveChoice, deleteNodes } = useEditor()
+  const { updateNode, addChoice, select, moveChoice, deleteNodes, setNodeFolder } = useEditor()
+  const folders = adventure.editor?.folders ?? []
+  const inFolder = folders.find((f) => f.nodeIds.includes(node.id))
   const set = (patch: Partial<StoryNode>, key?: string) => updateNode(node.id, patch, key)
   const enc = poolOfNode(adventure, node.id)
   const beats = node.beats ?? []
@@ -117,6 +119,9 @@ export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adve
         </Section>
       )}
 
+      {folders.length > 0 && (
+        <SelectField label="Folder" value={inFolder?.id ?? ''} options={[{ value: '', label: '(none)' }, ...folders.map((f) => ({ value: f.id, label: f.name }))]} onChange={(v) => setNodeFolder(node.id, v || undefined)} />
+      )}
       {(adventure.shops ?? []).length > 0 && (
         <SelectField
           label="Shop here"

@@ -13,6 +13,7 @@ import { LibraryPanel, TABS } from './panels/LibraryPanel'
 import { NodePanel } from './panels/NodePanel'
 import { SettingsPanel } from './panels/SettingsPanel'
 import { TestLab } from './panels/TestLab'
+import { FolderPanel } from './panels/FolderPanel'
 import { findNodeAnywhere, LIBRARY_TABS, useEditor } from './store'
 import './editor.css'
 import '../player/play.css'
@@ -27,7 +28,7 @@ export function EditorView() {
 
 /** Add-scene buttons that place the new node in the middle of what you're looking at. */
 function AddButtons() {
-  const { addNode } = useEditor()
+  const { addNode, multi, createFolder } = useEditor()
   const rf = useReactFlow()
   const here = () => {
     const el = document.querySelector('.editor-center')?.getBoundingClientRect()
@@ -51,6 +52,17 @@ function AddButtons() {
       </button>
       <button className="btn small" onClick={() => addNode('ending', here(), 'The End')}>
         + Ending
+      </button>
+      <button
+        className="btn small"
+        disabled={!multi.length}
+        title="Shift-click or drag a box around scenes first"
+        onClick={() => {
+          const name = prompt('Folder name?', 'New folder')
+          if (name) createFolder(name, multi)
+        }}
+      >
+        📁 Folder{multi.length ? ` (${multi.length})` : ''}
       </button>
     </>
   )
@@ -113,6 +125,9 @@ function EditorInner() {
     const n = findNodeAnywhere(adventure, selection.nodeId)
     const c = n?.choices.find((x) => x.id === selection.id)
     if (n && c) panel = <ChoicePanel adventure={adventure} node={n} choice={c} />
+  } else if (selection?.kind === 'folder') {
+    const f = adventure.editor?.folders?.find((x) => x.id === selection.id)
+    if (f) panel = <FolderPanel adventure={adventure} folder={f} />
   } else if (selection?.kind === 'testlab') {
     panel = <TestLab adventure={adventure} selectedId={selection.id} />
   } else if (selection?.kind === 'library') {

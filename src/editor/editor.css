@@ -98,3 +98,13 @@
 
 .inline input[type='number'] { width: 76px; flex: none; }
 .logic-field .inline, .subcard .inline { flex-wrap: wrap; }
+
+/* folders */
+.folder { border: 2px dashed; border-radius: 14px; position: relative; }
+.folder.selected { border-style: solid; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+.folder-label { position: absolute; top: 4px; left: 10px; font-weight: 700; font-size: 14px; display: flex; gap: 6px; align-items: center; }
+.folder-toggle { border: 0; background: transparent; cursor: pointer; font-size: 13px; color: inherit; padding: 0 2px; }
+.folder.collapsed { background: var(--panel); border-style: solid; padding: 34px 12px 10px; }
+.folder.collapsed .folder-label { position: absolute; }
+.folder-sub { font-size: 12px; color: var(--muted); }
+.react-flow__node-folder { pointer-events: all; }

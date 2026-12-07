@@ -49,3 +49,23 @@ describe('editor store', () => {
     expect(ch.resolution).toEqual({ type: 'goto', to: b })
   })
 })
+
+describe('folders', () => {
+  it('create, move a scene between folders, move folder contents, delete keeps scenes', () => {
+    const s = () => useEditor.getState()
+    const start = s().adventure!.nodes[0].id
+    const b = s().addNode('story', { x: 300, y: 0 })
+    const f1 = s().createFolder('Village', [start, b])
+    expect(s().adventure!.editor!.folders![0]).toMatchObject({ name: 'Village', nodeIds: [start, b] })
+    const f2 = s().createFolder('Forest', [b]) // b moves out of Village
+    expect(s().adventure!.editor!.folders!.find((f) => f.id === f1)!.nodeIds).toEqual([start])
+    s().setNodeFolder(b, f1)
+    expect(s().adventure!.editor!.folders!.find((f) => f.id === f2)!.nodeIds).toEqual([])
+    s().moveNodesBy([start, b], 10, 20)
+    expect(s().adventure!.nodes.find((n) => n.id === b)!.position).toEqual({ x: 310, y: 20 })
+    s().updateFolder(f1, { collapsed: true })
+    expect(s().adventure!.editor!.folders!.find((f) => f.id === f1)!.collapsed).toBe(true)
+    s().deleteFolder(f1)
+    expect(s().adventure!.nodes).toHaveLength(2)
+  })
+})

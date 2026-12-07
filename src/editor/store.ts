@@ -16,10 +16,13 @@ export type Selection =
   | { kind: 'library'; tab: LibraryTab; id?: string }
   | { kind: 'settings' }
   | { kind: 'testlab'; id?: string }
+  | { kind: 'folder'; id: string }
   | undefined
 
 export const LIBRARY_TABS = ['stats', 'tags', 'classes', 'characters', 'items', 'enemies', 'pools', 'lore', 'currencies', 'shops', 'scatter', 'triggers'] as const
 export type LibraryTab = (typeof LIBRARY_TABS)[number]
+
+export type Folder = NonNullable<NonNullable<Adventure['editor']>['folders']>[number]
 
 export interface EditorState {
   adventure?: Adventure
@@ -28,6 +31,14 @@ export interface EditorState {
   future: Adventure[]
   saveError?: string
   savedAt?: number
+  /** canvas multi-selection (node ids), for "Folder from selection" */
+  multi: string[]
+  setMulti(ids: string[]): void
+  createFolder(name: string, nodeIds: string[]): string
+  updateFolder(id: string, patch: Partial<Folder>): void
+  deleteFolder(id: string): void
+  setNodeFolder(nodeId: string, folderId: string | undefined): void
+  moveNodesBy(ids: string[], dx: number, dy: number): void
   /** last coalescing key + time, so typing in one field is one undo step */
   lastKey?: string
   lastAt?: number
@@ -77,6 +88,44 @@ export const useEditor = create<EditorState>((set, get) => ({
   selection: undefined,
   past: [],
   future: [],
+  multi: [],
+  setMulti(ids) {
+    const cur = get().multi
+    if (cur.length === ids.length && cur.every((x, i) => x === ids[i])) return
+    set({ multi: ids })
+  },
+  createFolder(name, nodeIds) {
+    const id = newId()
+    get().update((a) => {
+      const folders = (a.editor?.folders ?? []).map((f) => ({ ...f, nodeIds: f.nodeIds.filter((n) => !nodeIds.includes(n)) }))
+      const colors = ['#c2410c', '#15803d', '#1d4ed8', '#7e22ce', '#b91c1c', '#0f766e', '#a16207']
+      return { ...a, editor: { ...a.editor, folders: [...folders, { id, name, nodeIds, color: colors[folders.length % colors.length] }] } }
+    })
+    set({ selection: { kind: 'folder', id } })
+    return id
+  },
+  updateFolder(id, patch) {
+    get().update((a) => ({ ...a, editor: { ...a.editor, folders: (a.editor?.folders ?? []).map((f) => (f.id === id ? { ...f, ...patch } : f)) } }), `folder:${id}:${Object.keys(patch)}`)
+  },
+  deleteFolder(id) {
+    get().update((a) => ({ ...a, editor: { ...a.editor, folders: (a.editor?.folders ?? []).filter((f) => f.id !== id) } }))
+    set({ selection: undefined })
+  },
+  setNodeFolder(nodeId, folderId) {
+    get().update((a) => ({
+      ...a,
+      editor: {
+        ...a.editor,
+        folders: (a.editor?.folders ?? []).map((f) => ({
+          ...f,
+          nodeIds: f.id === folderId ? [...f.nodeIds.filter((n) => n !== nodeId), nodeId] : f.nodeIds.filter((n) => n !== nodeId),
+        })),
+      },
+    }))
+  },
+  moveNodesBy(ids, dx, dy) {
+    get().update((a) => mapNodes(a, (n) => (ids.includes(n.id) ? { ...n, position: { x: Math.round(n.position.x + dx), y: Math.round(n.position.y + dy) } } : n)))
+  },
   open(adv) {
     set({ adventure: adv, selection: undefined, past: [], future: [], lastKey: undefined })
     setPrefs({ ...getPrefs(), lastAdventureId: adv.id })
