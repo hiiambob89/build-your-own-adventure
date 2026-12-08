@@ -218,6 +218,11 @@ export function walkEffects(effects: Effect[] | undefined, c: WalkCtx, v: Visito
           walkEffects(o.effects, sub(ec, `.options[${k}].effects`), v)
         })
         break
+      case 'minigame':
+        if (e.player) walkTarget(e.player, sub(ec, '.player'), v, false)
+        walkEffects(e.success, sub(ec, '.success'), v)
+        walkEffects(e.failure, sub(ec, '.failure'), v)
+        break
       case 'roll':
         walkChance(e.chance, sub(ec, '.chance'), v)
         walkEffects(e.success, sub(ec, '.success'), v)

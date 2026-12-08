@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { CombatantView, CombatView, HeroCombatView } from '../../engine'
 import type { Action } from '../../schema'
 
-type Pending = { heroId: string; act: 'attack' | 'ability'; abilityId?: string; side: 'enemy' | 'ally'; label: string }
+type Pending = { heroId: string; act: 'attack' | 'ability' | 'spare'; abilityId?: string; side: 'enemy' | 'ally'; label: string }
 
 function Hp({ c }: { c: CombatantView }) {
   if (!c.hp) return null
@@ -36,7 +36,9 @@ function Tags({ c }: { c: CombatantView }) {
 
 export function CombatPanel({ combat, dm, showOdds, disabled, dispatch }: { combat: CombatView; dm: boolean; showOdds: boolean; disabled: boolean; dispatch: (a: Action) => void }) {
   const [pending, setPending] = useState<Pending>()
-  const livingEnemies = combat.enemies.filter((e) => !e.dead)
+  const livingEnemies = combat.enemies.filter((e) => !e.dead && !e.spared)
+  const actable = livingEnemies.filter((e) => e.acts.length)
+  const mercyFight = combat.enemies.some((e) => e.acts.length)
   const livingHeroes = combat.heroes.filter((h) => !h.dead)
   const act = (a: Omit<Extract<Action, { type: 'combatAct' }>, 'type'>) => {
     setPending(undefined)
@@ -61,16 +63,26 @@ export function CombatPanel({ combat, dm, showOdds, disabled, dispatch }: { comb
         )}
       </div>
       <div className="combat-enemies">
-        {combat.enemies.map((e) => (
-          <div key={e.id} className={`combatant enemy${e.dead ? ' dead' : ''}`}>
-            <div className="member-head">
-              <strong>{e.name}</strong>
-              {e.dead && <span className="member-sub">defeated</span>}
+        {combat.enemies.map((e) => {
+          const canSpare = !e.dead && !e.spared && e.mercy >= e.spareAt
+          return (
+            <div key={e.id} className={`combatant enemy${e.dead ? ' dead' : ''}${e.spared ? ' spared' : ''}${canSpare ? ' spareable' : ''}`}>
+              <div className="member-head">
+                <strong>{e.name}</strong>
+                {e.dead && <span className="member-sub">defeated</span>}
+                {e.spared && <span className="member-sub">🕊 spared</span>}
+                {canSpare && <span className="member-sub spare-ready">can be spared</span>}
+              </div>
+              <Hp c={e} />
+              {(e.acts.length > 0 || e.mercy > 0) && !e.dead && !e.spared && (
+                <div className="mercybar" aria-label={`Mercy ${Math.min(e.mercy, e.spareAt)} of ${e.spareAt}`}>
+                  <div style={{ width: `${e.spareAt ? Math.min(1, e.mercy / e.spareAt) * 100 : 100}%` }} />
+                </div>
+              )}
+              <Tags c={e} />
             </div>
-            <Hp c={e} />
-            <Tags c={e} />
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       {pending && waitingHero && (
@@ -79,7 +91,12 @@ export function CombatPanel({ combat, dm, showOdds, disabled, dispatch }: { comb
             {pending.label}: pick {pending.side === 'enemy' ? 'an enemy' : 'an ally'}
           </span>
           {(pending.side === 'enemy' ? livingEnemies : livingHeroes).map((t) => (
-            <button key={t.id} className="btn small primary" disabled={disabled} onClick={() => act({ actorId: pending.heroId, act: pending.act, abilityId: pending.abilityId, targetIds: [t.id] })}>
+            <button
+              key={t.id}
+              className={`btn small primary${pending.act === 'spare' && 'mercy' in t && t.mercy >= t.spareAt ? ' spare-ready' : ''}`}
+              disabled={disabled}
+              onClick={() => act({ actorId: pending.heroId, act: pending.act, abilityId: pending.abilityId, targetIds: [t.id] })}
+            >
               {t.name}
               {odds(waitingHero, t.id)}
             </button>
@@ -103,7 +120,11 @@ export function CombatPanel({ combat, dm, showOdds, disabled, dispatch }: { comb
               <Tags c={h} />
               {ready && (
                 <div className="combat-actions">
-                  <button className="btn small" disabled={disabled || !livingEnemies.length} onClick={() => setPending({ heroId: h.id, act: 'attack', side: 'enemy', label: `${h.name} attacks${h.attack.with ? ` (${h.attack.with})` : ''}` })}>
+                  <button
+                    className="btn small"
+                    disabled={disabled || !livingEnemies.length}
+                    onClick={() => setPending({ heroId: h.id, act: 'attack', side: 'enemy', label: `${h.name} attacks${h.attack.with ? ` (${h.attack.with})` : ''}` })}
+                  >
                     ⚔ Attack
                   </button>
                   {h.abilities.map((a) => {
@@ -126,16 +147,46 @@ export function CombatPanel({ combat, dm, showOdds, disabled, dispatch }: { comb
                       </button>
                     )
                   })}
+                  {actable.length > 0 && (
+                    <select
+                      aria-label={`${h.name}: ACT`}
+                      value=""
+                      disabled={disabled}
+                      onChange={(e) => {
+                        const [targetId, actId] = e.target.value.split('|')
+                        if (actId) act({ actorId: h.id, act: 'act', actId, targetIds: [targetId] })
+                      }}
+                    >
+                      <option value="">💬 ACT…</option>
+                      {actable.map((en) => (
+                        <optgroup key={en.id} label={en.name}>
+                          {en.acts.map((x) => (
+                            <option key={x.id} value={`${en.id}|${x.id}`}>
+                              {x.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                  )}
+                  {mercyFight && (
+                    <button
+                      className={`btn small${livingEnemies.some((e) => e.mercy >= e.spareAt) ? ' spare-ready' : ''}`}
+                      disabled={disabled || !livingEnemies.length}
+                      onClick={() =>
+                        livingEnemies.length === 1
+                          ? act({ actorId: h.id, act: 'spare', targetIds: [livingEnemies[0].id] })
+                          : setPending({ heroId: h.id, act: 'spare', side: 'enemy', label: `${h.name} spares` })
+                      }
+                    >
+                      🕊 Spare
+                    </button>
+                  )}
                   <button className="btn small ghost" disabled={disabled} onClick={() => act({ actorId: h.id, act: 'defend' })}>
                     🛡 Defend
                   </button>
                   {h.items.length > 0 && (
-                    <select
-                      aria-label={`${h.name}: use an item`}
-                      value=""
-                      disabled={disabled}
-                      onChange={(e) => e.target.value && act({ actorId: h.id, act: 'item', itemId: e.target.value })}
-                    >
+                    <select aria-label={`${h.name}: use an item`} value="" disabled={disabled} onChange={(e) => e.target.value && act({ actorId: h.id, act: 'item', itemId: e.target.value })}>
                       <option value="">Use item…</option>
                       {h.items.map((it) => (
                         <option key={it.id} value={it.id}>

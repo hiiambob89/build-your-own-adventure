@@ -4,6 +4,8 @@
 import { CreateCharacterForm } from './components/CreateCharacter'
 import { DungeonMap } from './components/DungeonMap'
 import { CombatPanel } from './components/Combat'
+import { MinigameGame, MinigameWaiting } from '../minigames/MinigamePlayer'
+import { useHost } from '../net/host'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Action } from '../schema'
 import { ChoiceList } from './components/Choices'
@@ -19,6 +21,9 @@ import './play.css'
 export function PlayScreen({ dm }: { dm: boolean }) {
   const { adventure, run, dispatch: raw, start } = usePlayer()
   const [creating, setCreating] = useState(false)
+  const hostLive = useHost((h) => h.status === 'live')
+  const claims = useHost((h) => h.lobby.claims)
+  const players = useHost((h) => h.lobby.players)
   const view = useMemo(() => (adventure && run ? buildView(adventure, run) : undefined), [adventure, run])
   const actor = dm ? 'dm' : 'player'
   const dispatch = (a: Action) => raw(a, actor)
@@ -71,6 +76,14 @@ export function PlayScreen({ dm }: { dm: boolean }) {
       <div className="col">
         {view.ending ? <EndingCard view={view} onRestart={() => start(usePlayer.getState().source ?? adventure, { mode: run.mode })} /> : <SceneCard view={view} canContinue={!waiting} onContinue={() => dispatch({ type: 'advanceBeat' })} />}
         <Narration view={view} showNumbers={dm || adventure.settings.defaultShowOdds === 'shown'} />
+        {view.minigame &&
+          (() => {
+            const mg = view.minigame
+            const owner = hostLive ? claims[mg.playerId] : undefined
+            const ownerOnline = owner && players.find((p) => p.clientId === owner)?.online
+            const result = (success: boolean, score: number) => dispatch({ type: 'minigameResult', resumeToken: mg.resumeToken, success, score })
+            return ownerOnline ? <MinigameWaiting mg={mg} dm={dm} where="on their phone" onResult={result} /> : <MinigameGame mg={mg} dm={dm} onResult={result} />
+          })()}
         {view.combat && <CombatPanel combat={view.combat} dm={dm} showOdds={dm || adventure.settings.defaultShowOdds === 'shown'} disabled={waiting} dispatch={dispatch} />}
         <ChoiceList
           view={view}

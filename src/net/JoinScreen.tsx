@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Action } from '../schema'
 import { CombatPanel } from '../player/components/Combat'
+import { MinigameGame, MinigameWaiting } from '../minigames/MinigamePlayer'
 import { ChoiceList } from '../player/components/Choices'
 import { DungeonMap } from '../player/components/DungeonMap'
 import { InputPrompt, ShopPanel } from '../player/components/Panels'
@@ -91,7 +92,7 @@ function Phone() {
     const v = [...myView.actions, ...myView.explore].find((x) => x.choice.id === choiceId)
     act({ type: 'takeChoice', choiceId, actorIds: actorIds?.length ? actorIds : (v?.allowedActorIds ?? mine).slice(0, Math.max(1, v?.minActors ?? 1)) })
   }
-  const askingMe = !!run.pendingInput && run.pendingInput.by !== 'dm' && mine.includes(run.currentActorIds[0])
+  const askingMe = run.pendingInput?.kind === 'chooseTarget' && run.pendingInput.by !== 'dm' && mine.includes(run.currentActorIds[0])
   const showOdds = adventure.settings.defaultShowOdds === 'shown'
 
   return (
@@ -107,6 +108,12 @@ function Phone() {
           </button>
         </div>
       )}
+      {view.minigame &&
+        (mine.includes(view.minigame.playerId) ? (
+          <MinigameGame mg={view.minigame} onResult={(success, score) => act({ type: 'minigameResult', resumeToken: view.minigame!.resumeToken, success, score })} />
+        ) : (
+          <MinigameWaiting mg={view.minigame} dm={false} where="" onResult={() => {}} />
+        ))}
       {myView.combat ? (
         <CombatPanel combat={myView.combat} dm={false} showOdds={showOdds} disabled={false} dispatch={act} />
       ) : (

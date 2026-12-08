@@ -51,7 +51,7 @@ export function applyAction(adventure: Adventure, state: RunState, action: Actio
     log(ctx, { kind: 'system', message: 'The adventure is over.' })
     return done()
   }
-  if (draft.status === 'awaitingInput' && action.type !== 'provideInput' && !dmAction) {
+  if (draft.status === 'awaitingInput' && action.type !== 'provideInput' && action.type !== 'minigameResult' && !dmAction) {
     log(ctx, { kind: 'system', message: `Waiting: ${draft.pendingInput?.prompt ?? 'input needed'}` })
     return done()
   }
@@ -93,7 +93,7 @@ export function applyAction(adventure: Adventure, state: RunState, action: Actio
     case 'provideInput': {
       const p = draft.pendingInput
       const top = draft.execStack[draft.execStack.length - 1]
-      if (!p || !top || action.resumeToken !== p.resumeToken) {
+      if (!p || p.kind !== 'chooseTarget' || !top || action.resumeToken !== p.resumeToken) {
         log(ctx, { kind: 'system', message: 'That answer is out of date.' })
         return done()
       }
@@ -112,6 +112,19 @@ export function applyAction(adventure: Adventure, state: RunState, action: Actio
       draft.pendingInput = undefined
       draft.status = 'playing'
       log(ctx, { kind: 'system', message: `Chosen: ${ids.map((i) => draft.characters[i]?.name ?? i).join(', ')}.` })
+      break
+    }
+    case 'minigameResult': {
+      const p = draft.pendingInput
+      const top = draft.execStack[draft.execStack.length - 1]
+      if (!p || p.kind !== 'minigame' || !top || action.resumeToken !== p.resumeToken) {
+        log(ctx, { kind: 'system', message: 'That game result is out of date.' })
+        return done()
+      }
+      top.gameResult = { success: action.success, score: Math.round(action.score), playerId: p.playerId }
+      draft.pendingInput = undefined
+      draft.status = 'playing'
+      if (isDm && actor === 'dm') log(ctx, { kind: 'override', message: `DM: ${action.success ? 'pass' : 'fail'}${p.game.kind === 'dodge' ? ` (${Math.round(action.score)} hit${action.score === 1 ? '' : 's'})` : ''}.` })
       break
     }
     case 'combatAct': {

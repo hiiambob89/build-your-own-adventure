@@ -176,6 +176,26 @@ export type EffectBase = {
 
 export type WeightedEffects = { weight: number; modifiers?: Modifier[]; effects: Effect[]; label?: string }
 
+/**
+ * A mini-game a player plays (engine pauses; the result branches like a roll). See src/minigames/.
+ *   dodge   — Undertale-style bullet box; score = hits taken; success when hits ≤ allowedHits (default 0);
+ *             damagePerHit hurts the player per hit (fights use this)
+ *   timing  — stop the needle in the zone (locks, quick-time); score = hits; success when hits ≥ needed
+ *   memory  — repeat a flashed sequence; success when the whole sequence is repeated
+ *   slide   — sliding-tile puzzle; lights — lights out; success when solved within the time limit
+ *   riddle  — type the answer (any of `answers`, case/space-insensitive) within `attempts`
+ */
+export type MinigameSpec =
+  | { kind: 'dodge'; seconds?: number; speed?: number; patterns?: DodgePattern[]; damagePerHit?: number; allowedHits?: number }
+  | { kind: 'timing'; speed?: number; zone?: number; tries?: number; needed?: number }
+  | { kind: 'memory'; length?: number }
+  | { kind: 'slide'; size?: number; seconds?: number }
+  | { kind: 'lights'; size?: number; seconds?: number }
+  | { kind: 'riddle'; question: string; answers: string[]; attempts?: number; hint?: string }
+export const DODGE_PATTERNS = ['rain', 'sweep', 'sides', 'aimed', 'spiral'] as const
+export type DodgePattern = (typeof DODGE_PATTERNS)[number]
+export const MINIGAME_KINDS = ['dodge', 'timing', 'memory', 'slide', 'lights', 'riddle'] as const
+
 export type Effect = EffectBase &
   (
     | { type: 'addTag'; target: Target; tagId: string; value?: number }
@@ -212,6 +232,7 @@ export type Effect = EffectBase &
     | { type: 'if'; when: Condition; then: Effect[]; else?: Effect[] }
     | { type: 'random'; options: WeightedEffects[] }
     | { type: 'roll'; chance: Chance; success: Effect[]; failure?: Effect[]; label?: string }
+    | { type: 'minigame'; game: MinigameSpec; player?: Target; label?: string; success: Effect[]; failure?: Effect[] }
     | { type: 'gotoNode'; nodeId: string; group?: 'active' | 'all' } // applied after the chain finishes; last one wins
     | { type: 'triggerEncounter'; poolId?: string; entryId?: string }
     | { type: 'endGame'; endingNodeId?: string }
@@ -447,6 +468,17 @@ const WeightedEffectsSchema: z.ZodType<WeightedEffects> = z.lazy(() =>
   }),
 )
 
+const pos = z.number().positive().optional()
+const posInt = z.number().int().positive().optional()
+export const MinigameSpecSchema: z.ZodType<MinigameSpec> = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('dodge'), seconds: pos, speed: pos, patterns: z.array(z.enum(DODGE_PATTERNS)).optional(), damagePerHit: z.number().int().min(0).optional(), allowedHits: z.number().int().min(0).optional() }),
+  z.object({ kind: z.literal('timing'), speed: pos, zone: z.number().min(2).max(90).optional(), tries: posInt, needed: posInt }),
+  z.object({ kind: z.literal('memory'), length: z.number().int().min(2).max(20).optional() }),
+  z.object({ kind: z.literal('slide'), size: z.number().int().min(2).max(5).optional(), seconds: pos }),
+  z.object({ kind: z.literal('lights'), size: z.number().int().min(3).max(6).optional(), seconds: pos }),
+  z.object({ kind: z.literal('riddle'), question: z.string(), answers: z.array(z.string()).min(1), attempts: posInt, hint: optStr }),
+])
+
 export const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
   z.discriminatedUnion('type', [
     z.object({ ...effectBase, type: z.literal('addTag'), target: TargetSchema, tagId: Id, value: num.optional() }),
@@ -501,6 +533,7 @@ export const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
       failure: z.array(EffectSchema).optional(),
       label: optStr,
     }),
+    z.object({ ...effectBase, type: z.literal('minigame'), game: MinigameSpecSchema, player: TargetSchema.optional(), label: optStr, success: z.array(EffectSchema), failure: z.array(EffectSchema).optional() }),
     z.object({ ...effectBase, type: z.literal('gotoNode'), nodeId: Id, group: z.enum(['active', 'all']).optional() }),
     z.object({ ...effectBase, type: z.literal('triggerEncounter'), poolId: optStr, entryId: optStr }),
     z.object({ ...effectBase, type: z.literal('endGame'), endingNodeId: optStr }),

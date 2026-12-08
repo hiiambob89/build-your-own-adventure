@@ -1,0 +1,812 @@
+{
+ "schemaVersion": 1,
+ "kind": "adventure",
+ "id": "sample-funhouse",
+ "title": "The Funhouse",
+ "description": "Mini-game showcase: six carnival booths (dodge, timing, memory, slide puzzle, lights out, riddle) and an Undertale-style boss you can fight or spare.",
+ "author": "Sample",
+ "settings": {
+  "inventoryMode": "shared",
+  "partyMode": "together",
+  "defaultShowOdds": "shown",
+  "healthEnabled": true,
+  "defaultMaxHp": 12,
+  "deathAtZeroHealth": true,
+  "ghostsEnabled": false,
+  "allowPlayerCharacterCreation": true,
+  "creationPoints": 4,
+  "defaultChanceMin": 0,
+  "defaultChanceMax": 100,
+  "reactionDepthLimit": 10,
+  "gameOverNodeId": "game-over",
+  "combat": {
+   "unarmedDamage": {
+    "min": 1,
+    "max": 3
+   }
+  }
+ },
+ "stats": [
+  {
+   "id": "STR",
+   "name": "Strength",
+   "default": 3,
+   "min": 0,
+   "max": 10
+  },
+  {
+   "id": "DEX",
+   "name": "Dexterity",
+   "default": 3,
+   "min": 0,
+   "max": 10
+  }
+ ],
+ "tags": [
+  {
+   "id": "dead",
+   "name": "Dead",
+   "kind": "status",
+   "scopes": [
+    "character",
+    "enemy"
+   ],
+   "system": true,
+   "description": "Cannot act. Applied at 0 HP when death is enabled."
+  },
+  {
+   "id": "ghost",
+   "name": "Ghost",
+   "kind": "status",
+   "scopes": [
+    "character"
+   ],
+   "system": true,
+   "description": "Dead but may take choices marked ghost-allowed."
+  },
+  {
+   "id": "allow-split",
+   "name": "Allow split",
+   "kind": "plain",
+   "scopes": [
+    "node"
+   ],
+   "system": true,
+   "description": "The party may split up at this node."
+  },
+  {
+   "id": "won-dodge",
+   "name": "Won: Bullet Booth",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ]
+  },
+  {
+   "id": "won-timing",
+   "name": "Won: Strongman Bell",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ]
+  },
+  {
+   "id": "won-memory",
+   "name": "Won: Fortune Teller",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ]
+  },
+  {
+   "id": "won-slide",
+   "name": "Won: Mirror Maze",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ]
+  },
+  {
+   "id": "won-lights",
+   "name": "Won: Lantern Gallery",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ]
+  },
+  {
+   "id": "won-riddle",
+   "name": "Won: Sphinx",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ]
+  }
+ ],
+ "classes": [
+  {
+   "id": "acrobat",
+   "name": "Acrobat",
+   "baseStats": {
+    "STR": 2,
+    "DEX": 6
+   },
+   "baseMaxHp": 10,
+   "startingTags": [],
+   "startingItems": []
+  },
+  {
+   "id": "strongman",
+   "name": "Strongman",
+   "baseStats": {
+    "STR": 6,
+    "DEX": 2
+   },
+   "baseMaxHp": 14,
+   "startingTags": [],
+   "startingItems": []
+  }
+ ],
+ "characters": [
+  {
+   "id": "pip",
+   "name": "Pip",
+   "classId": "acrobat",
+   "stats": {},
+   "tags": [],
+   "items": []
+  },
+  {
+   "id": "bruno",
+   "name": "Bruno",
+   "classId": "strongman",
+   "stats": {},
+   "tags": [],
+   "items": []
+  }
+ ],
+ "items": [],
+ "enemies": [
+  {
+   "id": "ringmaster",
+   "name": "Ringmaster",
+   "stats": {
+    "STR": 4,
+    "DEX": 4
+   },
+   "maxHp": 18,
+   "tags": [],
+   "damage": {
+    "min": 2,
+    "max": 3
+   },
+   "acts": [
+    {
+     "id": "applaud",
+     "name": "Applaud",
+     "text": "The Ringmaster takes a deep, creaking bow.",
+     "mercy": 40
+    },
+    {
+     "id": "juggle",
+     "name": "Juggle",
+     "text": "You juggle three balls. The puppet's painted smile seems wider.",
+     "mercy": 35
+    },
+    {
+     "id": "heckle",
+     "name": "Heckle",
+     "text": "Boo! The Ringmaster's strings go taut with rage.",
+     "mercy": -30
+    }
+   ],
+   "spareAt": 100,
+   "dodge": {
+    "seconds": 6,
+    "speed": 1.1,
+    "damagePerHit": 1,
+    "patterns": [
+     "rain",
+     "sweep",
+     "spiral",
+     "aimed"
+    ]
+   }
+  }
+ ],
+ "pools": [
+  {
+   "id": "bigtop",
+   "name": "Big Top",
+   "entries": [
+    {
+     "id": "ringmaster",
+     "name": "The Ringmaster",
+     "weight": 1,
+     "resolution": "combat",
+     "node": {
+      "id": "enc-ringmaster",
+      "type": "encounter",
+      "title": "The Ringmaster",
+      "text": "Spotlights swing. Knives, balls and confetti fill the air.",
+      "position": {
+       "x": 0,
+       "y": 800
+      },
+      "tags": [],
+      "choices": []
+     },
+     "enemies": [
+      {
+       "enemyId": "ringmaster",
+       "count": 1
+      }
+     ],
+     "combat": {
+      "style": "dodge",
+      "intro": "* The Ringmaster blocks the way! (ACT can win this without a fight.)",
+      "victory": {
+       "to": "end-victory",
+       "text": "The Ringmaster falls."
+      },
+      "pacifist": {
+       "to": "end-pacifist",
+       "text": "The show is over. Everyone was spared."
+      },
+      "defeat": {
+       "to": "start",
+       "text": "You wake up on the midway with sawdust in your hair."
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "id": "start",
+   "type": "start",
+   "title": "The Midway",
+   "text": "Neon flickers over a carnival that shouldn't exist. Each booth offers a ticket. Three tickets get you into the Big Top, where the Ringmaster waits.\n\n*Every booth is a mini-game. In a LAN game it pops up on the phone of whoever made the choice.*",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "tags": [],
+   "choices": [
+    {
+     "id": "c-dodge",
+     "label": "Try the Bullet Booth",
+     "visibleIf": {
+      "type": "not",
+      "condition": {
+       "type": "hasTag",
+       "target": "game",
+       "tagId": "won-dodge"
+      }
+     },
+     "resolution": {
+      "type": "goto",
+      "to": "booth-dodge"
+     }
+    },
+    {
+     "id": "c-timing",
+     "label": "Try the Strongman Bell",
+     "visibleIf": {
+      "type": "not",
+      "condition": {
+       "type": "hasTag",
+       "target": "game",
+       "tagId": "won-timing"
+      }
+     },
+     "resolution": {
+      "type": "goto",
+      "to": "booth-timing"
+     }
+    },
+    {
+     "id": "c-memory",
+     "label": "Try the Fortune Teller",
+     "visibleIf": {
+      "type": "not",
+      "condition": {
+       "type": "hasTag",
+       "target": "game",
+       "tagId": "won-memory"
+      }
+     },
+     "resolution": {
+      "type": "goto",
+      "to": "booth-memory"
+     }
+    },
+    {
+     "id": "c-slide",
+     "label": "Try the Funhouse Mirror Maze",
+     "visibleIf": {
+      "type": "not",
+      "condition": {
+       "type": "hasTag",
+       "target": "game",
+       "tagId": "won-slide"
+      }
+     },
+     "resolution": {
+      "type": "goto",
+      "to": "booth-slide"
+     }
+    },
+    {
+     "id": "c-lights",
+     "label": "Try the Lantern Gallery",
+     "visibleIf": {
+      "type": "not",
+      "condition": {
+       "type": "hasTag",
+       "target": "game",
+       "tagId": "won-lights"
+      }
+     },
+     "resolution": {
+      "type": "goto",
+      "to": "booth-lights"
+     }
+    },
+    {
+     "id": "c-riddle",
+     "label": "Try the Sphinx Ticket Booth",
+     "visibleIf": {
+      "type": "not",
+      "condition": {
+       "type": "hasTag",
+       "target": "game",
+       "tagId": "won-riddle"
+      }
+     },
+     "resolution": {
+      "type": "goto",
+      "to": "booth-riddle"
+     }
+    },
+    {
+     "id": "c-bigtop",
+     "label": "Enter the Big Top",
+     "enabledIf": {
+      "type": "formula",
+      "formula": "party.money.tickets >= 3"
+     },
+     "lockedText": "The usher wants 3 tickets.",
+     "resolution": {
+      "type": "goto",
+      "to": "bigtop"
+     }
+    }
+   ]
+  },
+  {
+   "id": "booth-dodge",
+   "type": "story",
+   "title": "Bullet Booth",
+   "text": "A carnival barker points at a black box. \"Keep your heart out of harm's way for six seconds!\"",
+   "position": {
+    "x": -750,
+    "y": 320
+   },
+   "tags": [],
+   "onEnter": [
+    {
+     "type": "minigame",
+     "label": "Dodge the bullets!",
+     "game": {
+      "kind": "dodge",
+      "seconds": 6,
+      "speed": 1,
+      "damagePerHit": 0,
+      "allowedHits": 1
+     },
+     "success": [
+      {
+       "type": "message",
+       "text": "Ding ding! You win a ticket."
+      },
+      {
+       "type": "giveMoney",
+       "target": "actingCharacter",
+       "currencyId": "tickets",
+       "amount": 1
+      },
+      {
+       "type": "addTag",
+       "target": "game",
+       "tagId": "won-dodge"
+      }
+     ],
+     "failure": [
+      {
+       "type": "message",
+       "text": "\"So close! Try again any time.\""
+      }
+     ]
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-dodge-back",
+     "label": "Back to the midway",
+     "resolution": {
+      "type": "goto",
+      "to": "start"
+     }
+    }
+   ]
+  },
+  {
+   "id": "booth-timing",
+   "type": "story",
+   "title": "Strongman Bell",
+   "text": "A giant mallet and a bell on a tall pole.",
+   "position": {
+    "x": -450,
+    "y": 320
+   },
+   "tags": [],
+   "onEnter": [
+    {
+     "type": "minigame",
+     "label": "Swing at the right moment!",
+     "game": {
+      "kind": "timing",
+      "speed": 1.2,
+      "zone": 16,
+      "tries": 3,
+      "needed": 2
+     },
+     "success": [
+      {
+       "type": "message",
+       "text": "Ding ding! You win a ticket."
+      },
+      {
+       "type": "giveMoney",
+       "target": "actingCharacter",
+       "currencyId": "tickets",
+       "amount": 1
+      },
+      {
+       "type": "addTag",
+       "target": "game",
+       "tagId": "won-timing"
+      }
+     ],
+     "failure": [
+      {
+       "type": "message",
+       "text": "\"So close! Try again any time.\""
+      }
+     ]
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-timing-back",
+     "label": "Back to the midway",
+     "resolution": {
+      "type": "goto",
+      "to": "start"
+     }
+    }
+   ]
+  },
+  {
+   "id": "booth-memory",
+   "type": "story",
+   "title": "Fortune Teller",
+   "text": "Madame Zelda's crystal ball flashes colors. \"Repeat what the spirits show you.\"",
+   "position": {
+    "x": -150,
+    "y": 320
+   },
+   "tags": [],
+   "onEnter": [
+    {
+     "type": "minigame",
+     "label": "Repeat the spirits' sequence",
+     "game": {
+      "kind": "memory",
+      "length": 5
+     },
+     "success": [
+      {
+       "type": "message",
+       "text": "Ding ding! You win a ticket."
+      },
+      {
+       "type": "giveMoney",
+       "target": "actingCharacter",
+       "currencyId": "tickets",
+       "amount": 1
+      },
+      {
+       "type": "addTag",
+       "target": "game",
+       "tagId": "won-memory"
+      }
+     ],
+     "failure": [
+      {
+       "type": "message",
+       "text": "\"So close! Try again any time.\""
+      }
+     ]
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-memory-back",
+     "label": "Back to the midway",
+     "resolution": {
+      "type": "goto",
+      "to": "start"
+     }
+    }
+   ]
+  },
+  {
+   "id": "booth-slide",
+   "type": "story",
+   "title": "Funhouse Mirror Maze",
+   "text": "The mirror is cracked into tiles. Put it back together.",
+   "position": {
+    "x": 150,
+    "y": 320
+   },
+   "tags": [],
+   "onEnter": [
+    {
+     "type": "minigame",
+     "label": "Fix the mirror!",
+     "game": {
+      "kind": "slide",
+      "size": 3,
+      "seconds": 150
+     },
+     "success": [
+      {
+       "type": "message",
+       "text": "Ding ding! You win a ticket."
+      },
+      {
+       "type": "giveMoney",
+       "target": "actingCharacter",
+       "currencyId": "tickets",
+       "amount": 1
+      },
+      {
+       "type": "addTag",
+       "target": "game",
+       "tagId": "won-slide"
+      }
+     ],
+     "failure": [
+      {
+       "type": "message",
+       "text": "\"So close! Try again any time.\""
+      }
+     ]
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-slide-back",
+     "label": "Back to the midway",
+     "resolution": {
+      "type": "goto",
+      "to": "start"
+     }
+    }
+   ]
+  },
+  {
+   "id": "booth-lights",
+   "type": "story",
+   "title": "Lantern Gallery",
+   "text": "Every lantern in the gallery is lit. The owner wants them all dark before closing.",
+   "position": {
+    "x": 450,
+    "y": 320
+   },
+   "tags": [],
+   "onEnter": [
+    {
+     "type": "minigame",
+     "label": "Snuff the lanterns",
+     "game": {
+      "kind": "lights",
+      "size": 4,
+      "seconds": 150
+     },
+     "success": [
+      {
+       "type": "message",
+       "text": "Ding ding! You win a ticket."
+      },
+      {
+       "type": "giveMoney",
+       "target": "actingCharacter",
+       "currencyId": "tickets",
+       "amount": 1
+      },
+      {
+       "type": "addTag",
+       "target": "game",
+       "tagId": "won-lights"
+      }
+     ],
+     "failure": [
+      {
+       "type": "message",
+       "text": "\"So close! Try again any time.\""
+      }
+     ]
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-lights-back",
+     "label": "Back to the midway",
+     "resolution": {
+      "type": "goto",
+      "to": "start"
+     }
+    }
+   ]
+  },
+  {
+   "id": "booth-riddle",
+   "type": "story",
+   "title": "Sphinx Ticket Booth",
+   "text": "A painted sphinx speaks: \"The more you take, the more you leave behind. What am I?\"",
+   "position": {
+    "x": 750,
+    "y": 320
+   },
+   "tags": [],
+   "onEnter": [
+    {
+     "type": "minigame",
+     "label": "Answer the sphinx",
+     "game": {
+      "kind": "riddle",
+      "question": "The more you take, the more you leave behind. What am I?",
+      "answers": [
+       "footsteps",
+       "steps",
+       "footprints"
+      ],
+      "attempts": 3,
+      "hint": "Look down while you walk."
+     },
+     "success": [
+      {
+       "type": "message",
+       "text": "Ding ding! You win a ticket."
+      },
+      {
+       "type": "giveMoney",
+       "target": "actingCharacter",
+       "currencyId": "tickets",
+       "amount": 1
+      },
+      {
+       "type": "addTag",
+       "target": "game",
+       "tagId": "won-riddle"
+      }
+     ],
+     "failure": [
+      {
+       "type": "message",
+       "text": "\"So close! Try again any time.\""
+      }
+     ]
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-riddle-back",
+     "label": "Back to the midway",
+     "resolution": {
+      "type": "goto",
+      "to": "start"
+     }
+    }
+   ]
+  },
+  {
+   "id": "bigtop",
+   "type": "story",
+   "title": "The Big Top",
+   "text": "The tent goes dark. A spotlight finds the **Ringmaster**, a jester puppet three times your height. \"Let's put on a SHOW!\"",
+   "position": {
+    "x": 0,
+    "y": 650
+   },
+   "tags": [],
+   "onEnter": [
+    {
+     "type": "triggerEncounter",
+     "poolId": "bigtop",
+     "entryId": "ringmaster"
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-leave",
+     "label": "Back to the midway",
+     "resolution": {
+      "type": "goto",
+      "to": "start"
+     }
+    }
+   ]
+  },
+  {
+   "id": "end-pacifist",
+   "type": "ending",
+   "title": "Standing Ovation",
+   "text": "The Ringmaster bows, strings slack, and the crowd of paper faces applauds. The carnival folds itself up like a pop-up book and you're home.",
+   "position": {
+    "x": -200,
+    "y": 950
+   },
+   "tags": [],
+   "choices": [],
+   "ending": {
+    "kind": "victory"
+   }
+  },
+  {
+   "id": "end-victory",
+   "type": "ending",
+   "title": "Curtain Call",
+   "text": "The puppet collapses in a heap of silk. The lights go out one by one. You won, but nobody is clapping.",
+   "position": {
+    "x": 200,
+    "y": 950
+   },
+   "tags": [],
+   "choices": [],
+   "ending": {
+    "kind": "neutral"
+   }
+  },
+  {
+   "id": "game-over",
+   "type": "ending",
+   "title": "Part of the Act",
+   "text": "You wake up in a jar on a shelf, labelled *Exhibit*.",
+   "position": {
+    "x": 500,
+    "y": 950
+   },
+   "tags": [],
+   "choices": [],
+   "ending": {
+    "kind": "defeat"
+   }
+  }
+ ],
+ "lore": [],
+ "scatter": [],
+ "currencies": [
+  {
+   "id": "tickets",
+   "name": "Tickets",
+   "symbol": "\ud83c\udf9f"
+  }
+ ],
+ "shops": [],
+ "abilities": []
+}

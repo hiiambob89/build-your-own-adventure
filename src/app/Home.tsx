@@ -4,6 +4,7 @@
 import { useRef, useState } from 'react'
 import minimalJson from '../templates/samples/minimal.adventure.json'
 import showcaseJson from '../templates/samples/showcase.adventure.json'
+import funhouseJson from '../templates/samples/funhouse.adventure.json'
 import { createEmptyAdventure, loadAdventure, type Adventure } from '../schema'
 import { newDungeonRun, newFromStarter } from '../editor/panels/LibraryFiles'
 import { useEditor } from '../editor/store'
@@ -25,7 +26,7 @@ import {
 } from '../storage'
 import '../player/play.css'
 
-const SAMPLES = [showcaseJson, minimalJson]
+const SAMPLES = [showcaseJson, funhouseJson, minimalJson]
   .map((j) => loadAdventure(j))
   .filter((r): r is { ok: true; data: Adventure } => r.ok)
   .map((r) => r.data)

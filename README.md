@@ -20,8 +20,9 @@ Everything in docs/PLAN.md except the "Later" section (LAN multiplayer and frien
 - **Look:** parchment theme (map canvas, paper-note scenes); "Plain" toggle in the header.
 - **Phones:** players join from their phones (Trystero/WebRTC, works on GitHub Pages): room code + QR on the DM screen, claim a character, propose choices the DM approves.
 - **Share by link:** Editor → 🔗 Share makes a link that opens the adventure for anyone (no server; it's all in the link).
+- **Mini-games:** dodge (Undertale bullets), timing, memory, slide puzzle, lights out, riddle; they pop up on the acting player's phone. Fights can be Undertale-style (dodge rounds, ACT/SPARE, pacifist ending). Try the **Funhouse** sample.
 - **Also:** private DM↔player messages, player-made characters, rich text with images, conditional text.
-- **E2E:** 15 Playwright journeys in `e2e/`, run in CI before deploy.
+- **E2E:** 17 Playwright journeys in `e2e/`, run in CI before deploy.
 
 ## Develop
 ```

@@ -88,7 +88,7 @@ describe('choose targets: pause and resume', () => {
     d.act({ type: 'advanceBeat' })
     d.choose('Drink from the chalice')
     expect(d.state.status).toBe('awaitingInput')
-    expect(d.state.pendingInput?.candidates).toEqual(['brann', 'mira', 'osric'])
+    expect(d.state.pendingInput?.kind === 'chooseTarget' && d.state.pendingInput.candidates).toEqual(['brann', 'mira', 'osric'])
     // other actions are refused while waiting
     d.choose('Use the altar')
     expect(d.state.status).toBe('awaitingInput')

@@ -2,6 +2,7 @@
 import { z } from 'zod'
 import { Id, ItemStack, NodeRef, TagInstance } from './common'
 import {
+  DODGE_PATTERNS,
   AmountSchema,
   ChanceSchema,
   ConditionSchema,
@@ -191,6 +192,10 @@ export const EnemyDef = z.object({
   abilities: z.array(Id).optional(),
   abilityChance: z.number().min(0).max(100).optional(), // % chance per turn to use an ability instead of attacking (default 30)
   targeting: z.enum(['random', 'weakest', 'strongest', 'lowestHp']).optional(), // default random
+  // Undertale-style: ACT options build mercy; at spareAt (default 100) the enemy can be spared
+  acts: z.array(z.object({ id: Id, name: z.string(), text: optStr, mercy: z.number().int(), effects: z.array(EffectSchema).optional() })).optional(),
+  spareAt: z.number().int().min(0).optional(),
+  dodge: z.object({ seconds: z.number().positive().optional(), speed: z.number().positive().optional(), patterns: z.array(z.enum(DODGE_PATTERNS)).optional(), damagePerHit: z.number().int().min(0).optional() }).optional(), // its attacks in 'dodge' fights
   reactions: z.array(ReactionSchema).optional(),
   triggers: z.array(TriggerSchema).optional(),
 })
@@ -350,6 +355,8 @@ export const CombatSpec = z.object({
   defeat: Outcome.optional(), // omitted: normal death / game-over rules apply
   flee: z.object({ chance: ChanceSchema, outcome: Outcome, fledTag: optStr }).optional(), // omitted: can't flee
   enemiesFirst: z.boolean().optional(), // ambush: enemies act before the first hero round
+  style: z.enum(['classic', 'dodge']).optional(), // dodge: enemy attacks are Undertale-style dodge rounds (mini-game)
+  pacifist: Outcome.optional(), // every enemy spared, none killed (falls back to victory)
   intro: optStr,
 })
 export type CombatSpec = z.infer<typeof CombatSpec>

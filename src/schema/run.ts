@@ -1,7 +1,7 @@
 /** Run state (a game in progress) = the body of a save file. Must stay plain JSON. */
 import { z } from 'zod'
 import { Id, NodeRef, Range, TagInstance } from './common'
-import { EffectSchema } from './logic'
+import { EffectSchema, MinigameSpecSchema } from './logic'
 
 export const SAVE_SCHEMA_VERSION = 1
 
@@ -50,6 +50,8 @@ export const CombatState = z.object({
   defending: z.array(Id),
   uses: z.record(z.string(), z.number().int()), // `${characterId}:${abilityId}` -> uses this fight
   fled: z.array(Id).optional(), // enemies that escaped (tagged when the fight ends)
+  mercy: z.record(z.string(), z.number()).optional(), // enemy id -> mercy (ACT)
+  spared: z.array(Id).optional(), // enemies spared (leave the fight peacefully)
 })
 export type CombatState = z.infer<typeof CombatState>
 
@@ -63,7 +65,7 @@ export const PendingOverride = z.discriminatedUnion('type', [
 ])
 export type PendingOverride = z.infer<typeof PendingOverride>
 
-export const PendingInput = z.object({
+export const ChooseTargetInput = z.object({
   kind: z.literal('chooseTarget'),
   prompt: z.string(),
   candidates: z.array(Id),
@@ -72,6 +74,18 @@ export const PendingInput = z.object({
   preselected: z.array(Id).optional(), // DM-06: the engine's own pick, shown pre-checked
   resumeToken: z.string(),
 })
+/** A player is playing a mini-game; the DM may overrule with pass/fail. */
+export const MinigameInput = z.object({
+  kind: z.literal('minigame'),
+  prompt: z.string(),
+  game: MinigameSpecSchema,
+  playerId: Id, // whose device shows it (the phone that claimed this character, else the main screen)
+  seed: z.number().int(), // same puzzle/bullets on every screen and after reload
+  resumeToken: z.string(),
+})
+export type ChooseTargetInput = z.infer<typeof ChooseTargetInput>
+export type MinigameInput = z.infer<typeof MinigameInput>
+export const PendingInput = z.discriminatedUnion('kind', [ChooseTargetInput, MinigameInput])
 export type PendingInput = z.infer<typeof PendingInput>
 
 /**
@@ -84,6 +98,7 @@ export const ExecFrame = z.object({
   index: z.number().int(),
   bindings: z.record(z.string(), z.array(Id)),
   answer: z.array(Id).optional(), // human answer for the effect at `index` (set by provideInput, consumed on use)
+  gameResult: z.object({ success: z.boolean(), score: z.number(), playerId: Id }).optional(), // mini-game result (minigameResult action)
   context: z.object({
     selfId: z.string().optional(),
     sourceIds: z.array(Id).optional(),

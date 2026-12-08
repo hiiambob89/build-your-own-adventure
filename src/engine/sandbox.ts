@@ -27,6 +27,10 @@ export function testEffects(adventure: Adventure, effects: Effect[], opts: { see
   let after: RunState = state
   for (let i = 0; i < 10 && after.status === 'awaitingInput' && after.pendingInput; i++) {
     const p = after.pendingInput
+    if (p.kind === 'minigame') {
+      after = applyAction(adventure, after, { type: 'minigameResult', resumeToken: p.resumeToken, success: true, score: 0 }, 'dm')
+      continue
+    }
     const n = typeof p.count === 'number' ? p.count : p.count.min
     after = applyAction(adventure, after, { type: 'provideInput', resumeToken: p.resumeToken, characterIds: p.candidates.slice(0, Math.max(1, n)) }, 'dm')
   }
@@ -141,6 +145,12 @@ export function simulate(raw: Adventure, opts: TestStart & { runs: number; maxSt
       steps++
       if (run.status === 'awaitingInput' && run.pendingInput) {
         const p = run.pendingInput
+        if (p.kind === 'minigame') {
+          // the simulator plays mini-games as a coin flip (dodge: 0–3 hits)
+          const ok = pick.int(0, 1) === 1
+          run = applyAction(adventure, run, { type: 'minigameResult', resumeToken: p.resumeToken, success: ok, score: p.game.kind === 'dodge' ? pick.int(0, 3) : ok ? 1 : 0 }, 'dm')
+          continue
+        }
         const n = typeof p.count === 'number' ? p.count : p.count.min
         run = applyAction(adventure, run, { type: 'provideInput', resumeToken: p.resumeToken, characterIds: pick.shuffle(p.candidates).slice(0, Math.max(1, n)) }, 'dm')
         continue

@@ -1,6 +1,6 @@
 /** Encounter editor parts: a visual enemy list and the fight outcomes (victory / defeat / flee). */
 import type { Adventure, CombatSpec, EncounterEntry, Outcome } from '../../schema'
-import { CheckField, TextField } from '../fields'
+import { CheckField, SelectField, TextField } from '../fields'
 import { LogicContext, Num, Pick } from '../logic/common'
 import { ChanceField, EffectsField } from '../logic/fields'
 
@@ -67,13 +67,38 @@ export function FightEditor({ adventure, value, onChange }: { adventure: Adventu
   return (
     <div>
       <p className="hint">
-        Heroes act once per round (Attack, an ability, Defend, an item, or Flee), then the enemies act. You set how each way of ending the fight plays out. Hit chances and default damage are in Settings → Combat.
+        Heroes act once per round (Attack, an ability, Defend, an item, or Flee), then the enemies act. You set how each way of ending the fight plays out. Hit chances and default damage are in
+        Settings → Combat.
       </p>
       <TextField label="Opening line" value={spec.intro ?? ''} onChange={(intro) => set({ intro: intro || undefined })} />
+      <SelectField
+        label="Style"
+        value={spec.style ?? 'classic'}
+        options={[
+          { value: 'classic', label: 'Classic (enemy attacks roll to hit)' },
+          { value: 'dodge', label: 'Dodge — Undertale-style (players dodge each attack)' },
+        ]}
+        onChange={(style) => set({ style: style === 'dodge' ? 'dodge' : undefined })}
+      />
+      {spec.style === 'dodge' && (
+        <p className="hint">
+          Each enemy attack becomes a short bullet-dodge mini-game for the hero it targets. Damage is per hit (halved when defending). Tune each enemy under its Undertale-style section.
+        </p>
+      )}
       <CheckField label="Ambush (enemies act first)" value={spec.enemiesFirst} onChange={(enemiesFirst) => set({ enemiesFirst: enemiesFirst || undefined })} />
       <OutcomeEditor adventure={adventure} title="🏆 Victory" value={spec.victory} onChange={(victory) => set({ victory })} />
-      <CheckField label="Defeat is not death (everyone wakes at 1 HP)" value={!!spec.defeat} onChange={(on) => set({ defeat: on ? { to: '$return', text: 'You wake up later, battered.' } : undefined })} />
-      {spec.defeat ? <OutcomeEditor adventure={adventure} title="💀 Defeat" value={spec.defeat} onChange={(defeat) => set({ defeat })} /> : <p className="hint">Without a defeat outcome, a full wipe uses the normal death and game-over rules.</p>}
+      <CheckField
+        label="Defeat is not death (everyone wakes at 1 HP)"
+        value={!!spec.defeat}
+        onChange={(on) => set({ defeat: on ? { to: '$return', text: 'You wake up later, battered.' } : undefined })}
+      />
+      {spec.defeat ? (
+        <OutcomeEditor adventure={adventure} title="💀 Defeat" value={spec.defeat} onChange={(defeat) => set({ defeat })} />
+      ) : (
+        <p className="hint">Without a defeat outcome, a full wipe uses the normal death and game-over rules.</p>
+      )}
+      <CheckField label="Pacifist ending (every enemy spared)" value={!!spec.pacifist} onChange={(on) => set({ pacifist: on ? { to: '$return', text: 'Nobody had to get hurt.' } : undefined })} />
+      {spec.pacifist && <OutcomeEditor adventure={adventure} title="🕊 Pacifist" value={spec.pacifist} onChange={(pacifist) => set({ pacifist })} />}
       <CheckField label="The party can flee" value={!!spec.flee} onChange={(on) => set({ flee: on ? { chance: { base: 50 }, outcome: { to: '$return' } } : undefined })} />
       {spec.flee && (
         <>

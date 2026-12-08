@@ -30,6 +30,7 @@ describe('DM confirm targets', () => {
     expect(s.dmConfirmTargets).toBe(true)
     s = runEffects(s, [hit])
     const p = s.pendingInput!
+    if (p.kind !== 'chooseTarget') throw new Error('expected a target prompt')
     expect(p.by).toBe('dm')
     expect(p.preselected).toHaveLength(1)
     const other = p.candidates.find((id) => id !== p.preselected![0])!

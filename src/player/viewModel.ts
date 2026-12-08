@@ -2,7 +2,7 @@
  * Pure view model for the play screens (player, DM, TV display). No React here, so it's easy to test.
  */
 import { effectiveStatOf, getChoiceViews, getCombatView, getDungeonMap, type CombatView, type DungeonMapView, placementsHere, renderForView, shopHere, type ChoiceView, type PlacementView, type ShopView } from '../engine'
-import type { Adventure, LogEntry, RunState, StoryNode } from '../schema'
+import type { Adventure, LogEntry, RunState, StoryNode, ChooseTargetInput, MinigameInput } from '../schema'
 
 export interface CharacterView {
   id: string
@@ -39,7 +39,8 @@ export interface PlayView {
   dungeonMap?: DungeonMapView
   status: RunState['status']
   ending?: { title: string; kind: string; text: string }
-  pendingInput?: RunState['pendingInput'] & { candidateNames: Record<string, string> }
+  pendingInput?: ChooseTargetInput & { candidateNames: Record<string, string> }
+  minigame?: MinigameInput & { playerName: string }
   armed?: string
   fmtMoney: (p?: { currencyId: string; amount: number }) => string
 }
@@ -151,9 +152,11 @@ export function buildView(adv: Adventure, run: RunState): PlayView {
             text: endingNode ? renderForView(adv, run, endingNode.text) : 'The whole party has fallen.',
           }
         : undefined,
-    pendingInput: run.pendingInput
-      ? { ...run.pendingInput, candidateNames: Object.fromEntries(run.pendingInput.candidates.map((id) => [id, run.characters[id]?.name ?? id])) }
-      : undefined,
+    pendingInput:
+      run.pendingInput?.kind === 'chooseTarget'
+        ? { ...run.pendingInput, candidateNames: Object.fromEntries(run.pendingInput.candidates.map((id) => [id, run.characters[id]?.name ?? id])) }
+        : undefined,
+    minigame: run.pendingInput?.kind === 'minigame' ? { ...run.pendingInput, playerName: run.characters[run.pendingInput.playerId]?.name ?? 'Someone' } : undefined,
     armed: describeOverride(run.pendingOverride),
     fmtMoney: (p) => (p ? money(adv, { [p.currencyId]: p.amount })[0].label : '—'),
   }

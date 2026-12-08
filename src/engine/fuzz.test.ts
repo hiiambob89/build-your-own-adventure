@@ -46,6 +46,7 @@ function invariants(adv: Adventure, s: RunState): string[] {
 function randomAction(adv: Adventure, s: RunState, rng: ReturnType<typeof createRng>, dm: boolean): Action | undefined {
   if (s.status === 'awaitingInput' && s.pendingInput) {
     const p = s.pendingInput
+    if (p.kind === 'minigame') return { type: 'minigameResult', resumeToken: p.resumeToken, success: rng.int(0, 1) === 1, score: rng.int(0, 4) }
     const n = typeof p.count === 'number' ? p.count : rng.int(p.count.min, p.count.max)
     return { type: 'provideInput', resumeToken: p.resumeToken, characterIds: rng.shuffle(p.candidates).slice(0, Math.max(1, n)) }
   }

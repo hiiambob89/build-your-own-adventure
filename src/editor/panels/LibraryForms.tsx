@@ -33,6 +33,7 @@ import { LogicContext, Num, Pick, Sel, Txt, WithJson } from '../logic/common'
 import { ConditionField, EffectsField, TriggersField } from '../logic/fields'
 import { TargetPicker } from '../logic/TargetPicker'
 import { EffectListEditor } from '../logic/EffectListEditor'
+import { PatternPicker } from '../logic/MinigameSpecEditor'
 
 type Props<T> = { adventure: Adventure; value: T; onChange: (v: T) => void }
 
@@ -509,9 +510,55 @@ export function EnemyForm({ adventure, value, onChange }: Props<EnemyDef>) {
       {(value.abilities?.length ?? 0) > 0 && <Num label="% chance per turn to use an ability" value={value.abilityChance ?? 30} min={0} max={100} onChange={(n) => onChange({ ...value, abilityChance: n === 30 ? undefined : n })} />}
       <TriggersField title="Triggers (self = this enemy)" value={value.triggers} onChange={(triggers) => onChange({ ...value, triggers })} ctx={{ adventure, hasSelf: true }} />
       <ReactionsField adventure={adventure} value={value.reactions} onChange={(reactions) => onChange({ ...value, reactions })} ownerLabel="this enemy" />
+      <MercyEditor adventure={adventure} value={value} onChange={onChange} />
     </>
   )
 }
+
+/** Undertale-style extras: ACT options that build mercy, the spare threshold, and how its attacks play in dodge fights. */
+function MercyEditor({ adventure, value, onChange }: Props<EnemyDef>) {
+  const acts = value.acts ?? []
+  const setAct = (i: number, patch: Partial<(typeof acts)[number]>) => onChange({ ...value, acts: acts.map((a, k) => (k === i ? { ...a, ...patch } : a)) })
+  const dodge = value.dodge ?? {}
+  const setDodge = (patch: Partial<NonNullable<EnemyDef['dodge']>>) => {
+    const next = { ...dodge, ...patch }
+    const clean = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined))
+    onChange({ ...value, dodge: Object.keys(clean).length ? clean : undefined })
+  }
+  return (
+    <details className="mercy-editor" open={acts.length > 0 || !!value.dodge}>
+      <summary>
+        <H>Undertale-style (ACT / SPARE / dodge)</H>
+      </summary>
+      <p className="hint">ACT options raise this enemy’s mercy. At the spare threshold a hero can SPARE it instead of fighting. If every enemy is spared, the fight’s Pacifist outcome plays.</p>
+      {acts.map((a, i) => (
+        <div key={i} className="branch">
+          <div className="inline">
+            <Txt label="ACT" value={a.name} placeholder="e.g. Compliment" onChange={(name) => setAct(i, { name, id: a.id || slug(name) })} />
+            <Num label="Mercy" value={a.mercy} onChange={(mercy) => setAct(i, { mercy })} />
+            <button className="btn small ghost danger" aria-label="Remove ACT" onClick={() => onChange({ ...value, acts: acts.filter((_, k) => k !== i).length ? acts.filter((_, k) => k !== i) : undefined })}>
+              ✕
+            </button>
+          </div>
+          <Txt label="It says" wide value={a.text} placeholder="e.g. The slime wobbles happily." onChange={(text) => setAct(i, { text: text || undefined })} />
+          <EffectsField title="Also (target = this enemy, self = the hero)" value={a.effects} onChange={(effects) => setAct(i, { effects })} ctx={{ adventure, hasSelf: true, bindings: ['self', 'target'] }} />
+        </div>
+      ))}
+      <button className="btn small" onClick={() => onChange({ ...value, acts: [...acts, { id: `act${acts.length + 1}`, name: 'Talk', mercy: 50 }] })}>
+        + ACT option
+      </button>
+      <Num label="Spare when mercy reaches" value={value.spareAt ?? 100} min={0} onChange={(n) => onChange({ ...value, spareAt: n === 100 ? undefined : n })} />
+      <div className="hint">In dodge-style fights, each attack from this enemy is a dodge round:</div>
+      <div className="inline">
+        <Num label="Seconds" value={dodge.seconds ?? 5} min={1} onChange={(n) => setDodge({ seconds: n === 5 ? undefined : n })} />
+        <Num label="Speed" value={dodge.speed ?? 1} min={0.3} step={0.1} onChange={(n) => setDodge({ speed: n === 1 ? undefined : n })} />
+        <Num label="Damage per hit" value={dodge.damagePerHit ?? 1} min={0} onChange={(n) => setDodge({ damagePerHit: n === 1 ? undefined : n })} />
+      </div>
+      <PatternPicker value={dodge.patterns} onChange={(patterns) => setDodge({ patterns })} />
+    </details>
+  )
+}
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'act'
 
 export function AbilityForm({ adventure, value, onChange }: Props<AbilityDef>) {
   const hostile = value.target === 'enemy' || value.target === 'allEnemies'

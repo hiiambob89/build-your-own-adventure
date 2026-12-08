@@ -137,7 +137,8 @@ export function DisplayView() {
           {p.prompt} — {p.candidates.map((id) => p.candidateNames[id]).join(', ')}
         </div>
       )}
-      {!view.moreBeats && !p && (
+      {view.minigame && <div className="d-prompt">🎮 {view.minigame.playerName}: {view.minigame.prompt}</div>}
+      {!view.moreBeats && !p && !view.minigame && (
         <div className="d-choices">
           {[...view.actions, ...view.explore].filter((v) => !v.hiddenFromPlayers).map((v) => (
             <div key={v.choice.id} className={`d-choice${v.enabled ? '' : ' locked'}`}>

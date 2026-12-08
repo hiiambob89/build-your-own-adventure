@@ -292,8 +292,18 @@ Milestones:
 - [x] **RT-01 Rich text.** `RichText` (safe Markdown subset, React elements only): headings, **bold**, *italic*, lists, quotes, links (https only), images (https or data:image). Used for scene slides, endings, journal, TV, readable-note messages. Editor: formatting hint + "🖼 Insert image" (shrunk to ≤720 px WebP/JPEG in the browser) on scene text, beats and lore. Validation warns when inline pictures pass ~400 KB.
 - [x] **RT-02 Conditional text.** `{if <formula>}…{else}…{end}` (nests; formulas as everywhere else). Validation checks the formula and that if/end pair up.
 
+## Mini-games and Undertale-style fights (done, Dec 8)
+
+- [x] **MG-01 Mini-game effect.** `{type:'minigame', game, player?, label?, success, failure?}` pauses the chain (`pendingInput.kind = 'minigame'`, with a seed so every screen builds the same puzzle) until a `minigameResult` arrives. Only the phone that controls that character (or the DM) may answer. Six games in `src/minigames/` (pure seeded logic in `logic.ts`, tested): **dodge** (Undertale bullet box; keys or drag; rain/sweep/sides/aimed/spiral), **timing** (stop the needle), **memory** (4 pads), **slide puzzle** (always solvable), **lights out** (always solvable), **riddle** (forgiving answer matching). Every game but dodge has Give up; the DM can always Pass/Fail.
+- [x] **MG-02 Where it shows.** On the phone of whoever controls the character; the DM screen shows "X is playing … on their phone" with Pass/Fail (dodge: hits taken). Unclaimed character or no phones → plays on the main screen. TV shows a banner.
+- [x] **MG-03 Undertale-style fights.** Fight style "Dodge": each enemy attack is a dodge round for the hero it targets (damage per hit, halved when defending). Enemies get ACT options (raise or lower mercy, optional effects) and a spare threshold; heroes can 💬 ACT and 🕊 SPARE (yellow when ready); all enemies spared → the fight's 🕊 Pacifist outcome.
+- [x] **MG-04 Editor + sample.** Logic wizard "Play a mini-game" (per-game settings), Fight style + Pacifist outcome, enemy "Undertale-style" section (ACTs, spare threshold, dodge settings). New sample **The Funhouse**: six booths and the Ringmaster boss. E2E: Funhouse to the pacifist ending; mini-game on a phone.
+
 ## Later (not planned in detail; ask Kaden before starting)
 
+
 Everything planned so far is built (incl. Dec 7: optional TURN relay in the hosting panel, sent to phones inside the join link; the editor is loaded on demand, main bundle 975 → 612 KB). Ideas noticed along the way:
+- **Mini-game level builder (Kaden, Dec 8):** a rudimentary editor for mini-game content: draw your own dodge patterns (bullet emitters, timing), set a slide-puzzle picture or a fixed lights-out layout, maybe simple maze/platform rooms. Saved in the adventure library and referenced from the minigame effect.
+- **2D dungeon rendering (Kaden, Dec 8):** optional, off by default (text stays the default). A setting on the dungeon node/run (or campaign-wide) that draws the generated map top-down: DM picks floor/wall textures (tilesets), hall width, room size ranges, maybe lighting/fog of war. Players see their position on the TV/phones; movement still goes through choices.
 - **Characters that carry over** between adventures (a campaign of several adventure files).
 - **Sound:** ambient tracks per scene and dice sounds on the TV.

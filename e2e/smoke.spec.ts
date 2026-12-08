@@ -76,7 +76,11 @@ test('folders: group scenes, collapse, expand', async ({ page }) => {
   await page.getByRole('button', { name: 'Edit' }).first().click()
   page.once('dialog', (d) => d.accept('Encounters'))
   for (const t of ['Wolf pack', 'Revenge']) {
-    await page.locator('.react-flow__node').filter({ has: page.locator('.snode-title', { hasText: t }) }).first().click({ modifiers: ['Shift'] })
+    await page
+      .locator('.react-flow__node')
+      .filter({ has: page.locator('.snode-title', { hasText: t }) })
+      .first()
+      .click({ modifiers: ['Shift'] })
   }
   await page.getByRole('button', { name: '📁 Folder (2)' }).click()
   await expect(page.locator('.folder-label', { hasText: 'Encounters' })).toBeVisible()
@@ -105,7 +109,11 @@ test('DM save slot: save, reload, continue from Home', async ({ page }) => {
 test('logic wizard: add an effect on enter, test it, see it in play', async ({ page }) => {
   const errors = watchErrors(page)
   await page.getByRole('button', { name: 'New from starter pack' }).click()
-  await page.locator('.react-flow__node').filter({ has: page.locator('.snode.start') }).first().click()
+  await page
+    .locator('.react-flow__node')
+    .filter({ has: page.locator('.snode.start') })
+    .first()
+    .click()
   await page.getByRole('button', { name: /On enter \(with the first slide\)/ }).click()
   const section = page.locator('.logic-field').filter({ has: page.getByRole('button', { name: /On enter \(with the first slide\)/ }) })
   await section.getByRole('button', { name: '+ Add' }).click()
@@ -121,7 +129,11 @@ test('logic wizard: add an effect on enter, test it, see it in play', async ({ p
 test('nested folders: folder inside a folder, collapse the outer one', async ({ page }) => {
   const errors = watchErrors(page)
   await page.getByRole('button', { name: 'Edit' }).first().click()
-  const card = (t: string) => page.locator('.react-flow__node').filter({ has: page.locator('.snode-title', { hasText: t }) }).first()
+  const card = (t: string) =>
+    page
+      .locator('.react-flow__node')
+      .filter({ has: page.locator('.snode-title', { hasText: t }) })
+      .first()
   page.once('dialog', (d) => d.accept('Wilds'))
   for (const t of ['Wolf pack', 'Revenge', 'Spider nest']) await card(t).click({ modifiers: ['Shift'] })
   await page.getByRole('button', { name: '📁 Folder (3)' }).click()
@@ -153,7 +165,10 @@ test('combat: DM forces the goblin chief, heroes fight, the TV shows enemy healt
   await expect(tv.locator('.d-foe').first()).toBeVisible()
   // first hero attacks the chief
   await fight.getByRole('button', { name: '⚔ Attack' }).first().click()
-  await page.getByRole('group', { name: 'Pick a target' }).getByRole('button', { name: /Goblin Chief/ }).click()
+  await page
+    .getByRole('group', { name: 'Pick a target' })
+    .getByRole('button', { name: /Goblin Chief/ })
+    .click()
   await page.screenshot({ path: 'test-results/combat.png' })
   // the DM ends the turn: enemies act, round 2 begins
   await fight.getByRole('button', { name: 'End heroes’ turn' }).click()
@@ -289,7 +304,11 @@ test('player-made characters: turn it on in Settings, make one on the play scree
 test('rich text: formatting, conditional text and an inserted image show on the play screen', async ({ page }) => {
   const errors = watchErrors(page)
   await page.getByRole('button', { name: 'New from starter pack' }).click()
-  await page.locator('.react-flow__node').filter({ has: page.locator('.snode.start') }).first().click()
+  await page
+    .locator('.react-flow__node')
+    .filter({ has: page.locator('.snode.start') })
+    .first()
+    .click()
   const text = page.getByLabel('Text (first slide)')
   await text.fill('# The Gate\nThe gate is **locked**.\n{if party.max(STR) >= 100}Nobody here could lift it.{else}Someone strong could force it.{end}\n\n- rusty chain\n- old sign')
   await page.getByLabel('Image file').first().setInputFiles('e2e/fixtures-map.png')
@@ -306,4 +325,89 @@ test('rich text: formatting, conditional text and an inserted image show on the 
   expect(w).toBeLessThanOrEqual(720) // shrunk from 1200
   await page.screenshot({ path: 'test-results/rich-text.png' })
   expect(errors).toEqual([])
+})
+
+test('mini-games and an Undertale-style boss: the Funhouse sample, played to the pacifist ending', async ({ page }) => {
+  const errors = watchErrors(page)
+  const row = page.locator('.adv-row', { hasText: 'The Funhouse' })
+  await row.getByRole('button', { name: 'Run as DM' }).click()
+  await expect(page.getByRole('heading', { name: 'The Midway' })).toBeVisible()
+  // riddle: a wrong answer, then the right one
+  await page.getByRole('button', { name: 'Try the Sphinx Ticket Booth' }).click()
+  const game = page.getByLabel('Mini-game')
+  await expect(game).toContainText('The more you take')
+  await game.getByLabel('Your answer').fill('shadows')
+  await game.getByRole('button', { name: 'Answer' }).click()
+  await expect(game).toContainText('2 tries left')
+  await game.getByLabel('Your answer').fill('Footsteps!')
+  await game.getByRole('button', { name: 'Answer' }).click()
+  await expect(game).toContainText('Success!')
+  await expect(page.getByText(/You win a ticket/).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Back to the midway' }).click()
+  // timing: give up → fail, then retry and let the DM pass it
+  await page.getByRole('button', { name: 'Try the Strongman Bell' }).click()
+  await expect(game.getByRole('button', { name: 'Stop!' })).toBeVisible()
+  await game.getByRole('button', { name: 'Give up' }).click()
+  await expect(game).toContainText('Failed')
+  await page.getByRole('button', { name: 'Back to the midway' }).click()
+  await page.getByRole('button', { name: 'Try the Strongman Bell' }).click()
+  await game.getByRole('button', { name: 'Pass' }).click()
+  await page.getByRole('button', { name: 'Back to the midway' }).click()
+  // a puzzle board renders (lights out), DM passes it
+  await page.getByRole('button', { name: 'Try the Lantern Gallery' }).click()
+  await expect(game.getByRole('button', { name: /Light 1 / })).toBeVisible()
+  await game.getByRole('button', { name: /Light 1 / }).click()
+  await page.screenshot({ path: 'test-results/minigame-lights.png' })
+  await game.getByRole('button', { name: 'Pass' }).click()
+  await page.getByRole('button', { name: 'Back to the midway' }).click()
+  // the boss: ACT until it can be spared, survive a dodge round, then SPARE
+  await page.getByRole('button', { name: 'Enter the Big Top' }).click()
+  const fight = page.getByLabel('Fight')
+  await expect(fight).toBeVisible()
+  await expect(fight.getByLabel(/Mercy 0 of 100/)).toBeVisible()
+  await fight.getByLabel('Pip: ACT').selectOption({ label: 'Applaud' })
+  await fight.getByLabel('Bruno: ACT').selectOption({ label: 'Juggle' })
+  await expect(game).toBeVisible() // the Ringmaster attacks: a dodge round
+  await expect(game.locator('canvas')).toBeVisible()
+  await page.screenshot({ path: 'test-results/minigame-dodge.png' })
+  await game.getByRole('button', { name: 'Pass' }).click()
+  await expect(fight).toContainText('Round 2')
+  await fight.getByLabel('Pip: ACT').selectOption({ label: 'Applaud' })
+  await expect(fight).toContainText('can be spared')
+  await fight.getByRole('button', { name: '🕊 Spare' }).click()
+  await expect(page.getByRole('heading', { name: 'Standing Ovation' })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('phones: a mini-game pops up on the phone of the player who made the choice; the DM sees who is playing', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const dm = await ctx.newPage()
+  const errors = watchErrors(dm)
+  await dm.goto('/?net=local#/')
+  await dm.evaluate(() => localStorage.clear())
+  await dm.goto('/?net=local#/')
+  await dm.locator('.adv-row', { hasText: 'The Funhouse' }).getByRole('button', { name: 'Run as DM' }).click()
+  await dm.getByRole('button', { name: /Let players join/ }).click()
+  const code = (await dm.locator('.host-code').innerText()).trim()
+  const phone = await ctx.newPage()
+  await phone.setViewportSize({ width: 390, height: 844 })
+  const phoneErrors = watchErrors(phone)
+  await phone.goto(`/?net=local#/join/${code}`)
+  await phone.getByLabel('Your name').fill('Sam')
+  await phone.getByRole('button', { name: 'Join' }).click()
+  await phone.getByRole('button', { name: /Bruno/ }).click()
+  await expect(phone.getByRole('heading', { name: 'The Midway' })).toBeVisible()
+  await phone.getByRole('button', { name: 'Try the Sphinx Ticket Booth' }).click()
+  await dm.getByLabel('Proposals').getByRole('button', { name: 'OK' }).click()
+  // Bruno chose it, so Bruno's phone gets the riddle; the DM gets a "playing on their phone" card
+  const game = phone.getByLabel('Mini-game')
+  await expect(game).toContainText('The more you take')
+  await expect(dm.getByLabel('Mini-game in progress')).toContainText('Bruno is playing Riddle on their phone')
+  await phone.screenshot({ path: 'test-results/phone-minigame.png' })
+  await game.getByLabel('Your answer').fill('footprints')
+  await game.getByRole('button', { name: 'Answer' }).click()
+  await expect(dm.getByText(/You win a ticket/).first()).toBeVisible()
+  await expect(dm.getByLabel('Mini-game in progress')).toHaveCount(0)
+  expect([...errors, ...phoneErrors]).toEqual([])
+  await ctx.close()
 })

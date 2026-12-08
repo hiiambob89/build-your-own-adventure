@@ -173,3 +173,55 @@ describe('combat validation', () => {
     expect(clean.map((p) => p.message)).toEqual([])
   })
 })
+
+describe('Undertale-style fights', () => {
+  function utFixture() {
+    const a = fixture({ wolves: 1, spec: { style: 'dodge', pacifist: { to: '$return', text: 'The wolf wanders off, happy.' } } })
+    const wolf = a.enemies.find((e) => e.id === 'wolf')!
+    wolf.acts = [
+      { id: 'pet', name: 'Pet', text: 'The wolf wags its tail.', mercy: 60 },
+      { id: 'growl', name: 'Growl', mercy: -20 },
+    ]
+    wolf.dodge = { seconds: 4, damagePerHit: 2 }
+    return a
+  }
+  it('ACT builds mercy; SPARE fails until ready, then the wolf leaves; all spared → pacifist outcome', () => {
+    const d = intoFight(utFixture())
+    d.act({ type: 'combatAct', actorId: 'brann', act: 'act', actId: 'pet', targetIds: ['wolf#1'] })
+    expect(d.state.combat!.mercy!['wolf#1']).toBe(60)
+    d.act({ type: 'combatAct', actorId: 'mira', act: 'spare', targetIds: ['wolf#1'] })
+    expect(d.lastLogs(1)[0]).toMatch(/isn’t ready/)
+    d.act({ type: 'combatAct', actorId: 'osric', act: 'act', actId: 'pet', targetIds: ['wolf#1'] })
+    expect(d.state.log.some((l) => /doesn’t want to fight/.test(l.message))).toBe(true)
+    // round over → the wolf attacks as a dodge round on someone's device
+    const p = d.state.pendingInput
+    expect(p?.kind).toBe('minigame')
+    if (p?.kind !== 'minigame') throw new Error()
+    expect(p.game).toMatchObject({ kind: 'dodge', damagePerHit: 2, seconds: 4 })
+    const target = p.playerId
+    const hp = d.state.characters[target].hp!.current
+    d.act({ type: 'minigameResult', resumeToken: p.resumeToken, success: false, score: 2 })
+    expect(d.state.characters[target].hp!.current).toBeLessThan(hp)
+    expect(d.state.combat!.round).toBe(2)
+    d.act({ type: 'combatAct', actorId: 'brann', act: 'spare', targetIds: ['wolf#1'] })
+    expect(d.state.combat).toBeUndefined()
+    expect(d.state.log.some((l) => /Everyone was spared/.test(l.message))).toBe(true)
+    expect(d.state.log.some((l) => l.message === 'The wolf wanders off, happy.')).toBe(true)
+  })
+  it('killing instead of sparing gives the normal victory; unknown ACTs are refused', () => {
+    const d = intoFight(utFixture())
+    d.act({ type: 'combatAct', actorId: 'brann', act: 'act', actId: 'nope', targetIds: ['wolf#1'] })
+    expect(d.lastLogs(1)[0]).toMatch(/no such ACT/)
+    for (let i = 0; i < 6 && d.state.combat; i++) {
+      if (d.state.pendingInput?.kind === 'minigame') {
+        d.act({ type: 'minigameResult', resumeToken: d.state.pendingInput.resumeToken, success: true, score: 0 })
+        continue
+      }
+      d.dm({ type: 'dmForceRoll', override: { type: 'success' } })
+      const hero = d.state.combat.heroIds.find((h) => !d.state.combat!.acted.includes(h))!
+      d.act({ type: 'combatAct', actorId: hero, act: 'attack', targetIds: ['wolf#1'] })
+    }
+    expect(d.state.combat).toBeUndefined()
+    expect(d.state.log.some((l) => l.message === 'Victory!')).toBe(true)
+  })
+})

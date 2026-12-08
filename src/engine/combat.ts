@@ -42,7 +42,13 @@ export function combatSpecOf(ctx: EngineContext, entryId: string): { entry: Enco
 }
 
 export const isEnemy = (ctx: EngineContext, id: string) => !!ctx.state.characters[id]?.enemy
-export const livingEnemies = (ctx: EngineContext) => (ctx.state.combat?.enemyIds ?? []).filter((id) => ctx.state.characters[id] && !isDead(ctx, id))
+export const livingEnemies = (ctx: EngineContext) => (ctx.state.combat?.enemyIds ?? []).filter((id) => ctx.state.characters[id] && !isDead(ctx, id) && !ctx.state.combat?.spared?.includes(id))
+const enemyDef = (ctx: EngineContext, id: string) => {
+  const c = ctx.state.characters[id]
+  return c?.enemy ? ctx.idx.enemies.get(c.enemy.enemyId) : undefined
+}
+export const spareAt = (ctx: EngineContext, id: string) => enemyDef(ctx, id)?.spareAt ?? 100
+export const mercyOf = (ctx: EngineContext, id: string) => ctx.state.combat?.mercy?.[id] ?? 0
 export const livingHeroes = (ctx: EngineContext) => {
   const cb = ctx.state.combat
   const here = ctx.state.groups.find((g) => g.id === cb?.groupId)?.characterIds ?? []
@@ -210,7 +216,7 @@ function resolveTargets(ctx: EngineContext, userId: string, who: AbilityDef['tar
 // Hero actions
 // ---------------------------------------------------------------------------
 
-export type CombatActInput = { actorId: string; act: 'attack' | 'ability' | 'defend' | 'flee' | 'item'; abilityId?: string; itemId?: string; targetIds?: string[] }
+export type CombatActInput = { actorId: string; act: 'attack' | 'ability' | 'defend' | 'flee' | 'item' | 'act' | 'spare'; abilityId?: string; itemId?: string; actId?: string; targetIds?: string[] }
 
 /** Validate and queue a hero's action. Returns an error message, or undefined when queued. useItem is injected to avoid a cycle. */
 export function combatAct(ctx: EngineContext, a: CombatActInput, useItem: (charId: string, itemId: string) => void): string | undefined {
@@ -257,6 +263,29 @@ export function combatAct(ctx: EngineContext, a: CombatActInput, useItem: (charI
     case 'item': {
       if (!a.itemId || !(inventoryOf(ctx, a.actorId)[a.itemId] > 0)) return `${who} doesn't have that item.`
       useItem(a.actorId, a.itemId)
+      break
+    }
+    case 'act': {
+      const t = resolveTargets(ctx, a.actorId, 'enemy', a.targetIds)[0]
+      if (!t) return 'Pick who to ACT on.'
+      const option = enemyDef(ctx, t)?.acts?.find((x) => x.id === a.actId)
+      if (!option) return 'That enemy has no such ACT.'
+      const mercy = { ...(cb.mercy ?? {}) }
+      const wasReady = (mercy[t] ?? 0) >= spareAt(ctx, t)
+      mercy[t] = Math.max(0, (mercy[t] ?? 0) + option.mercy)
+      cb.mercy = mercy
+      log(ctx, { kind: 'effect', message: `${who} · ${option.name} → ${name(ctx, t)}${option.text ? `: ${option.text}` : ''}` })
+      if (!wasReady && mercy[t] >= spareAt(ctx, t)) log(ctx, { kind: 'effect', message: `${name(ctx, t)} doesn’t want to fight anymore. (SPARE)` })
+      if (option.effects?.length) queue(ctx, [{ effects: option.effects, index: 0, bindings: { target: [t] }, context: { reactionDepth: 0, selfId: a.actorId, sourceIds: [a.actorId], label: `ACT: ${option.name}` } }])
+      break
+    }
+    case 'spare': {
+      const t = resolveTargets(ctx, a.actorId, 'enemy', a.targetIds)[0]
+      if (!t) return 'Pick who to spare.'
+      if (mercyOf(ctx, t) >= spareAt(ctx, t)) {
+        cb.spared = [...(cb.spared ?? []), t]
+        log(ctx, { kind: 'effect', message: `${who} spares ${name(ctx, t)}. It leaves peacefully.` })
+      } else log(ctx, { kind: 'effect', message: `${who} tries to spare ${name(ctx, t)}… it isn’t ready yet.` })
       break
     }
   }
@@ -316,6 +345,23 @@ export function enemyTurn(ctx: EngineContext, enemyId: string, frame: ExecFrame)
       ability.target === 'enemy' ? [pickOne(heroes)] : ability.target === 'ally' ? [pickOne(friends)] : resolveTargets(ctx, enemyId, ability.target, undefined)
     s.combat.uses[`${enemyId}:${ability.id}`] = (s.combat.uses[`${enemyId}:${ability.id}`] ?? 0) + 1
   } else targets = [pickOne(heroes)]
+  const style = combatSpecOf(ctx, s.combat.entryId)?.spec.style
+  if (style === 'dodge' && !ability) {
+    // Undertale-style: the targeted hero's player dodges; damage per hit taken
+    const t = targets[0]
+    const dg = def?.dodge ?? {}
+    const fx: Effect[] = [
+      {
+        type: 'minigame',
+        game: { kind: 'dodge', seconds: dg.seconds ?? 5, speed: dg.speed ?? 1, ...(dg.patterns?.length ? { patterns: dg.patterns } : {}), damagePerHit: dg.damagePerHit ?? 1, allowedHits: 0 },
+        player: { type: 'character', characterId: t },
+        label: `${name(ctx, enemyId)} attacks ${name(ctx, t)}`,
+        success: [],
+        failure: [],
+      },
+    ]
+    return pushAfter(ctx, frame, [childFrame(frame, fx, { selfId: enemyId, sourceIds: [enemyId], label: `Combat: ${name(ctx, enemyId)}` })])
+  }
   const frames = actionFrames(ctx, enemyId, targets, ability).map((f) => ({ ...childFrame(frame, f.effects, f.context), bindings: f.bindings }))
   return pushAfter(ctx, frame, frames)
 }
@@ -343,7 +389,11 @@ export function checkCombat(ctx: EngineContext): boolean {
   const cb = ctx.state.combat
   if (!cb) return false
   if (!ctx.state.groups.some((g) => g.id === cb.groupId)) return cleanup(ctx), false // the fighting group merged away
-  if (!livingEnemies(ctx).length) return endCombat(ctx, 'victory'), true
+  if (!livingEnemies(ctx).length) {
+    const spec = combatSpecOf(ctx, cb.entryId)?.spec
+    const allSpared = cb.enemyIds.length > 0 && cb.enemyIds.every((id) => cb.spared?.includes(id))
+    return endCombat(ctx, allSpared && spec?.pacifist ? 'pacifist' : 'victory'), true
+  }
   if (!livingHeroes(ctx).length) {
     const spec = combatSpecOf(ctx, cb.entryId)?.spec
     if (spec?.defeat) return endCombat(ctx, 'defeat'), true
@@ -373,7 +423,7 @@ function cleanup(ctx: EngineContext) {
   const survivors: Record<string, number> = {}
   for (const id of cb.enemyIds) {
     const c = s.characters[id]
-    if (c?.enemy && !isDead(ctx, id)) survivors[c.enemy.enemyId] = (survivors[c.enemy.enemyId] ?? 0) + 1
+    if (c?.enemy && !isDead(ctx, id) && !cb.spared?.includes(id)) survivors[c.enemy.enemyId] = (survivors[c.enemy.enemyId] ?? 0) + 1
     delete s.characters[id]
   }
   if (s.activeEncounter?.entryId === cb.entryId) s.activeEncounter.enemies = s.activeEncounter.enemies.map((e) => ({ ...e, count: survivors[e.enemyId] ?? 0 }))
@@ -381,7 +431,7 @@ function cleanup(ctx: EngineContext) {
   return survivors
 }
 
-export function endCombat(ctx: EngineContext, kind: 'victory' | 'defeat' | 'flee'): void {
+export function endCombat(ctx: EngineContext, kind: 'victory' | 'defeat' | 'flee' | 'pacifist'): void {
   const s = ctx.state
   const cb = s.combat!
   const spec = combatSpecOf(ctx, cb.entryId)?.spec
@@ -391,6 +441,9 @@ export function endCombat(ctx: EngineContext, kind: 'victory' | 'defeat' | 'flee
   if (kind === 'victory') {
     log(ctx, { kind: 'system', message: 'Victory!' })
     outcome = spec?.victory
+  } else if (kind === 'pacifist') {
+    log(ctx, { kind: 'system', message: 'Nobody had to die. Everyone was spared.' })
+    outcome = spec?.pacifist
   } else if (kind === 'defeat') {
     log(ctx, { kind: 'system', message: 'The party is overwhelmed… and wakes up later, battered.' })
     for (const id of heroes) {
@@ -436,12 +489,19 @@ export interface HeroCombatView extends CombatantView {
   abilities: { id: string; name: string; description?: string; target: AbilityDef['target']; usesLeft?: number; chance?: Record<string, number> }[]
   items: { id: string; name: string; qty: number }[]
 }
+export interface EnemyCombatView extends CombatantView {
+  mercy: number
+  spareAt: number
+  spared: boolean
+  acts: { id: string; name: string }[]
+}
 export interface CombatView {
   round: number
   phase: 'heroes' | 'enemies'
   heroes: HeroCombatView[]
-  enemies: CombatantView[]
+  enemies: EnemyCombatView[]
   canFlee: boolean
+  style: 'classic' | 'dodge'
 }
 
 export function getCombatView(adventure: Adventure, state: RunState): CombatView | undefined {
@@ -475,5 +535,9 @@ export function getCombatView(adventure: Adventure, state: RunState): CombatView
           .map(([itemId, qty]) => ({ id: itemId, name: ctx.idx.items.get(itemId)!.name, qty })),
       }
     })
-  return { round: cb.round, phase: cb.phase, heroes, enemies: cb.enemyIds.filter((id) => scratch.characters[id]).map(base), canFlee: !!combatSpecOf(ctx, cb.entryId)?.spec.flee }
+  const spec = combatSpecOf(ctx, cb.entryId)?.spec
+  const enemies = cb.enemyIds
+    .filter((id) => scratch.characters[id])
+    .map((id): EnemyCombatView => ({ ...base(id), mercy: mercyOf(ctx, id), spareAt: spareAt(ctx, id), spared: !!cb.spared?.includes(id), acts: (enemyDef(ctx, id)?.acts ?? []).map((x) => ({ id: x.id, name: x.name })) }))
+  return { round: cb.round, phase: cb.phase, heroes, enemies, canFlee: !!spec?.flee, style: spec?.style ?? 'classic' }
 }

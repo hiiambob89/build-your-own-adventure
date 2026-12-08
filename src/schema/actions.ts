@@ -47,10 +47,12 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('splitParty'), characterIds: z.array(Id).min(1) }),
   z.object({ type: z.literal('switchGroup'), groupId: Id }),
   z.object({ type: z.literal('provideInput'), resumeToken: z.string(), characterIds: z.array(Id) }),
+  z.object({ type: z.literal('minigameResult'), resumeToken: z.string(), success: z.boolean(), score: z.number().min(0).max(1000) }),
   z.object({
     type: z.literal('combatAct'),
     actorId: Id,
-    act: z.enum(['attack', 'ability', 'defend', 'flee', 'item']),
+    act: z.enum(['attack', 'ability', 'defend', 'flee', 'item', 'act', 'spare']),
+    actId: Id.optional(), // for 'act': which of the enemy's ACT options
     abilityId: Id.optional(),
     itemId: Id.optional(),
     targetIds: z.array(Id).optional(),

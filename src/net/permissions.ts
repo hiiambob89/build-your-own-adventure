@@ -32,10 +32,15 @@ export function checkClientAction(run: RunState, mine: string[], action: Action,
       return own(action.fromCharacterId) ? { ok: true, propose: false } : no('You can only give away your own things.')
     case 'provideInput': {
       const p = run.pendingInput
-      if (!p || p.resumeToken !== action.resumeToken) return no('Nothing to answer right now.')
+      if (!p || p.kind !== 'chooseTarget' || p.resumeToken !== action.resumeToken) return no('Nothing to answer right now.')
       if (p.by === 'dm') return no('The DM decides this one.')
       if (!own(run.currentActorIds[0])) return no('It’s another player’s call.')
       return { ok: true, propose: false }
+    }
+    case 'minigameResult': {
+      const p = run.pendingInput
+      if (!p || p.kind !== 'minigame' || p.resumeToken !== action.resumeToken) return no('No game to finish right now.')
+      return own(p.playerId) ? { ok: true, propose: false } : no('Another player is playing this one.')
     }
     case 'advanceBeat':
       return no('The DM moves the story along.')

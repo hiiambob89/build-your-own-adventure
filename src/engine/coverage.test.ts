@@ -93,6 +93,8 @@ const EFFECTS: Effect[] = [
   { type: 'if', when: { type: 'always' }, then: [], else: [] },
   { type: 'random', options: [{ weight: 1, effects: [] }] },
   { type: 'roll', chance: { base: 50 }, success: [] },
+  ...(['dodge', 'timing', 'memory', 'slide', 'lights'] as const).map((kind): Effect => ({ type: 'minigame', game: { kind }, success: [] })),
+  { type: 'minigame', game: { kind: 'riddle', question: 'Q?', answers: ['a'] }, label: 'Riddle', player: 'anyInGroup', success: [], failure: [] },
   { type: 'gotoNode', nodeId: 'river' },
   { type: 'triggerEncounter', poolId: 'forest' },
   { type: 'endGame' },

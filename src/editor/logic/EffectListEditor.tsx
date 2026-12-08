@@ -8,6 +8,7 @@ import type { Effect, Target } from '../../schema'
 import { AmountEditor, ChanceEditor, ModifierList } from './AmountChance'
 import { LogicContext, Num, Pick, Sel, Txt, namesFor, useLogic } from './common'
 import { ConditionEditor, defaultCondition } from './ConditionEditor'
+import { MinigameSpecEditor } from './MinigameSpecEditor'
 import { RECIPES } from './recipes'
 import { TargetPicker } from './TargetPicker'
 
@@ -50,6 +51,7 @@ const MENU: { group: string; items: { type: EType; label: string }[] }[] = [
       { type: 'if', label: 'If … otherwise …' },
       { type: 'random', label: 'Random (weighted)' },
       { type: 'roll', label: 'Roll a check' },
+      { type: 'minigame', label: 'Play a mini-game' },
       { type: 'bind', label: 'Remember someone' },
     ],
   },
@@ -104,6 +106,8 @@ function defaultEffect(t: EType, firsts: { item: string; tag: string; stat: stri
       return { type: 'roll', label: 'Check', chance: { base: 50 }, success: [], failure: [] }
     case 'bind':
       return { type: 'bind', target: { type: 'select', pick: 'random', from: 'group' }, as: 'someone' }
+    case 'minigame':
+      return { type: 'minigame', game: { kind: 'timing', speed: 1, zone: 18, tries: 3, needed: 2 }, success: [], failure: [] }
     default:
       return { type: 'message', text: '' }
   }
@@ -117,7 +121,7 @@ function bindingsBefore(list: Effect[], i: number, outer: string[]): string[] {
       if (e.as) out.add(e.as)
       if (e.type === 'if') walk([...e.then, ...(e.else ?? [])])
       if (e.type === 'random') e.options.forEach((o) => walk(o.effects))
-      if (e.type === 'roll') walk([...e.success, ...(e.failure ?? [])])
+      if (e.type === 'roll' || e.type === 'minigame') walk([...e.success, ...(e.failure ?? [])])
     }
   }
   walk(list.slice(0, i))
@@ -456,6 +460,23 @@ export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e
           <div className="branch">
             <EffectListEditor value={e.failure} onChange={(failure) => set({ failure })} />
           </div>
+        </>
+      )
+    case 'minigame':
+      return (
+        <>
+          <Txt label="Prompt" value={e.label} placeholder="e.g. Pick the lock!" onChange={(label) => set({ label: label || undefined })} />
+          <TargetPicker value={e.player ?? 'actingCharacter'} onChange={(player) => set({ player })} label="Who plays" />
+          <MinigameSpecEditor value={e.game} onChange={(game) => set({ game })} />
+          <div className="branch-label">✓ On success</div>
+          <div className="branch">
+            <EffectListEditor value={e.success} onChange={(success) => set({ success: success ?? [] })} />
+          </div>
+          <div className="branch-label">✗ On failure</div>
+          <div className="branch">
+            <EffectListEditor value={e.failure} onChange={(failure) => set({ failure })} />
+          </div>
+          <div className="hint">It shows up on the phone of whoever controls that character (or on this screen). The DM can always pass or fail it.</div>
         </>
       )
     default:

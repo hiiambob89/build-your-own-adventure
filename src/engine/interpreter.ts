@@ -14,7 +14,7 @@
  *   'pause'  → waiting for human input; index not advanced (the same effect re-runs with frame.answer)
  */
 import { endRound, enemyTurn } from './combat'
-import { BUILTIN_CATEGORIES, SYSTEM_TAGS, type Effect, type ExecFrame } from '../schema'
+import { BUILTIN_CATEGORIES, SYSTEM_TAGS, type Effect, type ExecFrame, type MinigameSpec } from '../schema'
 import { evalAmount } from './amounts'
 import { describeCondition, describeTarget, evaluate, type NameLookup } from './conditions'
 import { log, type EngineContext } from './context'
@@ -368,6 +368,44 @@ function pauseForInput(ctx: EngineContext, r: Extract<ReturnType<typeof resolveT
   return 'pause'
 }
 
+export const MINIGAME_TITLES: Record<MinigameSpec['kind'], string> = { dodge: 'Dodge!', timing: 'Timing', memory: 'Memory', slide: 'Slide puzzle', lights: 'Lights out', riddle: 'Riddle' }
+
+/**
+ * Mini-game: first pass resolves who plays and pauses (pendingInput kind 'minigame'); the minigameResult action stores
+ * the result on the frame; the second pass applies dodge damage and runs the success/failure branch.
+ */
+function runMinigame(ctx: EngineContext, e: Extract<Effect, { type: 'minigame' }>, frame: ExecFrame, scope: Scope): Step {
+  const s = ctx.state
+  const r = frame.gameResult
+  if (r) {
+    frame.gameResult = undefined
+    const fx: Effect[] = []
+    const who = s.characters[r.playerId]?.name ?? 'Someone'
+    const label = e.label ?? MINIGAME_TITLES[e.game.kind]
+    log(ctx, { kind: 'effect', message: `${who} · ${label}: ${r.success ? 'success' : 'failed'}${e.game.kind === 'dodge' ? ` (${r.score} hit${r.score === 1 ? '' : 's'})` : ''}.` })
+    if (e.game.kind === 'dodge' && e.game.damagePerHit && r.score > 0 && s.characters[r.playerId]) {
+      let dmg = r.score * e.game.damagePerHit
+      if (s.combat?.defending.includes(r.playerId)) dmg = Math.floor(dmg / 2)
+      if (dmg > 0) fx.push({ type: 'damage', target: { type: 'character', characterId: r.playerId }, amount: dmg, categories: ['attack'] })
+    }
+    fx.push(...(r.success ? e.success : (e.failure ?? [])))
+    return pushAfter(ctx, frame, [childFrame(frame, fx)])
+  }
+  const res = resolveTarget(ctx, e.player ?? 'actingCharacter', scope, { purpose: 'effect', answer: frame.answer, confirmable: true })
+  if (res.kind === 'needsInput') return pauseForInput(ctx, res)
+  frame.answer = undefined
+  const playerId = res.kind === 'characters' ? res.ids.find((id) => s.characters[id] && !isDead(ctx, id)) : undefined
+  if (!playerId) {
+    log(ctx, { kind: 'warning', message: 'Mini-game: nobody to play it; counts as failed.' })
+    return pushAfter(ctx, frame, [childFrame(frame, e.failure ?? [])])
+  }
+  const label = e.label ?? MINIGAME_TITLES[e.game.kind]
+  s.pendingInput = { kind: 'minigame', prompt: `${s.characters[playerId].name}: ${label}`, game: e.game, playerId, seed: ctx.rng.int(1, 2_000_000_000), resumeToken: String(s.seq) }
+  s.status = 'awaitingInput'
+  log(ctx, { kind: 'system', message: `${s.characters[playerId].name} plays: ${label}` })
+  return 'pause'
+}
+
 /** Execute one effect. */
 export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): Step {
   const scope = frameScope(frame)
@@ -496,6 +534,8 @@ export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): 
       const ok = rollChance(ctx, e.chance, scope, e.label ?? 'Roll')
       return pushAfter(ctx, frame, [childFrame(frame, ok ? e.success : (e.failure ?? []))])
     }
+    case 'minigame':
+      return runMinigame(ctx, e, frame, scope)
     case 'gotoNode':
       if (!ctx.idx.nodes.has(e.nodeId)) {
         log(ctx, { kind: 'warning', message: `Go to: unknown scene "${e.nodeId}".` })
@@ -593,6 +633,8 @@ export function summarizeEffect(e: Effect, n: NameLookup): string {
     }
     case 'random':
       return `random (${e.options.length} options)`
+    case 'minigame':
+      return `play a mini-game: ${e.label ?? MINIGAME_TITLES[e.game.kind]}`
     case 'roll':
       return `roll ${e.label ?? 'a check'}${typeof e.chance.base === 'number' ? ` (${e.chance.base}%${e.chance.modifiers?.length ? ' ± modifiers' : ''})` : ''}`
     case 'gotoNode':
