@@ -15,7 +15,8 @@ export function joinUrl(code: string): string {
 }
 
 /** Optional relay (TURN) for strict networks. Saved on this device; sent to phones inside the join link. */
-function RelaySettings({ disabled }: { disabled: boolean }) {
+function RelaySettings({ hosting, onRestart }: { hosting?: boolean; onRestart?: () => void }) {
+  const [startedWith] = useState(() => JSON.stringify(getPrefs().turn ?? null))
   const prefs = getPrefs()
   const [text, setText] = useState(prefs.turnText ?? (prefs.turn ? JSON.stringify(prefs.turn, null, 1) : ''))
   const parsed = parseRelay(text)
@@ -26,14 +27,37 @@ function RelaySettings({ disabled }: { disabled: boolean }) {
   }
   const count = parsed.ok ? parsed.servers.length : 0
   return (
-    <details className="relay" open={!disabled && !!text && !parsed.ok}>
+    <details className="relay" open={!!text && !parsed.ok}>
       <summary>Phones can’t connect?{count ? ` (relay on: ${count})` : ''}</summary>
       <p className="member-sub">
-        If phones find the game but can’t connect, they need a relay. This happens on a lot of networks, home Wi-Fi included. It’s a one-time setup and it’s saved on this device. Free (about 2 minutes): make an account at metered.ca → TURN Server → Add Credential → <b>Show ICE Servers Array</b>, copy the whole block and paste it here. Then host (again) so the QR code includes it.
+        If phones find the game but can’t connect, they need a relay. This happens on a lot of networks, home Wi-Fi included. It’s a one-time setup and it’s saved on this device. Free (about 2
+        minutes): make an account at metered.ca → TURN Server → Add Credential → <b>Show ICE Servers Array</b>, copy the whole block and paste it here. Then host (again) so the QR code includes it.
       </p>
-      <textarea aria-label="Relay settings" rows={4} placeholder='[{"urls": "turn:standard.relay.metered.ca:80", "username": "…", "credential": "…"}, …]' value={text} disabled={disabled} onChange={(e) => save(e.target.value)} />
-      {text && (parsed.ok ? <div className="member-sub">✓ {count} relay address{count === 1 ? '' : 'es'} saved on this device.</div> : <div className="member-sub" style={{ color: 'var(--danger)' }}>{parsed.error}</div>)}
-      {disabled && <div className="member-sub">Stop hosting to change this.</div>}
+      <textarea
+        aria-label="Relay settings"
+        rows={4}
+        placeholder='[{"urls": "turn:standard.relay.metered.ca:80", "username": "…", "credential": "…"}, …]'
+        value={text}
+        onChange={(e) => save(e.target.value)}
+      />
+      {text &&
+        (parsed.ok ? (
+          <div className="member-sub">
+            ✓ {count} relay address{count === 1 ? '' : 'es'} saved on this device.
+          </div>
+        ) : (
+          <div className="member-sub" style={{ color: 'var(--danger)' }}>
+            {parsed.error}
+          </div>
+        ))}
+      {hosting && parsed.ok && JSON.stringify(getPrefs().turn ?? null) !== startedWith && (
+        <div className="inline">
+          <button className="btn small primary" onClick={onRestart}>
+            Restart hosting with this relay
+          </button>
+          <span className="member-sub">Phones then scan the new QR code.</span>
+        </div>
+      )}
     </details>
   )
 }
@@ -41,11 +65,14 @@ function RelaySettings({ disabled }: { disabled: boolean }) {
 export function HostPanel({ run }: { run: RunState }) {
   const h = useHost()
   const [qr, setQr] = useState<string>()
+  const [relayVersion, setRelayVersion] = useState(0)
   useEffect(() => {
     if (!h.code) return setQr(undefined)
     QRCode.toDataURL(joinUrl(h.code), { margin: 1, width: 180 }).then(setQr, () => setQr(undefined))
-  }, [h.code])
-  const heroes = Object.values(run.characters).filter((c) => !c.enemy).sort((a, b) => a.joinOrder - b.joinOrder)
+  }, [h.code, relayVersion])
+  const heroes = Object.values(run.characters)
+    .filter((c) => !c.enemy)
+    .sort((a, b) => a.joinOrder - b.joinOrder)
 
   if (h.status === 'off' || h.status === 'error')
     return (
@@ -54,8 +81,12 @@ export function HostPanel({ run }: { run: RunState }) {
         <button className="btn small primary" onClick={() => h.start()}>
           📡 Let players join on their phones
         </button>
-        {h.error && <div className="member-sub" style={{ color: 'var(--danger)' }}>Couldn’t start: {h.error}</div>}
-        <RelaySettings disabled={false} />
+        {h.error && (
+          <div className="member-sub" style={{ color: 'var(--danger)' }}>
+            Couldn’t start: {h.error}
+          </div>
+        )}
+        <RelaySettings />
       </div>
     )
 
@@ -139,8 +170,21 @@ export function HostPanel({ run }: { run: RunState }) {
       <button className="btn small ghost danger" onClick={() => confirm('Stop hosting? Phones will be disconnected.') && h.stop()}>
         Stop hosting
       </button>
-      {h.error && <div className="member-sub" style={{ color: 'var(--danger)' }}>{h.error}</div>}
-      <RelaySettings disabled />
+      {h.error && (
+        <div className="member-sub" style={{ color: 'var(--danger)' }}>
+          {h.error}
+        </div>
+      )}
+      <RelaySettings
+        key={`${h.code}-${relayVersion}`}
+        hosting
+        onRestart={async () => {
+          const code = h.code
+          h.stop()
+          await h.start({ code })
+          setRelayVersion((v) => v + 1)
+        }}
+      />
     </div>
   )
 }

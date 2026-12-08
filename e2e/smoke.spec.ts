@@ -411,3 +411,24 @@ test('phones: a mini-game pops up on the phone of the player who made the choice
   expect([...errors, ...phoneErrors]).toEqual([])
   await ctx.close()
 })
+
+test('relay can be pasted while hosting; restarting keeps the room code', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.goto('/?net=local#/')
+  await page.getByRole('button', { name: 'Run as DM' }).first().click()
+  await page.getByRole('button', { name: /Let players join/ }).click()
+  const code = (await page.locator('.host-code').innerText()).trim()
+  await page.getByText('Phones can’t connect?').click()
+  const box = page.getByLabel('Relay settings')
+  await expect(box).toBeEditable()
+  await box.fill(`const iceServers = [
+  { urls: "stun:stun.relay.metered.ca:80" },
+  { urls: "turn:global.relay.metered.ca:80", username: "u", credential: "p" },
+];`)
+  await expect(page.getByText('✓ 2 relay addresses saved')).toBeVisible()
+  await page.getByRole('button', { name: 'Restart hosting with this relay' }).click()
+  await expect(page.locator('.host-code')).toHaveText(code)
+  await expect(page.getByRole('button', { name: 'Restart hosting with this relay' })).toHaveCount(0)
+  expect(await page.evaluate(() => localStorage.length)).toBeGreaterThan(0)
+  expect(errors).toEqual([])
+})
