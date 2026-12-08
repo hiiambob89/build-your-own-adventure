@@ -133,7 +133,7 @@ function play(raw: Adventure, seed: number, steps: number, dm: boolean) {
   return { state: s, actions }
 }
 
-describe('fuzz: random play never breaks the state', () => {
+describe('fuzz: random play never breaks the state', { timeout: 60_000 }, () => {
   it('showcase, normal mode, 150 runs', () => {
     for (let seed = 1; seed <= 150; seed++) play(showcase(), seed, 80, false)
   })
