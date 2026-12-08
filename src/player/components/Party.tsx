@@ -63,6 +63,7 @@ export function PartyPanel(props: Props) {
   return (
     <section className="card" aria-label="Party">
       <h3>Party</h3>
+      {view.party.filter((c) => !c.dead).length > 1 && <div className="member-sub hint-line">Tap a character to choose who acts next.</div>}
       {view.purse && view.purse.length > 0 && <div className="member-sub">Purse: {view.purse.map((m) => m.label).join(', ')}</div>}
       <div className="party">
         {view.party.map((c) => {

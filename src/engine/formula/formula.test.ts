@@ -24,6 +24,13 @@ describe('formula', () => {
     expect(ev('7 % 3')).toBe(1)
     expect(ev('1 / 0')).toBe(0)
   })
+  it('plain-word operators and/or/not', () => {
+    expect(ev('1 and 0 or 1')).toBe(1)
+    expect(ev('not 0 and 1')).toBe(1)
+    expect(ev('game.alarm > 2 AND party.count >= 3', { 'game.alarm': 3, 'party.count': 3 })).toBe(1)
+    expect(checkFormula('visits.start > 1 and turns < 10', { stats: [], tags: [], items: [], enemies: [], bindings: [], nodes: ['start'] })).toEqual([])
+    expect(checkFormula('visits.nowhere', { stats: [], tags: [], items: [], enemies: [], bindings: [], nodes: ['start'] })[0].message).toMatch(/Unknown scene/)
+  })
   it('functions', () => {
     expect(ev('max(1, 5, 3)')).toBe(5)
     expect(ev('clamp(15, 0, 10)')).toBe(10)

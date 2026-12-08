@@ -6,6 +6,7 @@ import { DungeonMap } from './components/DungeonMap'
 import { CombatPanel } from './components/Combat'
 import { MinigameGame, MinigameWaiting } from '../minigames/MinigamePlayer'
 import { useHost } from '../net/host'
+import { ProposalBanner } from '../net/ProposalBanner'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Action } from '../schema'
 import { ChoiceList } from './components/Choices'
@@ -57,6 +58,24 @@ export function PlayScreen({ dm }: { dm: boolean }) {
     channel.current?.post(msg)
   }, [adventure, run])
 
+  // keyboard: 1–9 take a choice, Space/Enter continues
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (e.ctrlKey || e.metaKey || e.altKey || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable) return
+      if (document.querySelector('[aria-label="Mini-game"]')) return
+      if (/^[1-9]$/.test(e.key)) {
+        const b = document.querySelectorAll<HTMLButtonElement>('[aria-label="Choices"] .btn.choice')[Number(e.key) - 1]
+        if (b && !b.disabled) (e.preventDefault(), b.click())
+      } else if ((e.key === ' ' || e.key === 'Enter') && t.tagName !== 'BUTTON') {
+        const c = document.querySelector<HTMLButtonElement>('[aria-label="Scene"] .btn.primary')
+        if (c && !c.disabled) (e.preventDefault(), c.click())
+      }
+    }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [])
+
   if (!adventure || !run || !view) {
     return (
       <div className="home">
@@ -73,8 +92,13 @@ export function PlayScreen({ dm }: { dm: boolean }) {
 
   return (
     <div className={`play${dm ? ' dm' : ''}`}>
+      {dm && hostLive && <ProposalBanner />}
       <div className="col">
-        {view.ending ? <EndingCard view={view} onRestart={() => start(usePlayer.getState().source ?? adventure, { mode: run.mode })} /> : <SceneCard view={view} canContinue={!waiting} onContinue={() => dispatch({ type: 'advanceBeat' })} />}
+        {view.ending ? (
+          <EndingCard view={view} onRestart={() => start(usePlayer.getState().source ?? adventure, { mode: run.mode })} />
+        ) : (
+          <SceneCard key={view.node.id} view={view} canContinue={!waiting} onContinue={() => dispatch({ type: 'advanceBeat' })} />
+        )}
         <Narration view={view} showNumbers={dm || adventure.settings.defaultShowOdds === 'shown'} />
         {view.minigame &&
           (() => {
@@ -105,7 +129,12 @@ export function PlayScreen({ dm }: { dm: boolean }) {
         {(dm || adventure.settings.allowPlayerCharacterCreation) && run.status !== 'ended' && run.status !== 'gameOver' && (
           <div className="card">
             {creating ? (
-              <CreateCharacterForm adventure={adventure} dm={dm} onCancel={() => setCreating(false)} onCreate={(c) => (dispatch({ type: 'addCharacter', name: c.name, classId: c.classId, bonus: c.bonus }), setCreating(false))} />
+              <CreateCharacterForm
+                adventure={adventure}
+                dm={dm}
+                onCancel={() => setCreating(false)}
+                onCreate={(c) => (dispatch({ type: 'addCharacter', name: c.name, classId: c.classId, bonus: c.bonus }), setCreating(false))}
+              />
             ) : (
               <button className="btn small ghost" onClick={() => setCreating(true)}>
                 ➕ New character

@@ -4,6 +4,7 @@
 import { createContext, useContext, useState, type ReactNode } from 'react'
 import type { z } from 'zod'
 import type { NameLookup } from '../../engine/conditions'
+import { checkFormula } from '../../engine/formula'
 import type { Adventure } from '../../schema'
 import { JsonField } from '../fields'
 
@@ -83,7 +84,21 @@ export function optionsFor(a: Adventure, kind: PickKind, filter?: (x: { id: stri
 }
 
 /** Dropdown of adventure things (items, tags, …). Shows a warning entry if the id is unknown. */
-export function Pick({ kind, value, onChange, label, filter, allowEmpty }: { kind: PickKind; value: string | undefined; onChange: (id: string) => void; label?: string; filter?: (x: { id: string }) => boolean; allowEmpty?: string }) {
+export function Pick({
+  kind,
+  value,
+  onChange,
+  label,
+  filter,
+  allowEmpty,
+}: {
+  kind: PickKind
+  value: string | undefined
+  onChange: (id: string) => void
+  label?: string
+  filter?: (x: { id: string }) => boolean
+  allowEmpty?: string
+}) {
   const { adventure } = useLogic()
   const opts = optionsFor(adventure, kind, filter)
   const known = !value || opts.some((o) => o.id === value)
@@ -108,8 +123,26 @@ export function Pick({ kind, value, onChange, label, filter, allowEmpty }: { kin
   )
 }
 
-export function Num({ value, onChange, label, min, max, step, ariaLabel }: { value: number | undefined; onChange: (v: number) => void; label?: string; min?: number; max?: number; step?: number; ariaLabel?: string }) {
-  const input = <input type="number" value={value ?? ''} min={min} max={max} step={step} aria-label={ariaLabel ?? label} onChange={(e) => onChange(e.target.value === '' ? 0 : Number(e.target.value))} />
+export function Num({
+  value,
+  onChange,
+  label,
+  min,
+  max,
+  step,
+  ariaLabel,
+}: {
+  value: number | undefined
+  onChange: (v: number) => void
+  label?: string
+  min?: number
+  max?: number
+  step?: number
+  ariaLabel?: string
+}) {
+  const input = (
+    <input type="number" value={value ?? ''} min={min} max={max} step={step} aria-label={ariaLabel ?? label} onChange={(e) => onChange(e.target.value === '' ? 0 : Number(e.target.value))} />
+  )
   return label ? (
     <label className="inline">
       <span>{label}</span>
@@ -153,7 +186,21 @@ export function Sel<T extends string>({ value, options, onChange, label }: { val
 }
 
 /** Visual editor with a "JSON" escape hatch toggle. */
-export function WithJson<T>({ title, value, schema, onChange, children, defaultOpen = true }: { title: string; value: T | undefined; schema: z.ZodType<T>; onChange: (v: T | undefined) => void; children: ReactNode; defaultOpen?: boolean }) {
+export function WithJson<T>({
+  title,
+  value,
+  schema,
+  onChange,
+  children,
+  defaultOpen = true,
+}: {
+  title: string
+  value: T | undefined
+  schema: z.ZodType<T>
+  onChange: (v: T | undefined) => void
+  children: ReactNode
+  defaultOpen?: boolean
+}) {
   const [json, setJson] = useState(false)
   const [open, setOpen] = useState(defaultOpen)
   return (
@@ -169,6 +216,61 @@ export function WithJson<T>({ title, value, schema, onChange, children, defaultO
         )}
       </div>
       {open && (json ? <JsonField label="" value={value} schema={schema} onChange={onChange} rows={8} /> : children)}
+    </div>
+  )
+}
+
+/** A formula input with live checking against this adventure's names, plus a short cheat sheet. */
+export function FormulaInput({ value, onChange, label }: { value: string; onChange: (v: string) => void; label?: string }) {
+  const ctx = useContext(LogicContext)
+  const [help, setHelp] = useState(false)
+  const a = ctx?.adventure
+  const problems = a
+    ? checkFormula(value, {
+        stats: a.stats.map((s) => s.id),
+        tags: a.tags.map((t) => t.id),
+        items: a.items.map((i) => i.id),
+        enemies: a.enemies.map((e) => e.id),
+        currencies: (a.currencies ?? []).map((c) => c.id),
+        nodes: [...a.nodes.map((n) => n.id), ...a.pools.flatMap((p) => p.entries.map((e) => e.node.id))],
+        bindings: ['self', 'target', ...(ctx?.bindings ?? [])],
+      })
+    : []
+  return (
+    <div className="formula-input">
+      <div className="inline">
+        {label && <span>{label}</span>}
+        <input
+          className={problems.length ? 'bad' : ''}
+          aria-label={label ?? 'Formula'}
+          value={value}
+          spellCheck={false}
+          onChange={(e) => onChange(e.target.value)}
+          style={{ flex: 1, fontFamily: 'ui-monospace, monospace' }}
+        />
+        <button type="button" className="btn small ghost" onClick={() => setHelp(!help)} title="What can I write here?">
+          ?
+        </button>
+      </div>
+      {problems.length > 0 && <div className="formula-problem">⚠ {problems[0].message}</div>}
+      {help && (
+        <div className="formula-help">
+          <div>
+            <b>Numbers from the game:</b> <code>acting.STR</code> <code>acting.hp</code> <code>self.maxHp</code> <code>game.alarm</code> (game tag value) <code>node.flooded</code>{' '}
+            <code>party.count</code> <code>party.alive</code> <code>party.money.gold</code> <code>party.sum(STR)</code> <code>actors.max(DEX)</code> <code>encounter.enemies.wolf</code>{' '}
+            <code>visits.start</code> (times a scene was entered) <code>turns</code> (choices taken)
+          </div>
+          <div>
+            <b>Math:</b> <code>+ - * / %</code> <code>min(a,b)</code> <code>max</code> <code>clamp(x,lo,hi)</code> <code>floor</code> <code>round</code> <code>rand(1,6)</code>
+          </div>
+          <div>
+            <b>Logic:</b> <code>&gt; &gt;= == !=</code> <code>and</code> <code>or</code> <code>not</code> <code>cond ? a : b</code>. True is 1, false is 0.
+          </div>
+          <div>
+            <b>Example:</b> <code>game.alarm &gt;= 2 and not visits.shrine</code>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

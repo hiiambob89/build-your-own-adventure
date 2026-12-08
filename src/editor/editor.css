@@ -5,10 +5,13 @@
 .editor-left button:hover { background: var(--bg); }
 .editor-left button.active { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--accent); }
 .editor-left .count { color: var(--muted); font-size: 12px; }
-.editor-center { position: relative; min-width: 0; }
-.editor-toolbar { position: absolute; z-index: 5; top: 10px; left: 10px; right: 10px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+.editor-center { position: relative; min-width: 0; display: flex; flex-direction: column; }
+.editor-canvas { position: relative; flex: 1; min-height: 0; }
+.canvas-hint { position: absolute; top: 40%; left: 50%; transform: translateX(-50%); color: var(--muted); background: var(--panel); padding: 10px 14px; border-radius: 10px; border: 1px dashed var(--border); pointer-events: none; text-align: center; max-width: 360px; }
+.editor-toolbar { position: relative; z-index: 5; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 8px 10px; background: var(--panel); border-bottom: 1px solid var(--border); box-shadow: 0 2px 8px -6px rgb(0 0 0 / 0.3); }
 .editor-toolbar > * { pointer-events: auto; }
-.editor-toolbar .title-input { font: inherit; font-weight: 600; font-size: 15px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--fg); min-width: 220px; }
+.editor-toolbar .title-input { font: inherit; font-weight: 600; font-size: 15px; padding: 6px 10px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--fg); min-width: 160px; width: 22ch; text-overflow: ellipsis; }
+.editor-toolbar .title-input:hover, .editor-toolbar .title-input:focus { border-color: var(--border); background: var(--bg); }
 .editor-toolbar .grow { flex: 1; }
 .editor-toolbar .saved { font-size: 12px; color: var(--muted); background: var(--panel); padding: 4px 8px; border-radius: 6px; }
 .editor-right { border-left: 1px solid var(--border); background: var(--panel); overflow: auto; padding: 16px; }
@@ -116,3 +119,7 @@
 .editor-toolbar .btn.ghost { background: var(--panel); }
 
 .snode.dungeon { border-top-color: #57534e !important; box-shadow: 0 0 0 2px rgb(87 83 78 / 0.25), 0 10px 18px -10px rgb(60 40 20 / 0.5); }
+.formula-input input.bad { border-color: var(--danger) !important; }
+.formula-problem { color: var(--danger); font-size: 12px; margin-top: 2px; }
+.formula-help { font-size: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; margin-top: 4px; display: flex; flex-direction: column; gap: 4px; line-height: 1.6; }
+.formula-help code { background: var(--panel); padding: 0 4px; border-radius: 3px; border: 1px solid var(--border); font-size: 11.5px; }

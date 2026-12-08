@@ -120,6 +120,7 @@ export const LogEntry = z.object({
       roll: z.number().optional(),
       breakdown: z.array(z.object({ label: z.string(), add: z.number() })).optional(),
       outcome: z.string().optional(),
+      say: z.string().optional(), // how to word the outcome to players (e.g. 'nothing this time')
       targets: z.array(z.string()).optional(),
     })
     .optional(),
@@ -141,6 +142,8 @@ export const RunState = z.object({
   poolTags: z.record(z.string(), z.array(TagInstance)), // runtime tags on pools
   characters: z.record(z.string(), CharacterState),
   sharedItems: z.record(z.string(), z.number().int()),
+  visits: z.record(z.string(), z.number().int()).optional(), // nodeId -> times any group entered it (formula: visits.<nodeId>)
+  turns: z.number().int().optional(), // choices taken so far (formula: turns)
   sharedMoney: z.record(z.string(), z.number().int()).optional(), // the party purse when inventoryMode = 'shared'
   shopStock: z.record(z.string(), z.record(z.string(), z.number().int())).optional(), // shopId -> itemId -> remaining (limited stock only)
   groups: z.array(Group).min(1),

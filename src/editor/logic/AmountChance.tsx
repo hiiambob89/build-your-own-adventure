@@ -2,7 +2,7 @@
  * Amount (fixed / range / % of HP / stat × / formula) and Chance (base % + modifiers + limits) editors.
  */
 import type { Amount, Chance, Modifier } from '../../schema'
-import { Num, Pick, Sel, Txt } from './common'
+import { FormulaInput, Num, Pick, Sel, Txt } from './common'
 import { ConditionEditor, defaultCondition } from './ConditionEditor'
 import { TargetPicker } from './TargetPicker'
 
@@ -55,7 +55,7 @@ export function AmountEditor({ value, onChange, label = 'Amount', noHp }: { valu
           <TargetPicker value={value.target} onChange={(target) => onChange({ ...value, target })} label="of" />
         </>
       )}
-      {typeof value === 'object' && 'type' in value && value.type === 'formula' && <Txt value={value.formula} onChange={(formula) => onChange({ ...value, formula })} wide />}
+      {typeof value === 'object' && 'type' in value && value.type === 'formula' && <FormulaInput value={value.formula} onChange={(formula) => onChange({ ...value, formula })} />}
     </div>
   )
 }
@@ -121,7 +121,7 @@ export function ModifierList({ value, onChange, unit = '%' }: { value: Modifier[
               <ConditionEditor value={m.when} onChange={(when) => set(i, { ...m, when })} />
             </>
           )}
-          {m.type === 'formula' && <Txt label="Formula" value={m.formula} onChange={(formula) => set(i, { ...m, formula })} wide />}
+          {m.type === 'formula' && <FormulaInput label="Formula" value={m.formula} onChange={(formula) => set(i, { ...m, formula })} />}
         </div>
       ))}
       <button className="btn small" onClick={() => onChange([...list, { type: 'perStatPoint', target: 'actingCharacter', statId: '', perPoint: 5, above: 3 }])}>
@@ -138,7 +138,7 @@ export function ChanceEditor({ value, onChange }: { value: Chance; onChange: (c:
       <div className="inline">
         <span>Base chance</span>
         {formula ? (
-          <Txt value={(value.base as { formula: string }).formula} onChange={(f) => onChange({ ...value, base: { type: 'formula', formula: f } })} wide />
+          <FormulaInput value={(value.base as { formula: string }).formula} onChange={(f) => onChange({ ...value, base: { type: 'formula', formula: f } })} />
         ) : (
           <>
             <Num ariaLabel="Base chance %" value={value.base as number} min={0} max={100} onChange={(b) => onChange({ ...value, base: b })} />

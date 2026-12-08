@@ -29,7 +29,7 @@ test('play the showcase: choices, rolls, encounter, undo', async ({ page }) => {
   await page.getByRole('button', { name: 'Run as DM' }).first().click()
   await expect(page.getByRole('heading', { name: 'Village of Fenmoor' })).toBeVisible()
   await page.getByRole('button', { name: 'Take the forest road' }).click()
-  await expect(page.getByText(/Encounter check/).first()).toBeVisible()
+  await expect(page.getByText(/Random encounter:/).first()).toBeVisible()
   await page.getByRole('button', { name: /Undo/ }).click()
   await expect(page.getByRole('heading', { name: 'Village of Fenmoor' })).toBeVisible()
   // DM forces a failure, then takes the river road
@@ -243,7 +243,8 @@ test('phones: DM hosts, a phone joins, claims a character, proposes a choice, DM
   await phone.getByRole('button', { name: 'Take the river road' }).click()
   await expect(phone.getByText(/Waiting for the DM/)).toBeVisible()
   await phone.screenshot({ path: 'test-results/phone.png' })
-  await dm.getByLabel('Proposals').getByRole('button', { name: 'OK' }).click()
+  await dm.screenshot({ path: 'test-results/dm-proposal.png' })
+  await dm.getByLabel('Proposals').getByRole('button', { name: /Approve/ }).click()
   await expect(phone.getByRole('heading', { name: /River road/ })).toBeVisible()
   await expect(dm.getByRole('heading', { name: /River road/ })).toBeVisible()
   await dm.screenshot({ path: 'test-results/dm-hosting.png' })
@@ -398,7 +399,7 @@ test('phones: a mini-game pops up on the phone of the player who made the choice
   await phone.getByRole('button', { name: /Bruno/ }).click()
   await expect(phone.getByRole('heading', { name: 'The Midway' })).toBeVisible()
   await phone.getByRole('button', { name: 'Try the Sphinx Ticket Booth' }).click()
-  await dm.getByLabel('Proposals').getByRole('button', { name: 'OK' }).click()
+  await dm.getByLabel('Proposals').getByRole('button', { name: /Approve/ }).click()
   // Bruno chose it, so Bruno's phone gets the riddle; the DM gets a "playing on their phone" card
   const game = phone.getByLabel('Mini-game')
   await expect(game).toContainText('The more you take')

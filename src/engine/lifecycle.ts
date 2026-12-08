@@ -25,6 +25,7 @@ export function enterNode(ctx: EngineContext, groupId: string, nodeId: string, r
   abandonCombat(ctx, groupId, nodeId)
   group.nodeId = nodeId
   group.beat = 0
+  ctx.state.visits = { ...ctx.state.visits, [nodeId]: (ctx.state.visits?.[nodeId] ?? 0) + 1 }
   ;(ctx.moved ??= new Set()).add(groupId)
   if (!opts.silent) log(ctx, { kind: 'move', message: `→ ${node.title}` })
   // enterNode triggers run LAST → push them first

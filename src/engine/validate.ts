@@ -347,6 +347,7 @@ export function validateAdventure(adv: Adventure): Problem[] {
     items: [...known.item],
     enemies: [...known.enemy],
     currencies: [...known.currency],
+    nodes: [...known.node],
     bindings: [...c.bindings],
   })
 

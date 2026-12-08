@@ -170,7 +170,7 @@ export function playerLog(entries: LogEntry[], showNumbers: boolean): { text: st
     if (l.kind === 'move' && l.message.startsWith('→')) continue
     if (l.kind === 'roll') {
       if (showNumbers) out.push({ text: l.message, kind: l.kind })
-      else if (l.detail?.outcome === 'success' || l.detail?.outcome === 'failure') out.push({ text: `${l.message.split(':')[0]}: ${l.detail.outcome === 'success' ? 'Success!' : 'Failed.'}`, kind: l.kind })
+      else if (l.detail?.outcome === 'success' || l.detail?.outcome === 'failure') out.push({ text: `${l.message.split(':')[0]}: ${l.detail.say ? `${l.detail.say[0].toUpperCase()}${l.detail.say.slice(1)}.`.replace('!.', '!') : l.detail.outcome === 'success' ? 'Success!' : 'Failed.'}`, kind: l.kind })
       continue
     }
     out.push({ text: l.message, kind: l.kind })

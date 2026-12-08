@@ -111,20 +111,8 @@ export function HostPanel({ run }: { run: RunState }) {
         Players’ choices need my OK
       </label>
       {h.lobby.proposals.length > 0 && (
-        <div className="host-proposals" aria-label="Proposals">
-          {h.lobby.proposals.map((p) => (
-            <div key={p.id} className="row-item">
-              <span className="grow">
-                <b>{h.lobby.players.find((x) => x.clientId === p.clientId)?.name ?? 'Player'}</b> wants: {p.label}
-              </span>
-              <button className="btn small primary" onClick={() => h.approve(p.id)}>
-                OK
-              </button>
-              <button className="btn small ghost" onClick={() => h.reject(p.id)}>
-                No
-              </button>
-            </div>
-          ))}
+        <div className="member-sub">
+          {h.lobby.proposals.length} request{h.lobby.proposals.length === 1 ? '' : 's'} waiting (top of the screen).
         </div>
       )}
       <div className="host-players">

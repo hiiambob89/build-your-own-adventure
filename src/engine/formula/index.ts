@@ -18,7 +18,8 @@
  * VALUES: numbers only. Booleans are 1/0. Division/modulo by zero → 0.
  * FUNCTIONS: min max floor ceil round abs clamp(x,lo,hi) rand(a,b)
  * AGGREGATES: <root>.sum(STAT) / .avg / .max / .min for root actors | group | party
- * VARIABLES: resolved by FormulaEnv (see env.ts).
+ * WORDS: `and` `or` `not` work like && || !.
+ * VARIABLES: resolved by FormulaEnv (see env.ts). Also visits.<sceneId> (times entered) and turns (choices taken).
  */
 
 export type Ast =
@@ -48,6 +49,9 @@ class FormulaSyntaxError extends Error {
     this.pos = pos
   }
 }
+
+/** Plain-word operators: `a and b`, `a or b`, `not a` (same as && || !). */
+const WORD_OPS: Record<string, string> = { and: '&&', or: '||', not: '!' }
 
 function tokenize(src: string): Tok[] {
   const toks: Tok[] = []
@@ -82,7 +86,9 @@ function tokenize(src: string): Tok[] {
         }
         parts.push(seg)
       }
-      toks.push({ t: 'path', parts, pos: start })
+      const word = parts.length === 1 ? WORD_OPS[parts[0].toLowerCase()] : undefined
+      if (word) toks.push({ t: 'op', v: word, pos: start })
+      else toks.push({ t: 'path', parts, pos: start })
       continue
     }
     const op = OPS.find((o) => src.startsWith(o, i))
@@ -329,6 +335,7 @@ export interface KnownNames {
   enemies: string[]
   bindings: string[]
   currencies?: string[]
+  nodes?: string[]
 }
 
 const CHAR_ROOTS = ['initiator', 'acting', 'self', 'source']
@@ -408,6 +415,12 @@ export function checkFormula(src: string, known: KnownNames): { pos: number; mes
             return
           }
           if (!['count', 'alive'].includes(field ?? '')) problems.push({ pos: a.pos, message: `Use ${root}.count or ${root}.alive` })
+          return
+        }
+        if (root === 'turns' && a.parts.length === 1) return
+        if (root === 'visits') {
+          if (!field) problems.push({ pos: a.pos, message: 'Use visits.<scene id>' })
+          else if (known.nodes && !known.nodes.includes(field)) problems.push({ pos: a.pos, message: `Unknown scene "${field}"` })
           return
         }
         if (root === 'amount' && a.parts.length === 1) return

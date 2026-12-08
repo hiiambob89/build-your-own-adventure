@@ -41,3 +41,22 @@ describe('Funhouse sample', () => {
     expect(d.state.status).toBe('ended')
   })
 })
+
+describe('visits and turns', () => {
+  it('count scene entries and choices taken, usable in formulas', async () => {
+    const { evaluateFormula } = await import('./formula')
+    const { makeEnv } = await import('./formula/env')
+    const { ctxFor } = await import('./testkit')
+    const d = new Driver(load(funhouse), 3)
+    d.choose(/Strongman/)
+    const p = d.state.pendingInput
+    if (p?.kind !== 'minigame') throw new Error()
+    d.act({ type: 'minigameResult', resumeToken: p.resumeToken, success: false, score: 0 })
+    d.act({ type: 'takeChoice', choiceId: 'c-timing-back' })
+    expect(d.state.visits?.start).toBe(2)
+    expect(d.state.visits?.['booth-timing']).toBe(1)
+    expect(d.state.turns).toBe(2)
+    const ctx = ctxFor(d.adv, d.state)
+    expect(evaluateFormula('visits.start == 2 and turns == 2', makeEnv(ctx, { bindings: {} }))).toBe(1)
+  })
+})

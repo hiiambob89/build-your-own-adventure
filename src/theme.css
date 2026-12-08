@@ -153,3 +153,10 @@
 .btn.spare-ready { border-color: #f7d04a; }
 .combatant.spared { opacity: 0.55; }
 .mg-dm { margin-top: 10px; justify-content: flex-end; }
+
+/* requests from phones: pinned, loud */
+.proposal-banner { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 50; width: min(720px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 8px; animation: proposal-in 0.25s ease-out; }
+.proposal-banner .proposal { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 10px; background: var(--accent, #8a2b1d); color: #fff; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), 0 0 0 3px #f7d04a; font-size: 1.05em; }
+.proposal-banner .proposal .btn.primary { background: #fff; color: var(--accent, #8a2b1d); border-color: #fff; }
+.proposal-banner .proposal .btn.ghost { color: #fff; border-color: rgba(255, 255, 255, 0.6); }
+@keyframes proposal-in { from { opacity: 0; transform: translate(-50%, -12px); } to { opacity: 1; transform: translate(-50%, 0); } }

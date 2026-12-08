@@ -2,7 +2,7 @@
  * The node graph. Main nodes + encounter-entry nodes (dashed) + folders (boxes behind their scenes).
  * Collapsed folders hide their scenes and edges are re-routed to the folder box.
  */
-import { Background, Controls, MarkerType, MiniMap, ReactFlow, useNodesState, type Connection, type Edge, type Node } from '@xyflow/react'
+import { Background, Controls, MarkerType, MiniMap, ReactFlow, useNodesState, useReactFlow, type Connection, type Edge, type Node } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useEffect, useMemo, useRef } from 'react'
 import type { Problem } from '../engine'
@@ -17,15 +17,51 @@ const cardH = (n: StoryNode) => 92 + (n.choices.length ? 10 + 16 * Math.min(n.ch
 const PAD = 28
 const LABEL = 30
 
+/** When something outside the canvas selects a scene (search, problems list, panel links), pan to it if it's off screen. */
+function FollowSelection() {
+  const rf = useReactFlow()
+  const sel = useEditor((s) => s.selection)
+  const last = useRef<string | undefined>(undefined)
+  useEffect(() => {
+    const id = sel?.kind === 'node' ? sel.id : sel?.kind === 'choice' ? sel.nodeId : undefined
+    if (!id || id === last.current) return
+    last.current = id
+    const n = rf.getInternalNode(id)
+    const el = document.querySelector('.editor-canvas')?.getBoundingClientRect()
+    if (!n || !el) return
+    const { x, y, zoom } = rf.getViewport()
+    const p = n.internals.positionAbsolute
+    const w = n.measured.width ?? CARD_W
+    const h = n.measured.height ?? 120
+    const sx = p.x * zoom + x
+    const sy = p.y * zoom + y
+    const inView = sx > 0 && sy > 0 && sx + w * zoom < el.width && sy + h * zoom < el.height
+    if (!inView) rf.setCenter(p.x + w / 2, p.y + h / 2, { zoom: Math.max(zoom, 0.7), duration: 350 })
+  }, [sel, rf])
+  return null
+}
+
 export function Canvas({ problems }: { problems: Problem[] }) {
-  const { adventure, selection, select, moveNode, addChoice, deleteNodes, update, setMulti, updateFolder, moveNodesBy } = useEditor()
+  const { adventure, selection, select, moveNode, addChoice, addNode, deleteNodes, update, setMulti, updateFolder, moveNodesBy } = useEditor()
+  const rf = useReactFlow()
+  /** Make a new scene at a screen point; optionally linked from an existing scene by a new choice. */
+  const newSceneAt = (clientX: number, clientY: number, from?: string) => {
+    const p = rf.screenToFlowPosition({ x: clientX, y: clientY })
+    const id = addNode('story', { x: Math.round(p.x - CARD_W / 2), y: Math.round(p.y - 20) })
+    if (from) addChoice(from, id)
+    select({ kind: 'node', id })
+  }
   const problemByNode = useMemo(() => {
     const m = new Map<string, 'error' | 'warning'>()
     for (const p of problems) if (p.nodeId && m.get(p.nodeId) !== 'error') m.set(p.nodeId, p.severity)
     return m
   }, [problems])
 
-  const allStory = useMemo(() => (adventure ? [...adventure.nodes.map((n) => ({ n, poolName: undefined as string | undefined })), ...adventure.pools.flatMap((p) => p.entries.map((e) => ({ n: e.node, poolName: p.name })))] : []), [adventure])
+  const allStory = useMemo(
+    () =>
+      adventure ? [...adventure.nodes.map((n) => ({ n, poolName: undefined as string | undefined })), ...adventure.pools.flatMap((p) => p.entries.map((e) => ({ n: e.node, poolName: p.name })))] : [],
+    [adventure],
+  )
   const folders = useMemo(() => adventure?.editor?.folders ?? [], [adventure])
   const folderOf = useMemo(() => {
     const m = new Map<string, string>()
@@ -61,12 +97,18 @@ export function Canvas({ problems }: { problems: Problem[] }) {
         .map((nid) => byId.get(nid))
         .filter((n): n is StoryNode => !!n)
         .map((n) => ({ minX: n.position.x, minY: n.position.y, maxX: n.position.x + CARD_W, maxY: n.position.y + cardH(n) }))
-      for (const c of folders) if (c.parentId === id) {
-        const b = boxOf(c.id, guard)
-        if (b) rects.push(b)
-      }
+      for (const c of folders)
+        if (c.parentId === id) {
+          const b = boxOf(c.id, guard)
+          if (b) rects.push(b)
+        }
       const box = rects.length
-        ? { minX: Math.min(...rects.map((r) => r.minX)) - PAD, minY: Math.min(...rects.map((r) => r.minY)) - PAD - LABEL, maxX: Math.max(...rects.map((r) => r.maxX)) + PAD, maxY: Math.max(...rects.map((r) => r.maxY)) + PAD }
+        ? {
+            minX: Math.min(...rects.map((r) => r.minX)) - PAD,
+            minY: Math.min(...rects.map((r) => r.minY)) - PAD - LABEL,
+            maxX: Math.max(...rects.map((r) => r.maxX)) + PAD,
+            maxY: Math.max(...rects.map((r) => r.maxY)) + PAD,
+          }
         : null
       boxes.set(id, box)
       return box
@@ -97,13 +139,7 @@ export function Canvas({ problems }: { problems: Problem[] }) {
     for (const { n, poolName } of allStory) {
       const fid = folderOf.get(n.id)
       if (fid && proxyOf.has(fid)) continue
-      out.push({
-        id: n.id,
-        type: 'story',
-        position: n.position,
-        zIndex: 1,
-        data: { node: n, selected: n.id === selectedNodeId, problem: problemByNode.get(n.id), poolName },
-      })
+      out.push({ id: n.id, type: 'story', position: n.position, zIndex: 1, data: { node: n, selected: n.id === selectedNodeId, problem: problemByNode.get(n.id), poolName } })
     }
     return out
   }, [allStory, folders, folderOf, proxyOf, selectedNodeId, problemByNode, selection, updateFolder])
@@ -139,7 +175,11 @@ export function Canvas({ problems }: { problems: Problem[] }) {
             target,
             label: folded ? undefined : `${c.label}${t.label ? ` ${t.label}` : ''}`,
             markerEnd: { type: MarkerType.ArrowClosed },
-            style: { strokeWidth: sel ? 3 : 1.5, stroke: t.kind === 'failure' ? 'var(--danger)' : t.kind === 'success' ? 'var(--ok)' : sel ? 'var(--accent)' : undefined, strokeDasharray: folded ? '5 4' : undefined },
+            style: {
+              strokeWidth: sel ? 3 : 1.5,
+              stroke: t.kind === 'failure' ? 'var(--danger)' : t.kind === 'success' ? 'var(--ok)' : sel ? 'var(--accent)' : undefined,
+              strokeDasharray: folded ? '5 4' : undefined,
+            },
             data: { nodeId: n.id, choiceId: c.id },
           })
         })
@@ -170,7 +210,13 @@ export function Canvas({ problems }: { problems: Problem[] }) {
         const d = edge.data as { nodeId: string; choiceId: string }
         select({ kind: 'choice', nodeId: d.nodeId, id: d.choiceId })
       }}
-      onPaneClick={() => select(undefined)}
+      onPaneClick={(e) => (e.detail === 2 ? newSceneAt(e.clientX, e.clientY) : select(undefined))}
+      zoomOnDoubleClick={false}
+      onConnectEnd={(e, st) => {
+        if (st.isValid || st.toNode || !st.fromNode || st.fromNode.id.startsWith('folder:')) return
+        const pt = 'changedTouches' in e ? e.changedTouches[0] : e
+        if ((e.target as Element | null)?.closest?.('.react-flow__pane')) newSceneAt(pt.clientX, pt.clientY, st.fromNode.id)
+      }}
       onConnect={(c: Connection) => c.source && c.target && !c.source.startsWith('folder:') && !c.target.startsWith('folder:') && addChoice(c.source, c.target)}
       onNodesDelete={(ns) => deleteNodes(ns.filter((n) => n.type === 'story').map((n) => n.id))}
       onEdgesDelete={(es) => {
@@ -191,7 +237,8 @@ export function Canvas({ problems }: { problems: Problem[] }) {
     >
       <Background gap={24} />
       <Controls position="bottom-right" />
-      <MiniMap position="top-right" pannable zoomable style={{ marginTop: 56 }} />
+      <MiniMap position="bottom-left" pannable zoomable style={{ width: 150, height: 100 }} />
+      <FollowSelection />
     </ReactFlow>
   )
 }

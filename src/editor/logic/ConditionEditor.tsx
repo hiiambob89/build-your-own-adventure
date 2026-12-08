@@ -2,7 +2,7 @@
  * Visual condition editor (recursive): AND / OR / NOT groups and every leaf type, in sentence form.
  */
 import type { Cmp, Condition } from '../../schema'
-import { LogicContext, Num, Pick, Sel, Txt, useLogic } from './common'
+import { FormulaInput, LogicContext, Num, Pick, Sel, Txt, useLogic } from './common'
 import { TargetPicker } from './TargetPicker'
 
 const OPS: { value: Cmp; label: string }[] = [
@@ -160,7 +160,7 @@ export function ConditionEditor({ value, onChange, selfHint }: { value: Conditio
             <Pick kind="tag" value={c.tagId} allowEmpty="any tag" onChange={(v) => onChange({ ...c, tagId: v || undefined })} />
           </div>
         )}
-        {c.type === 'formula' && <Txt value={c.formula} onChange={(formula) => onChange({ ...c, formula })} wide label="Formula" />}
+        {c.type === 'formula' && <FormulaInput value={c.formula} onChange={(formula) => onChange({ ...c, formula })} label="Formula" />}
         {c.type === 'not' && (
           <div className="indent">
             <ConditionEditor value={c.condition} onChange={(condition) => onChange({ ...c, condition })} />

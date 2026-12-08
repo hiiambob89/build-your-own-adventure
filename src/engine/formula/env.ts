@@ -58,6 +58,8 @@ export function makeEnv(ctx: EngineContext, scope: Scope, extras: { amount?: num
       const [root, field, ...rest] = parts
       const cr = charRoot(ctx, scope, root)
       if (cr !== null) return charField(ctx, cr, field, rest)
+      if (root === 'visits') return field ? (ctx.state.visits?.[field] ?? 0) : undefined
+      if (root === 'turns' && !field) return ctx.state.turns ?? 0
       if (root === 'game') return field ? (getTagValue(ctx, { scope: 'game' }, field) ?? 0) : undefined
       if (root === 'node') return field ? (getTagValue(ctx, { scope: 'node', id: activeGroup(ctx).nodeId }, field) ?? 0) : undefined
       if (root === 'encounter' && field === 'enemies') {

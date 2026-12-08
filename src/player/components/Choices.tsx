@@ -10,7 +10,7 @@ interface Props {
   onTake: (placementId: string) => void
 }
 
-function ChoiceButton({ v, view, dm, disabled, onChoose }: { v: ChoiceView } & Omit<Props, 'onTake'>) {
+function ChoiceButton({ v, n, view, dm, disabled, onChoose }: { v: ChoiceView; n?: number } & Omit<Props, 'onTake'>) {
   const multi = v.maxActors > 1 || v.minActors > 1
   const [picking, setPicking] = useState(false)
   const pool = dm ? view.party.filter((c) => c.groupId === view.groups.find((g) => g.active)?.id).map((c) => c.id) : v.allowedActorIds
@@ -26,11 +26,12 @@ function ChoiceButton({ v, view, dm, disabled, onChoose }: { v: ChoiceView } & O
   return (
     <div>
       <button className="btn choice" onClick={click} disabled={disabled || !v.enabled} title={v.lockedReason}>
+        {n !== undefined && n < 9 && <kbd className="key-hint" aria-hidden="true">{n + 1}</kbd>}
         <span>{v.choice.label}</span>
         {v.hiddenFromPlayers && <span className="dm-lock">👁 hidden from players</span>}
         {v.lockedReason && !v.enabled && <span className="locked">🔒 {v.lockedReason}</span>}
         {v.lockedReason && v.enabled && dm && <span className="dm-lock">🔒 {v.lockedReason} (DM can bypass)</span>}
-        {v.odds && v.enabled && <span className="odds">{v.odds.chance}%</span>}
+        {v.odds && v.enabled && <span className={`odds ${v.odds.chance >= 66 ? 'good' : v.odds.chance >= 34 ? 'mid' : 'bad'}`}>{v.odds.chance}%</span>}
       </button>
       {picking && (
         <div className="actor-picker" role="group" aria-label={`Who does "${v.choice.label}"`}>
@@ -73,8 +74,8 @@ export function ChoiceList(props: Props) {
         <section className="card" aria-label="Choices">
           <h3>What do you do?</h3>
           <div className="choices">
-            {view.actions.map((v) => (
-              <ChoiceButton key={v.choice.id} v={v} {...props} />
+            {view.actions.map((v, i) => (
+              <ChoiceButton key={v.choice.id} v={v} n={i} {...props} />
             ))}
           </div>
         </section>

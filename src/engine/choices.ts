@@ -116,7 +116,7 @@ export function availableChoices(ctx: EngineContext): ChoiceView[] {
     const allowed = allowedActors(ctx, choice)
     const saved = ctx.state.currentActorIds
     ctx.state.currentActorIds = defaultActors(ctx, choice, allowed)
-    const gateOk = evaluate(ctx, choice.enabledIf, scope)
+  const gateOk = evaluate(ctx, choice.enabledIf, scope)
     ctx.state.currentActorIds = saved
     const display = gateDisplayOf(ctx, choice)
     if (!gateOk && display === 'hidden' && !dm) continue
@@ -181,6 +181,7 @@ export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: stri
     log(ctx, { kind: 'system', message: "That choice isn't available here." })
     return
   }
+  s.turns = (s.turns ?? 0) + 1
   const gateOk = evaluate(ctx, choice.enabledIf, scope)
   const display = gateDisplayOf(ctx, choice)
   const who = actors.map((a) => s.characters[a]?.name ?? a).join(', ')
@@ -241,7 +242,7 @@ export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecF
     } else if (o?.type === 'encounterEntry') {
       hit = true // insertEncounter consumes the override and picks that entry
     } else {
-      hit = rollChance(ctx, choice.encounterRoll.chance, scope, 'Encounter check')
+      hit = rollChance(ctx, choice.encounterRoll.chance, scope, 'Random encounter', ['an encounter!', 'nothing this time'])
     }
     if (hit) encounterPoolId = choice.encounterRoll.poolId
   }

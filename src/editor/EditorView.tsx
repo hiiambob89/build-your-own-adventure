@@ -206,7 +206,10 @@ function EditorInner() {
           </button>
         </div>
         {nearlyFull && <div className="banner warn">Browser storage is almost full. Export your adventures (Ctrl+S) and delete ones you don’t need from Home.</div>}
-        <Canvas problems={problems} />
+        <div className="editor-canvas">
+          <Canvas problems={problems} />
+          {!adventure.nodes.length && <div className="canvas-hint">Double-click anywhere to add a scene. Drag from a scene’s bottom dot to empty space to make the next one.</div>}
+        </div>
         {searching && <SceneSearch adventure={adventure} onClose={() => setSearching(false)} />}
         {showProblems && (
           <div className="problems" aria-label="Problems">

@@ -67,7 +67,8 @@ export function computeChance(ctx: EngineContext, chance: Chance, scope: Scope):
 }
 
 /** Roll d100 against a chance (consuming a DM success/failure override). Logs the roll. */
-export function rollChance(ctx: EngineContext, chance: Chance, scope: Scope, label: string): boolean {
+/** words: how to say the two results (default success/failure), e.g. ['an encounter!', 'nothing this time']. */
+export function rollChance(ctx: EngineContext, chance: Chance, scope: Scope, label: string, words: [string, string] = ['success', 'failure']): boolean {
   const c = computeChance(ctx, chance, scope)
   const o = ctx.state.pendingOverride
   if (o && (o.type === 'success' || o.type === 'failure')) {
@@ -75,7 +76,7 @@ export function rollChance(ctx: EngineContext, chance: Chance, scope: Scope, lab
     const success = o.type === 'success'
     log(ctx, {
       kind: 'override',
-      message: `${label}: forced ${success ? 'success' : 'failure'} by the DM (chance was ${c.total}%).`,
+      message: `${label}: forced ${success ? words[0] : words[1]} by the DM (chance was ${c.total}%).`,
       detail: { chance: c.total, breakdown: c.parts, outcome: success ? 'success' : 'failure' },
     })
     return success
@@ -90,8 +91,8 @@ export function rollChance(ctx: EngineContext, chance: Chance, scope: Scope, lab
   const success = roll <= c.total
   log(ctx, {
     kind: who === 'DM rolled' ? 'override' : 'roll',
-    message: `${label}: ${c.total}% — ${who} ${roll} — ${success ? 'success' : 'failure'}.`,
-    detail: { chance: c.total, roll, breakdown: c.parts, outcome: success ? 'success' : 'failure' },
+    message: `${label}: ${c.total}% chance — ${who} ${roll} — ${success ? words[0] : words[1]}`.replace(/([^!?])$/, '$1.'),
+    detail: { chance: c.total, roll, breakdown: c.parts, outcome: success ? 'success' : 'failure', say: words[0] === 'success' ? undefined : success ? words[0] : words[1] },
   })
   return success
 }
