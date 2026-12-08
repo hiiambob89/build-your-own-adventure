@@ -112,13 +112,28 @@ describe('hosted session', () => {
   })
 })
 
-describe('TURN relay settings in join links', () => {
-  it('round-trips and rejects anything that is not a turn: URL', async () => {
-    const { encodeTurn, decodeTurn } = await import('./transport')
-    const t = { urls: 'turns:relay.example.com:443', username: 'u', credential: 'p' }
-    expect(decodeTurn(encodeTurn(t))).toEqual(t)
-    expect(decodeTurn(encodeTurn({ urls: 'https://evil.example' }))).toBeUndefined()
+describe('relay settings', () => {
+  it('accepts a pasted ICE servers array (JSON or the JS form providers show) and round-trips it in links', async () => {
+    const { parseRelay, encodeTurn, decodeTurn, explainNetError } = await import('./transport')
+    const metered = `[
+      { "urls": "stun:stun.relay.metered.ca:80" },
+      { "urls": "turn:standard.relay.metered.ca:80", "username": "abc", "credential": "xyz" },
+      { "urls": "turn:standard.relay.metered.ca:443?transport=tcp", "username": "abc", "credential": "xyz" },
+      { "urls": "turns:standard.relay.metered.ca:443?transport=tcp", "username": "abc", "credential": "xyz" },
+    ]`
+    const r = parseRelay(metered)
+    expect(r.ok && r.servers.length).toBe(4)
+    const js = parseRelay(`iceServers: [{ urls: 'turn:a.example:80', username: 'u', credential: 'p' }];`)
+    expect(js.ok && js.servers[0]).toEqual({ urls: 'turn:a.example:80', username: 'u', credential: 'p' })
+    expect(parseRelay('{"iceServers":[{"urls":["turn:a.example:80","turns:a.example:443"]}]}').ok).toBe(true)
+    expect(parseRelay('').ok).toBe(true)
+    expect(parseRelay('hello').ok).toBe(false)
+    expect(parseRelay('[{"urls":"stun:only.example:3478"}]').ok).toBe(false) // a relay needs turn:
+    expect(parseRelay('[{"urls":"https://evil.example"}]').ok).toBe(false)
+    if (!r.ok) throw new Error()
+    expect(decodeTurn(encodeTurn(r.servers))).toEqual(r.servers)
     expect(decodeTurn('garbage!!')).toBeUndefined()
-    expect(decodeTurn(undefined)).toBeUndefined()
+    expect(decodeTurn(btoa(JSON.stringify({ urls: 'turn:old.example:80' })))).toEqual([{ urls: 'turn:old.example:80' }]) // old single-server links
+    expect(explainNetError('could not connect to peer X after exchanging SDP; configure TURN', 'host')).toMatch(/relay/)
   })
 })

@@ -56,6 +56,7 @@ export function JoinScreen() {
       <div className="join card">
         <h2>Connecting to room {c.code}…</h2>
         <p className="member-sub">{c.notice ?? 'Looking for the DM. Make sure they pressed “Let players join”.'}</p>
+        {c.error && <p className="member-sub" style={{ color: 'var(--danger)' }}>{c.error}</p>}
         <button className="btn small ghost" onClick={() => c.leave()}>
           Cancel
         </button>

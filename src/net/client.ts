@@ -2,7 +2,7 @@
 import { create } from 'zustand'
 import type { Action, Adventure, RunState } from '../schema'
 import type { ClientMsg, HostMsg, Lobby, Whisper } from './protocol'
-import { openTransport, type Transport, type TurnServer } from './transport'
+import { explainNetError, openTransport, type Transport, type TurnServer } from './transport'
 
 interface ClientState {
   status: 'idle' | 'connecting' | 'waiting' | 'joined' | 'kicked' | 'error'
@@ -17,7 +17,7 @@ interface ClientState {
   /** private messages with the DM (this device only) */
   whispers: Whisper[]
   unread: number
-  join(code: string, name: string, opts?: { transport?: Transport; turn?: TurnServer }): Promise<void>
+  join(code: string, name: string, opts?: { transport?: Transport; turn?: TurnServer[] }): Promise<void>
   leave(): void
   claim(characterId: string): void
   unclaim(characterId: string): void
@@ -82,7 +82,7 @@ export const useClient = create<ClientState>((set, get) => {
       transport.onLeave((peer) => {
         if (peer === host) set({ status: 'waiting', notice: 'Lost the DM. Reconnecting…' })
       })
-      transport.onError((m) => set({ error: m }))
+      transport.onError((m) => set({ error: explainNetError(m, 'phone') }))
       transport.onMessage((raw, from) => {
         const m = raw as HostMsg
         if (m.t === 'welcome') {

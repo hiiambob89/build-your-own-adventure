@@ -31,7 +31,8 @@ export interface SaveMeta {
 export interface Prefs {
   lastAdventureId?: string
   theme?: 'parchment' | 'plain'
-  turn?: { urls: string; username?: string; credential?: string } // optional TURN relay for hosting
+  turn?: { urls: string | string[]; username?: string; credential?: string }[] // optional TURN relay for hosting
+  turnText?: string // what the DM pasted (shown back in the box)
 }
 
 export type StoreResult = { ok: true } | { ok: false; error: string }

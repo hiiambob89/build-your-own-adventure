@@ -10,7 +10,7 @@ import { checkClientAction, describeAction } from './permissions'
 import type { ClientMsg, HostMsg, Lobby, Proposal, Whisper } from './protocol'
 import { trimRun } from './protocol'
 import { getPrefs } from '../storage'
-import { newRoomCode, openTransport, type Transport } from './transport'
+import { explainNetError, newRoomCode, openTransport, type Transport, type TurnServer } from './transport'
 
 interface HostState {
   code?: string
@@ -140,7 +140,8 @@ export const useHost = create<HostState>((set, get) => {
       const code = opts.code ?? newRoomCode()
       set({ status: 'starting', code, error: undefined, lobby: emptyLobby(), peers: {}, whispers: [], unread: 0 })
       try {
-        transport = opts.transport ?? (await openTransport(code, undefined, getPrefs().turn))
+        const saved = getPrefs().turn as unknown
+        transport = opts.transport ?? (await openTransport(code, undefined, Array.isArray(saved) ? saved : saved ? [saved as TurnServer] : undefined))
       } catch (e) {
         set({ status: 'error', error: (e as Error).message })
         return
@@ -153,7 +154,7 @@ export const useHost = create<HostState>((set, get) => {
         set({ peers })
         if (clientId && !peersOf(clientId).length) setLobby((l) => ({ ...l, players: l.players.map((p) => (p.clientId === clientId ? { ...p, online: false } : p)) }))
       })
-      transport.onError((m) => set({ error: m }))
+      transport.onError((m) => set({ error: explainNetError(m, 'host') }))
       unsubPlayer = usePlayer.subscribe((s, prev) => {
         if (s.run !== prev.run) {
           // a proposal for a choice that's no longer available is stale after the scene changes

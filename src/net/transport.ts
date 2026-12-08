@@ -46,29 +46,72 @@ export function transportKind(): 'local' | 'trystero' {
   return 'trystero'
 }
 
-/** Optional relay for networks where phones can't connect directly (strict Wi-Fi). From a TURN provider. */
+/** Optional relay ("TURN server") for networks where phones can't connect directly. From a provider such as Metered. */
 export interface TurnServer {
-  urls: string
+  urls: string | string[]
   username?: string
   credential?: string
 }
 const PUBLIC_STUN: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }]
+const ICE_URL = /^(turns?|stun):/
 
-/** TURN settings travel inside the join link (?t=…) so phones get them from the QR code. */
-export function encodeTurn(t: TurnServer): string {
+function validServers(x: unknown): TurnServer[] | undefined {
+  const list = Array.isArray(x) ? x : x && typeof x === 'object' && Array.isArray((x as { iceServers?: unknown }).iceServers) ? (x as { iceServers: unknown[] }).iceServers : x ? [x] : []
+  const out: TurnServer[] = []
+  for (const s of list) {
+    if (!s || typeof s !== 'object') return undefined
+    const { urls, username, credential } = s as TurnServer
+    const all = Array.isArray(urls) ? urls : [urls]
+    if (!all.length || !all.every((u) => typeof u === 'string' && ICE_URL.test(u))) return undefined
+    out.push({ urls, ...(typeof username === 'string' ? { username } : {}), ...(typeof credential === 'string' ? { credential } : {}) })
+  }
+  return out.some((s) => (Array.isArray(s.urls) ? s.urls : [s.urls]).some((u) => u.startsWith('turn'))) ? out : undefined
+}
+
+/**
+ * Read relay settings pasted by the DM: the "ICE servers array" JSON a provider shows (Metered: Dashboard → TURN Server →
+ * Add Credential → Show ICE Servers Array), or `{ iceServers: [...] }`, or one server object.
+ */
+export function parseRelay(text: string): { ok: true; servers: TurnServer[] } | { ok: false; error: string } {
+  const t = text.trim()
+  if (!t) return { ok: true, servers: [] }
+  let parsed: unknown
+  try {
+    // tolerate the JS form providers sometimes show: unquoted keys, single quotes, trailing commas, a leading "iceServers:"
+    const js = t.replace(/^[^[{]*?(?=[[{])/, '').replace(/;\s*$/, '')
+    const json = js.replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":').replace(/'/g, '"').replace(/,\s*([}\]])/g, '$1')
+    parsed = JSON.parse(json)
+  } catch {
+    return { ok: false, error: 'That doesn’t look like the ICE servers list. Copy the whole block, from [ to ].' }
+  }
+  const servers = validServers(parsed)
+  return servers ? { ok: true, servers } : { ok: false, error: 'No relay found in that: it needs at least one address starting with turn: or turns:.' }
+}
+
+/** Relay settings travel inside the join link (?t=…) so phones get them from the QR code. */
+export function encodeTurn(t: TurnServer[]): string {
   return btoa(JSON.stringify(t)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
-export function decodeTurn(s: string | null | undefined): TurnServer | undefined {
+export function decodeTurn(s: string | null | undefined): TurnServer[] | undefined {
   if (!s) return undefined
   try {
-    const t = JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/'))) as TurnServer
-    return typeof t.urls === 'string' && /^turns?:/.test(t.urls) ? t : undefined
+    return validServers(JSON.parse(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))
   } catch {
     return undefined
   }
 }
 
-export async function openTransport(code: string, kind = transportKind(), turn?: TurnServer): Promise<Transport> {
+/** Friendlier text for the connection errors players actually hit. */
+export function explainNetError(message: string, side: 'host' | 'phone'): string {
+  if (/after exchanging SDP|configure TURN|ice|failed to connect/i.test(message))
+    return side === 'host'
+      ? 'A phone found the game but couldn’t connect directly (common on mobile data, guest or school Wi-Fi). Set up a relay under “Phones can’t connect?”, then host again.'
+      : 'Found the DM but couldn’t connect directly on this network. Try the same Wi-Fi as the DM, or ask the DM to set up a relay and show a new QR code.'
+  if (/relay|websocket|nostr/i.test(message)) return side === 'host' ? `Some matchmaking servers didn’t answer (${message}); usually harmless if phones still join.` : message
+  return message
+}
+
+export async function openTransport(code: string, kind = transportKind(), turn?: TurnServer[]): Promise<Transport> {
   return kind === 'local' ? localTransport(code) : trysteroTransport(code, turn)
 }
 
@@ -114,9 +157,9 @@ export function localTransport(code: string): Transport {
 
 // ---------------------------------------------------------------------------
 
-async function trysteroTransport(code: string, turn?: TurnServer): Promise<Transport> {
+async function trysteroTransport(code: string, turn?: TurnServer[]): Promise<Transport> {
   const { joinRoom } = await import('trystero') // loaded only when someone hosts or joins
-  const rtcConfig = turn ? { iceServers: [...PUBLIC_STUN, turn] } : undefined
+  const rtcConfig = turn?.length ? { iceServers: [...PUBLIC_STUN, ...turn] } : undefined
   const room = joinRoom({ appId: APP_ID, password: `cyoa:${code}`, ...(rtcConfig ? { rtcConfig } : {}) }, code)
   const em = new Emitter()
   const action = room.makeAction<string>('msg')

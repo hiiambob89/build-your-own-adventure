@@ -5,30 +5,35 @@ import type { RunState } from '../schema'
 import { useHost } from './host'
 import { DmWhispers } from './Whispers'
 import { getPrefs, setPrefs } from '../storage'
-import { encodeTurn, transportKind } from './transport'
+import { encodeTurn, parseRelay, transportKind, type TurnServer } from './transport'
 
 export function joinUrl(code: string): string {
   const net = transportKind() === 'local' ? '?net=local' : ''
-  const turn = getPrefs().turn
-  return `${location.origin}${location.pathname}${net}#/join/${code}${turn ? `?t=${encodeTurn(turn)}` : ''}`
+  const saved = getPrefs().turn as unknown
+  const turn: TurnServer[] | undefined = Array.isArray(saved) ? saved : saved ? [saved as TurnServer] : undefined
+  return `${location.origin}${location.pathname}${net}#/join/${code}${turn?.length ? `?t=${encodeTurn(turn)}` : ''}`
 }
 
-/** Optional TURN relay (for strict networks). Saved on this device; sent to phones inside the join link. */
+/** Optional relay (TURN) for strict networks. Saved on this device; sent to phones inside the join link. */
 function RelaySettings({ disabled }: { disabled: boolean }) {
-  const [t, setT] = useState(getPrefs().turn ?? { urls: '' })
-  const save = (next: typeof t) => {
-    setT(next)
-    setPrefs({ ...getPrefs(), turn: next.urls.trim() ? { ...next, urls: next.urls.trim() } : undefined })
+  const prefs = getPrefs()
+  const [text, setText] = useState(prefs.turnText ?? (prefs.turn ? JSON.stringify(prefs.turn, null, 1) : ''))
+  const parsed = parseRelay(text)
+  const save = (t: string) => {
+    setText(t)
+    const r = parseRelay(t)
+    if (r.ok) setPrefs({ ...getPrefs(), turn: r.servers.length ? r.servers : undefined, turnText: t || undefined })
   }
+  const count = parsed.ok ? parsed.servers.length : 0
   return (
-    <details className="relay">
-      <summary>Phones can’t connect?</summary>
+    <details className="relay" open={!disabled && !!text && !parsed.ok}>
+      <summary>Phones can’t connect?{count ? ` (relay on: ${count})` : ''}</summary>
       <p className="member-sub">
-        Most home Wi-Fi works as is. On strict networks (school, office, some phone hotspots) add a relay (“TURN server”) from a provider; set it before you start hosting so the QR code includes it.
+        Home Wi-Fi usually works without this. On mobile data, guest or school Wi-Fi, phones need a relay. Free: make an account at metered.ca → TURN Server → Add Credential → <b>Show ICE Servers Array</b>, copy the whole block and paste it here. Then host (again) so the QR code includes it.
       </p>
-      <input aria-label="TURN server" placeholder="turn:relay.example.com:443" value={t.urls} disabled={disabled} onChange={(e) => save({ ...t, urls: e.target.value })} />
-      <input aria-label="TURN username" placeholder="username" value={t.username ?? ''} disabled={disabled} onChange={(e) => save({ ...t, username: e.target.value || undefined })} />
-      <input aria-label="TURN password" placeholder="password" value={t.credential ?? ''} disabled={disabled} onChange={(e) => save({ ...t, credential: e.target.value || undefined })} />
+      <textarea aria-label="Relay settings" rows={4} placeholder='[{"urls": "turn:standard.relay.metered.ca:80", "username": "…", "credential": "…"}, …]' value={text} disabled={disabled} onChange={(e) => save(e.target.value)} />
+      {text && (parsed.ok ? <div className="member-sub">✓ {count} relay address{count === 1 ? '' : 'es'} saved on this device.</div> : <div className="member-sub" style={{ color: 'var(--danger)' }}>{parsed.error}</div>)}
+      {disabled && <div className="member-sub">Stop hosting to change this.</div>}
     </details>
   )
 }
@@ -134,7 +139,8 @@ export function HostPanel({ run }: { run: RunState }) {
       <button className="btn small ghost danger" onClick={() => confirm('Stop hosting? Phones will be disconnected.') && h.stop()}>
         Stop hosting
       </button>
-      {h.error && <div className="member-sub">Network: {h.error}</div>}
+      {h.error && <div className="member-sub" style={{ color: 'var(--danger)' }}>{h.error}</div>}
+      <RelaySettings disabled />
     </div>
   )
 }
