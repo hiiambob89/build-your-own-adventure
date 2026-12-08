@@ -126,6 +126,24 @@ describe('relay settings', () => {
     const js = parseRelay(`iceServers: [{ urls: 'turn:a.example:80', username: 'u', credential: 'p' }];`)
     expect(js.ok && js.servers[0]).toEqual({ urls: 'turn:a.example:80', username: 'u', credential: 'p' })
     expect(parseRelay('{"iceServers":[{"urls":["turn:a.example:80","turns:a.example:443"]}]}').ok).toBe(true)
+    const dashboardJs = `const iceServers = [
+  {
+    urls: "stun:stun.relay.metered.ca:80",
+  },
+  {
+    urls: "turn:global.relay.metered.ca:80",
+    username: "u1",
+    credential: "p1",
+  },
+  {
+    urls: "turns:global.relay.metered.ca:443?transport=tcp",
+    username: "u1",
+    credential: "p1",
+  },
+];`
+    const d = parseRelay(dashboardJs)
+    expect(d.ok && d.servers.length).toBe(3)
+    expect(d.ok && d.servers[2]).toEqual({ urls: 'turns:global.relay.metered.ca:443?transport=tcp', username: 'u1', credential: 'p1' })
     expect(parseRelay('').ok).toBe(true)
     expect(parseRelay('hello').ok).toBe(false)
     expect(parseRelay('[{"urls":"stun:only.example:3478"}]').ok).toBe(false) // a relay needs turn:
