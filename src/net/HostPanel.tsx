@@ -29,7 +29,7 @@ function RelaySettings({ disabled }: { disabled: boolean }) {
     <details className="relay" open={!disabled && !!text && !parsed.ok}>
       <summary>Phones can’t connect?{count ? ` (relay on: ${count})` : ''}</summary>
       <p className="member-sub">
-        Home Wi-Fi usually works without this. On mobile data, guest or school Wi-Fi, phones need a relay. Free: make an account at metered.ca → TURN Server → Add Credential → <b>Show ICE Servers Array</b>, copy the whole block and paste it here. Then host (again) so the QR code includes it.
+        If phones find the game but can’t connect, they need a relay. This happens on a lot of networks, home Wi-Fi included. It’s a one-time setup and it’s saved on this device. Free (about 2 minutes): make an account at metered.ca → TURN Server → Add Credential → <b>Show ICE Servers Array</b>, copy the whole block and paste it here. Then host (again) so the QR code includes it.
       </p>
       <textarea aria-label="Relay settings" rows={4} placeholder='[{"urls": "turn:standard.relay.metered.ca:80", "username": "…", "credential": "…"}, …]' value={text} disabled={disabled} onChange={(e) => save(e.target.value)} />
       {text && (parsed.ok ? <div className="member-sub">✓ {count} relay address{count === 1 ? '' : 'es'} saved on this device.</div> : <div className="member-sub" style={{ color: 'var(--danger)' }}>{parsed.error}</div>)}

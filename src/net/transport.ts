@@ -105,7 +105,7 @@ export function decodeTurn(s: string | null | undefined): TurnServer[] | undefin
 export function explainNetError(message: string, side: 'host' | 'phone'): string {
   if (/after exchanging SDP|configure TURN|ice|failed to connect/i.test(message))
     return side === 'host'
-      ? 'A phone found the game but couldn’t connect directly (common on mobile data, guest or school Wi-Fi). Set up a relay under “Phones can’t connect?”, then host again.'
+      ? 'A phone found the game but couldn’t connect directly. This is common, even on home Wi-Fi. Set up a relay under “Phones can’t connect?” (one time, free), then host again.'
       : 'Found the DM but couldn’t connect directly on this network. Try the same Wi-Fi as the DM, or ask the DM to set up a relay and show a new QR code.'
   if (/relay|websocket|nostr/i.test(message)) return side === 'host' ? `Some matchmaking servers didn’t answer (${message}); usually harmless if phones still join.` : message
   return message
