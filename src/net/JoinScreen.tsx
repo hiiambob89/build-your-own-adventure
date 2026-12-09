@@ -13,7 +13,7 @@ import { PartyPanel } from '../player/components/Party'
 import { EndingCard, Narration, SceneCard } from '../player/components/Scene'
 import { buildView, type PlayView } from '../player/viewModel'
 import { CreateCharacterForm } from '../player/components/CreateCharacter'
-import { useClient } from './client'
+import { forgetJoin, recentlyIn, useClient } from './client'
 import { PlayerWhispers } from './Whispers'
 import { decodeTurn, normalizeCode } from './transport'
 
@@ -32,6 +32,12 @@ export function JoinScreen() {
   const [code, setCode] = useState(codeFromHash)
   const [name, setName] = useState(c.name)
   useEffect(() => () => useClient.getState().leave(), [])
+  // came back to the same room (reload, phone locked, tab dropped): rejoin without asking
+  useEffect(() => {
+    const st = useClient.getState()
+    if (st.status === 'idle' && code.length === 6 && name.trim() && recentlyIn(code)) void st.join(code, name.trim(), { turn: turnFromHash() })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   if (c.status === 'idle' || c.status === 'error' || c.status === 'kicked')
     return (
@@ -58,7 +64,7 @@ export function JoinScreen() {
         <h2>Connecting to room {c.code}…</h2>
         <p className="member-sub">{c.notice ?? 'Looking for the DM. Make sure they pressed “Let players join”.'}</p>
         {c.error && <p className="member-sub" style={{ color: 'var(--danger)' }}>{c.error}</p>}
-        <button className="btn small ghost" onClick={() => c.leave()}>
+        <button className="btn small ghost" onClick={() => (forgetJoin(), c.leave())}>
           Cancel
         </button>
       </div>
@@ -132,6 +138,9 @@ function Phone() {
         Room {c.code} · {c.name}{' '}
         <button className="btn small ghost" onClick={() => mine.forEach((id) => c.unclaim(id))}>
           Switch character
+        </button>{' '}
+        <button className="btn small ghost" onClick={() => confirm('Leave this game?') && (forgetJoin(), c.leave())}>
+          Leave
         </button>
       </div>
     </div>

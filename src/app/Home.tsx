@@ -9,6 +9,7 @@ import { createEmptyAdventure, loadAdventure, type Adventure } from '../schema'
 import { newDungeonRun, newFromStarter } from '../editor/panels/LibraryFiles'
 import { useEditor } from '../editor/store'
 import { usePlayer } from '../player/store'
+import { lanInfo } from '../net/transport'
 import {
   AUTOSAVE_SLOT,
   deleteAdventure,
@@ -187,6 +188,35 @@ export function Home() {
           <AdvRow key={s.id} adv={s} sample={s} />
         ))}
       </section>
+      {lanInfo() ? (
+        <section className="card lan-note">
+          <h3>📶 Running on your Wi-Fi</h3>
+          <p className="member-sub">
+            Phones join this computer directly, no internet needed. Adventures you saved on the website live there, not here (browsers keep each address separate). To bring one over, use 🔗 Share in the editor and open the link here, or Export there and Import here.
+          </p>
+        </section>
+      ) : (
+        <details className="card lan-note">
+          <summary>
+            <b>📶 Play on your Wi-Fi without internet or relays</b>
+          </summary>
+          <p className="member-sub">
+            Run the little host program on the DM computer (needs Node.js 18+, which most Linux setups have or can get with <code>sudo apt install nodejs</code>):
+          </p>
+          <ol className="member-sub">
+            <li>
+              <a href="./adventure-host.mjs" download>
+                Download adventure-host.mjs
+              </a>
+            </li>
+            <li>
+              In a terminal: <code>node ~/Downloads/adventure-host.mjs</code>
+            </li>
+            <li>Open the address it prints, Run as DM, Let players join. Phones scan the QR and connect straight to your computer.</li>
+          </ol>
+          <p className="member-sub">Keep the terminal open while you play. If phones can’t load the page, your firewall may be blocking port 8080: <code>sudo ufw allow 8080</code>.</p>
+        </details>
+      )}
       <p className="member-sub">
         Tip: run as DM on your laptop, then click <b>Open TV display</b> and drag that window to the TV (or screen-share just that window).
       </p>

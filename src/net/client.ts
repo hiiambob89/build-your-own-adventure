@@ -45,6 +45,32 @@ let host: string | undefined
 let nonce = 0
 let helloTimer: ReturnType<typeof setInterval> | undefined
 
+/** The room this phone was last in, so a reload (or the browser dropping the tab) rejoins by itself. */
+const LAST = 'cyoa:lastJoin'
+export function rememberJoin(code?: string) {
+  try {
+    if (code) localStorage.setItem(LAST, JSON.stringify({ code, at: Date.now() }))
+  } catch {
+    /* private mode */
+  }
+}
+export function forgetJoin() {
+  try {
+    localStorage.removeItem(LAST)
+  } catch {
+    /* private mode */
+  }
+}
+/** True when this phone was in `code` within the last 8 hours. */
+export function recentlyIn(code: string): boolean {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST) ?? 'null') as { code: string; at: number } | null
+    return !!v && v.code === code && Date.now() - v.at < 8 * 3600_000
+  } catch {
+    return false
+  }
+}
+
 export const useClient = create<ClientState>((set, get) => {
   const send = (m: ClientMsg) => transport?.send(m, host)
   return {
@@ -88,6 +114,7 @@ export const useClient = create<ClientState>((set, get) => {
         if (m.t === 'welcome') {
           host = from
           set({ status: 'joined', adventure: m.d.adventure, run: m.d.run, lobby: m.d.lobby, notice: undefined })
+          rememberJoin(get().code)
         } else if (from !== host) return
         else if (m.t === 'state') {
           const stillWaiting = m.d.lobby.proposals.some((p) => p.clientId === get().clientId)
@@ -97,6 +124,7 @@ export const useClient = create<ClientState>((set, get) => {
         else if (m.t === 'whisper') set({ whispers: [...get().whispers, m.d].slice(-100), unread: get().unread + 1 })
         else if (m.t === 'kicked') {
           set({ status: 'kicked', notice: m.d.reason })
+          forgetJoin()
           get().leave()
           set({ status: 'kicked' })
         }

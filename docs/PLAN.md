@@ -299,6 +299,13 @@ Milestones:
 - [x] **MG-03 Undertale-style fights.** Fight style "Dodge": each enemy attack is a dodge round for the hero it targets (damage per hit, halved when defending). Enemies get ACT options (raise or lower mercy, optional effects) and a spare threshold; heroes can 💬 ACT and 🕊 SPARE (yellow when ready); all enemies spared → the fight's 🕊 Pacifist outcome.
 - [x] **MG-04 Editor + sample.** Logic wizard "Play a mini-game" (per-game settings), Fight style + Pacifist outcome, enemy "Undertale-style" section (ACTs, spare threshold, dodge settings). New sample **The Funhouse**: six booths and the Ringmaster boss. E2E: Funhouse to the pacifist ending; mini-game on a phone.
 
+## Polish + LAN host (done, Dec 8)
+
+- [x] **PO-01** Friendlier roll lines; phone requests as a pinned banner (chime, tab count); relay editable while hosting; editor toolbar/minimap/auto-pan, double-click and drag-to-empty to add scenes; play keys 1–9 / Space, colored odds, scene fade, "tap to choose who acts".
+- [x] **PO-02** Formulas: `and` `or` `not`, `visits.<scene>`, `turns`; live-checked formula fields with a cheat sheet.
+- [x] **LAN-01** `lan/server.mjs` + `lan/build.mjs` → `dist/adventure-host.mjs` (one file, app embedded, Node 18+). `lan` transport (SSE + POST) picked automatically when the host serves the page; join QR points at the computer's LAN address. E2E runs the real host with the internet blocked.
+- [x] **LAN-02** Phones rejoin by themselves after a reload or a dropped tab (same room within 8 h); Leave button.
+
 ## Later (not planned in detail; ask Kaden before starting)
 
 

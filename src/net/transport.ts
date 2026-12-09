@@ -4,6 +4,7 @@
  *
  * - trystero: real WebRTC between devices; matchmaking over public Nostr relays (no server of ours).
  * - local:    BroadcastChannel between tabs of one browser (tests, E2E, trying it alone). Use ?net=local.
+ * - lan:      the LAN host program (lan/server.mjs) on this network: plain HTTP (Server-Sent Events + POST), no internet.
  * - memory:   in-process hub for unit tests.
  */
 export type NetMessage = { t: string; d: unknown }
@@ -36,9 +37,13 @@ class Emitter {
   err: ((m: string) => void)[] = []
 }
 
-/** Which transport this page uses: ?net=local (or localStorage cyoa:net=local) for tabs, otherwise Trystero. */
-export function transportKind(): 'local' | 'trystero' {
+/** Set by the LAN host when it serves the page: the addresses phones should use. */
+export const lanInfo = (): { urls: string[] } | undefined => (globalThis as { CYOA_LAN?: { urls: string[] } }).CYOA_LAN
+
+/** Which transport this page uses: served by the LAN host → lan; ?net=local (or localStorage cyoa:net=local) for tabs; otherwise Trystero. */
+export function transportKind(): 'local' | 'trystero' | 'lan' {
   try {
+    if (lanInfo()) return 'lan'
     if (new URLSearchParams(location.search).get('net') === 'local' || localStorage.getItem('cyoa:net') === 'local') return 'local'
   } catch {
     /* no location/localStorage */
@@ -112,7 +117,49 @@ export function explainNetError(message: string, side: 'host' | 'phone'): string
 }
 
 export async function openTransport(code: string, kind = transportKind(), turn?: TurnServer[]): Promise<Transport> {
-  return kind === 'local' ? localTransport(code) : trysteroTransport(code, turn)
+  return kind === 'local' ? localTransport(code) : kind === 'lan' ? lanTransport(code) : trysteroTransport(code, turn)
+}
+
+// ---------------------------------------------------------------------------
+
+/** Talks to the LAN host that served this page (same origin). Reconnects on its own if Wi-Fi blips. */
+export function lanTransport(code: string, base = new URL('./net/', location.href).href): Transport {
+  const selfId = randomId()
+  const em = new Emitter()
+  const peers = new Set<string>()
+  const es = new EventSource(`${base}${code}/events?id=${selfId}`)
+  let warned = false
+  es.addEventListener('open', () => (warned = false))
+  es.addEventListener('join', (e) => {
+    const { peer } = JSON.parse((e as MessageEvent).data) as { peer: string }
+    if (!peers.has(peer)) (peers.add(peer), em.join.forEach((h) => h(peer)))
+  })
+  es.addEventListener('leave', (e) => {
+    const { peer } = JSON.parse((e as MessageEvent).data) as { peer: string }
+    if (peers.delete(peer)) em.leave.forEach((h) => h(peer))
+  })
+  es.addEventListener('msg', (e) => {
+    const { from, msg } = JSON.parse((e as MessageEvent).data) as { from: string; msg: NetMessage }
+    em.msg.forEach((h) => h(msg, from))
+  })
+  es.addEventListener('error', () => {
+    if (!warned && es.readyState !== EventSource.OPEN) {
+      warned = true
+      em.err.forEach((h) => h('Lost the connection to the host computer. Retrying… (is the LAN host still running?)'))
+    }
+  })
+  return {
+    selfId,
+    send: (msg, to) =>
+      void fetch(`${base}${code}/send`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: selfId, to, msg }) }).catch(() =>
+        em.err.forEach((h) => h('Couldn’t reach the host computer.')),
+      ),
+    onMessage: (h) => void em.msg.push(h),
+    onJoin: (h) => void em.join.push(h),
+    onLeave: (h) => void em.leave.push(h),
+    onError: (h) => void em.err.push(h),
+    leave: () => es.close(),
+  }
 }
 
 // ---------------------------------------------------------------------------

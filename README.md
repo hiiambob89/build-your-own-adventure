@@ -22,7 +22,19 @@ Everything in docs/PLAN.md except the "Later" section (LAN multiplayer and frien
 - **Share by link:** Editor → 🔗 Share makes a link that opens the adventure for anyone (no server; it's all in the link).
 - **Mini-games:** dodge (Undertale bullets), timing, memory, slide puzzle, lights out, riddle; they pop up on the acting player's phone. Fights can be Undertale-style (dodge rounds, ACT/SPARE, pacifist ending). Try the **Funhouse** sample.
 - **Also:** private DM↔player messages, player-made characters, rich text with images, conditional text.
-- **E2E:** 17 Playwright journeys in `e2e/`, run in CI before deploy.
+- **E2E:** 19 Playwright journeys in `e2e/`, run in CI before deploy.
+
+## Play on your Wi-Fi without internet (LAN host)
+
+For when phones can't connect over the internet, or there's no internet at all:
+
+```sh
+node adventure-host.mjs            # download it from the site's Home page (needs Node 18+)
+# or from this repo:
+npm run lan
+```
+
+It prints an address like `http://192.168.1.20:8080/`. Open it on the DM computer, Run as DM, Let players join; the QR code sends phones straight to that computer. Phones and the DM talk over plain HTTP on your network (`lan/server.mjs`: Server-Sent Events + POST, no dependencies). If phones can't load the page, allow the port in the firewall (`sudo ufw allow 8080`). Adventures saved on the website don't show up here (a different address keeps separate storage): bring them over with a share link or Export/Import.
 
 ## Develop
 ```

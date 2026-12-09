@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node lan/build.mjs",
+    "lan": "npm run build && node dist/adventure-host.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",

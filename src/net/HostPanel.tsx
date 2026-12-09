@@ -5,9 +5,11 @@ import type { RunState } from '../schema'
 import { useHost } from './host'
 import { DmWhispers } from './Whispers'
 import { getPrefs, setPrefs } from '../storage'
-import { encodeTurn, parseRelay, transportKind, type TurnServer } from './transport'
+import { encodeTurn, lanInfo, parseRelay, transportKind, type TurnServer } from './transport'
 
 export function joinUrl(code: string): string {
+  const lan = lanInfo()
+  if (lan?.urls[0]) return `${lan.urls[0]}#/join/${code}` // phones come straight to this computer
   const net = transportKind() === 'local' ? '?net=local' : ''
   const saved = getPrefs().turn as unknown
   const turn: TurnServer[] | undefined = Array.isArray(saved) ? saved : saved ? [saved as TurnServer] : undefined
@@ -86,7 +88,7 @@ export function HostPanel({ run }: { run: RunState }) {
             Couldn’t start: {h.error}
           </div>
         )}
-        <RelaySettings />
+        {lanInfo() ? <div className="member-sub">📶 LAN mode: phones connect straight to this computer over your Wi-Fi. No internet or relay needed.</div> : <RelaySettings />}
       </div>
     )
 
@@ -163,16 +165,20 @@ export function HostPanel({ run }: { run: RunState }) {
           {h.error}
         </div>
       )}
-      <RelaySettings
-        key={`${h.code}-${relayVersion}`}
-        hosting
-        onRestart={async () => {
-          const code = h.code
-          h.stop()
-          await h.start({ code })
-          setRelayVersion((v) => v + 1)
-        }}
-      />
+      {lanInfo() ? (
+        <div className="member-sub">📶 LAN mode{lanInfo()!.urls[0] ? ` · ${lanInfo()!.urls[0]}` : ''}</div>
+      ) : (
+        <RelaySettings
+          key={`${h.code}-${relayVersion}`}
+          hosting
+          onRestart={async () => {
+            const code = h.code
+            h.stop()
+            await h.start({ code })
+            setRelayVersion((v) => v + 1)
+          }}
+        />
+      )}
     </div>
   )
 }
