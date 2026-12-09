@@ -85,8 +85,7 @@ export function DmPanel({ view }: { view: PlayView }) {
         Confirm automatic target picks
       </label>
 
-      <div>
-        <h3>Next roll</h3>
+      <DmSection title="Next roll" id="next-roll" defaultOpen={true}>
         <div className="dm-row">
           <button className="btn small" onClick={() => dispatch({ type: 'dmForceRoll', override: { type: 'success' } })}>
             Succeed
@@ -122,10 +121,9 @@ export function DmPanel({ view }: { view: PlayView }) {
           )}
         </div>
         {view.armed && <div className="armed">Armed: {view.armed}</div>}
-      </div>
+      </DmSection>
 
-      <div>
-        <h3>Jump to scene</h3>
+      <DmSection title="Jump to scene" id="jump-to-scene" defaultOpen={true}>
         <div className="dm-row">
           <select aria-label="Jump to scene" value={jump} onChange={(e) => setJump(e.target.value)}>
             <option value="">Choose a scene…</option>
@@ -138,15 +136,19 @@ export function DmPanel({ view }: { view: PlayView }) {
           <button className="btn small" disabled={!jump} onClick={() => dispatch({ type: 'dmJump', groupId: group.id, nodeId: jump, runOnEnter: true })}>
             Go
           </button>
-          <button className="btn small ghost" disabled={!jump} onClick={() => dispatch({ type: 'dmJump', groupId: group.id, nodeId: jump, runOnEnter: false })} title="Move without running the scene's on-enter effects">
+          <button
+            className="btn small ghost"
+            disabled={!jump}
+            onClick={() => dispatch({ type: 'dmJump', groupId: group.id, nodeId: jump, runOnEnter: false })}
+            title="Move without running the scene's on-enter effects"
+          >
             Go quietly
           </button>
         </div>
-      </div>
+      </DmSection>
 
       {view.party.length > 0 && ch && (
-        <div>
-          <h3>Edit character</h3>
+        <DmSection title="Edit character" id="edit-character" defaultOpen={false}>
           <div className="dm-row">
             <select aria-label="Character to edit" value={target} onChange={(e) => setWho(e.target.value)}>
               {view.party.map((c) => (
@@ -214,11 +216,10 @@ export function DmPanel({ view }: { view: PlayView }) {
               <span className="member-sub">{ch.money?.[c.id] ?? 0}</span>
             </div>
           ))}
-        </div>
+        </DmSection>
       )}
 
-      <div>
-        <h3>Save</h3>
+      <DmSection title="Save" id="save" defaultOpen={true}>
         <div className="dm-row">
           <input aria-label="Save name" placeholder="Save name" value={slotName} onChange={(e) => setSlotName(e.target.value)} />
           <button
@@ -236,10 +237,9 @@ export function DmPanel({ view }: { view: PlayView }) {
           </button>
         </div>
         <div className="member-sub">{listSaves(adventure.id).filter((x) => x.slotId !== 'autosave').length} named saves · autosaves after every action (load from the home screen)</div>
-      </div>
+      </DmSection>
 
-      <div>
-        <h3>Log</h3>
+      <DmSection title="Log" id="log" defaultOpen={true}>
         <div className="dm-row" style={{ marginBottom: 6 }}>
           {(['all', 'roll', 'effect', 'override', 'reaction'] as const).map((k) => (
             <button key={k} className={`btn small${logFilter === k ? ' primary' : ''}`} onClick={() => setLogFilter(k)}>
@@ -254,7 +254,35 @@ export function DmPanel({ view }: { view: PlayView }) {
             </div>
           ))}
         </div>
-      </div>
+      </DmSection>
     </section>
+  )
+}
+
+/** A collapsible DM section that remembers whether it was open. */
+function DmSection({ title, id, defaultOpen, children }: { title: string; id: string; defaultOpen: boolean; children: React.ReactNode }) {
+  const key = `cyoa:dm:${id}`
+  const saved = (() => {
+    try {
+      return localStorage.getItem(key)
+    } catch {
+      return null
+    }
+  })()
+  return (
+    <details
+      className="dm-section"
+      open={saved === null ? defaultOpen : saved === '1'}
+      onToggle={(e) => {
+        try {
+          localStorage.setItem(key, (e.currentTarget as HTMLDetailsElement).open ? '1' : '0')
+        } catch {
+          /* private mode */
+        }
+      }}
+    >
+      <summary>{title}</summary>
+      {children}
+    </details>
   )
 }

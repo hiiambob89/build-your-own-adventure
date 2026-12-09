@@ -69,7 +69,14 @@ export function Home() {
   const onFile = async (f: File) => {
     setError(undefined)
     const parsed = await parseFile(f)
-    if (!parsed.result.ok) return setError(`Couldn't import ${f.name}:\n` + parsed.result.errors.slice(0, 8).map((e) => `${e.path || '(file)'}: ${e.message}`).join('\n'))
+    if (!parsed.result.ok)
+      return setError(
+        `Couldn't import ${f.name}:\n` +
+          parsed.result.errors
+            .slice(0, 8)
+            .map((e) => `${e.path || '(file)'}: ${e.message}`)
+            .join('\n'),
+      )
     if (parsed.kind === 'adventure') {
       const r = saveAdventure(parsed.result.data as Adventure)
       if (!r.ok) setError(r.error)
@@ -92,7 +99,10 @@ export function Home() {
       <div className="adv-row">
         <div className="title">
           <b>{adv.title}</b>
-          <small>{sample ? 'Sample' : `Saved ${adv.updatedAt ? new Date(adv.updatedAt).toLocaleString() : ''}`}{auto ? ` · last at "${auto.nodeTitle}"` : ''}</small>
+          <small>
+            {sample ? 'Sample' : `Saved ${adv.updatedAt ? new Date(adv.updatedAt).toLocaleString() : ''}`}
+            {auto ? ` · last at "${auto.nodeTitle}"` : ''}
+          </small>
           {saves.filter((s) => s.slotId !== AUTOSAVE_SLOT).length > 0 && (
             <small>
               {saves
@@ -168,7 +178,9 @@ export function Home() {
               const a = newDungeonRun()
               edit(a)
               useEditor.getState().select({ kind: 'node', id: a.nodes.find((n) => n.type === 'start')!.id })
-            }} title="A generated dungeon with the starter pack: tweak the settings, then Play">
+            }}
+            title="A generated dungeon with the starter pack: tweak the settings, then Play"
+          >
             🏰 New dungeon run
           </button>
           <a className="btn" href={`${location.search}#/join`}>
@@ -192,7 +204,8 @@ export function Home() {
         <section className="card lan-note">
           <h3>📶 Running on your Wi-Fi</h3>
           <p className="member-sub">
-            Phones join this computer directly, no internet needed. Adventures you saved on the website live there, not here (browsers keep each address separate). To bring one over, use 🔗 Share in the editor and open the link here, or Export there and Import here.
+            Phones join this computer directly, no internet needed. Adventures you saved on the website live there, not here (browsers keep each address separate). To bring one over, use 🔗 Share in
+            the editor and open the link here, or Export there and Import here.
           </p>
         </section>
       ) : (
@@ -214,7 +227,9 @@ export function Home() {
             </li>
             <li>Open the address it prints, Run as DM, Let players join. Phones scan the QR and connect straight to your computer.</li>
           </ol>
-          <p className="member-sub">Keep the terminal open while you play. If phones can’t load the page, your firewall may be blocking port 8080: <code>sudo ufw allow 8080</code>.</p>
+          <p className="member-sub">
+            Keep the terminal open while you play. If phones can’t load the page, your firewall may be blocking port 8080: <code>sudo ufw allow 8080</code>.
+          </p>
         </details>
       )}
       <p className="member-sub">

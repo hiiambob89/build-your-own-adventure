@@ -26,7 +26,11 @@ export function newRoomCode(rand: () => number = Math.random): string {
   for (let i = 0; i < 6; i++) s += CODE_ALPHABET[Math.floor(rand() * CODE_ALPHABET.length)]
   return s
 }
-export const normalizeCode = (c: string) => c.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
+export const normalizeCode = (c: string) =>
+  c
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 6)
 
 const randomId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
 
@@ -84,7 +88,10 @@ export function parseRelay(text: string): { ok: true; servers: TurnServer[] } | 
   try {
     // tolerate the JS form providers sometimes show: unquoted keys, single quotes, trailing commas, a leading "iceServers:"
     const js = t.replace(/^[^[{]*?(?=[[{])/, '').replace(/;\s*$/, '')
-    const json = js.replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":').replace(/'/g, '"').replace(/,\s*([}\]])/g, '$1')
+    const json = js
+      .replace(/([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:/g, '$1"$2":')
+      .replace(/'/g, '"')
+      .replace(/,\s*([}\]])/g, '$1')
     parsed = JSON.parse(json)
   } catch {
     return { ok: false, error: 'That doesn’t look like the ICE servers list. Copy the whole block, from [ to ].' }

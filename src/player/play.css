@@ -250,3 +250,10 @@ details.lore p { white-space: pre-wrap; margin: 6px 0 0; color: var(--muted); }
 .member { transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease; }
 .member:not(.acting):not(.dead):hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); transform: translateY(-1px); }
 .hint-line { margin: -4px 0 8px; font-style: italic; }
+.dm-section { border-top: 1px solid var(--border); padding-top: 8px; margin-top: 10px; }
+.dm-section > summary { cursor: pointer; list-style: none; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; user-select: none; }
+.dm-section > summary::-webkit-details-marker { display: none; }
+.dm-section > summary::before { content: '▸'; transition: transform 0.15s ease; display: inline-block; }
+.dm-section[open] > summary::before { transform: rotate(90deg); }
+.dm-section > summary:hover { color: var(--fg); }
+@media (max-width: 460px) { .join { margin: 16px 10px; } .combat-enemies { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .combatant.enemy { padding: 8px 10px; } }

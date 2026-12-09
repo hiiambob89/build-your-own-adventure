@@ -44,7 +44,11 @@ export function JoinScreen() {
       <div className="join card">
         <h2>Join a game</h2>
         {c.status === 'kicked' && <p className="member-sub">{c.notice}</p>}
-        {c.error && <p className="member-sub" style={{ color: 'var(--danger)' }}>{c.error}</p>}
+        {c.error && (
+          <p className="member-sub" style={{ color: 'var(--danger)' }}>
+            {c.error}
+          </p>
+        )}
         <label className="field">
           <span>Room code (on the DM’s screen)</span>
           <input aria-label="Room code" value={code} onChange={(e) => setCode(normalizeCode(e.target.value))} placeholder="ABC234" autoCapitalize="characters" inputMode="text" />
@@ -63,7 +67,11 @@ export function JoinScreen() {
       <div className="join card">
         <h2>Connecting to room {c.code}…</h2>
         <p className="member-sub">{c.notice ?? 'Looking for the DM. Make sure they pressed “Let players join”.'}</p>
-        {c.error && <p className="member-sub" style={{ color: 'var(--danger)' }}>{c.error}</p>}
+        {c.error && (
+          <p className="member-sub" style={{ color: 'var(--danger)' }}>
+            {c.error}
+          </p>
+        )}
         <button className="btn small ghost" onClick={() => (forgetJoin(), c.leave())}>
           Cancel
         </button>
@@ -133,7 +141,9 @@ function Phone() {
       )}
       <PartyPanel view={myView} dispatch={act} disabled={false} />
       <ShopPanel view={myView} dispatch={act} disabled={false} />
-      {askingMe && <InputPrompt key={view.pendingInput?.resumeToken} view={view} dm={false} onAnswer={(ids) => act({ type: 'provideInput', resumeToken: run.pendingInput!.resumeToken, characterIds: ids })} />}
+      {askingMe && (
+        <InputPrompt key={view.pendingInput?.resumeToken} view={view} dm={false} onAnswer={(ids) => act({ type: 'provideInput', resumeToken: run.pendingInput!.resumeToken, characterIds: ids })} />
+      )}
       <div className="member-sub" style={{ textAlign: 'center', margin: '12px 0' }}>
         Room {c.code} · {c.name}{' '}
         <button className="btn small ghost" onClick={() => mine.forEach((id) => c.unclaim(id))}>

@@ -26,13 +26,19 @@
 }
 
 /* paper everywhere: warm base, faint fibres, darker edges */
-[data-theme='parchment'] body {
+[data-theme='parchment'] body { background: transparent; }
+/* a fixed layer instead of background-attachment: fixed (ignored by phone browsers, which left a seam when scrolling) */
+[data-theme='parchment'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
     radial-gradient(ellipse at center, transparent 55%, rgb(110 75 35 / 0.22) 100%),
     repeating-linear-gradient(17deg, rgb(120 90 50 / 0.025) 0 2px, transparent 2px 7px),
     repeating-linear-gradient(-23deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 9px),
     var(--bg);
-  background-attachment: fixed;
 }
 [data-theme='parchment'] #root { background: transparent; }
 [data-theme='parchment'] h1,

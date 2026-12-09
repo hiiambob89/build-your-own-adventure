@@ -119,8 +119,7 @@ export const useClient = create<ClientState>((set, get) => {
         else if (m.t === 'state') {
           const stillWaiting = m.d.lobby.proposals.some((p) => p.clientId === get().clientId)
           set({ run: m.d.run, lobby: m.d.lobby, notice: !stillWaiting && get().notice?.startsWith('Sent to the DM') ? undefined : get().notice })
-        }
-        else if (m.t === 'result') set({ notice: m.d.status === 'proposed' ? 'Sent to the DM for approval…' : m.d.status === 'rejected' ? m.d.reason : undefined })
+        } else if (m.t === 'result') set({ notice: m.d.status === 'proposed' ? 'Sent to the DM for approval…' : m.d.status === 'rejected' ? m.d.reason : undefined })
         else if (m.t === 'whisper') set({ whispers: [...get().whispers, m.d].slice(-100), unread: get().unread + 1 })
         else if (m.t === 'kicked') {
           set({ status: 'kicked', notice: m.d.reason })
@@ -150,6 +149,9 @@ export const useClient = create<ClientState>((set, get) => {
     },
     markRead: () => set({ unread: 0 }),
     createCharacter: (c) => send({ t: 'create', d: c }),
-    mine: () => Object.entries(get().lobby?.claims ?? {}).filter(([, c]) => c === get().clientId).map(([ch]) => ch),
+    mine: () =>
+      Object.entries(get().lobby?.claims ?? {})
+        .filter(([, c]) => c === get().clientId)
+        .map(([ch]) => ch),
   }
 })
