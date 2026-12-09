@@ -136,8 +136,9 @@ export function DisplayView() {
           <div className="d-choices">
             {[...view.actions, ...view.explore]
               .filter((v) => !v.hiddenFromPlayers)
-              .map((v) => (
+              .map((v, i) => (
                 <div key={v.choice.id} className={`d-choice${v.enabled ? '' : ' locked'}`}>
+                  <span className="d-num">{i + 1}</span>
                   {v.choice.label}
                   {v.odds && data.showOdds ? ` (${v.odds.chance}%)` : ''}
                   {!v.enabled && v.lockedReason && v.lockedReason !== 'Locked' ? ` — ${v.lockedReason}` : ''}
@@ -171,11 +172,16 @@ export function DisplayView() {
       {view.party.length > 0 && (
         <div className="d-party">
           {view.party.map((c) => (
-            <span key={c.id} className={`d-member${c.dead ? ' dead' : ''}`}>
+            <span key={c.id} className={`d-member${c.dead ? ' dead' : ''}${c.acting ? ' acting' : ''}`}>
               {c.acting ? '▶ ' : ''}
               {c.name}
               {c.hp ? ` ${c.hp.current}/${c.hp.max}` : ''}
-              {c.tags.length ? ` · ${c.tags.map((t) => t.name).join(', ')}` : ''}
+              {c.hp && (
+                <span className="d-minihp" aria-hidden="true">
+                  <span style={{ width: `${Math.max(0, c.hp.current / c.hp.max) * 100}%` }} className={c.hp.current <= c.hp.max / 3 ? 'low' : ''} />
+                </span>
+              )}
+              {c.tags.length > 0 && <span className="d-member-tags">{c.tags.map((t) => t.name).join(', ')}</span>}
             </span>
           ))}
         </div>

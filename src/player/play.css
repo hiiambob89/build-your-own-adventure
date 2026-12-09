@@ -276,3 +276,11 @@ details.lore p { white-space: pre-wrap; margin: 6px 0 0; color: var(--muted); }
 .d-foe .hp-pop { font-size: 2em; text-shadow: 0 2px 8px #000; }
 @keyframes hp-pop { 0% { opacity: 0; transform: translateY(6px) scale(0.8); } 15% { opacity: 1; transform: translateY(0) scale(1.15); } 30% { transform: scale(1); } 100% { opacity: 0; transform: translateY(-22px); } }
 @media (prefers-reduced-motion: reduce) { .fx-hit, .fx-heal { animation: none; } .hp-pop { animation-duration: 1.6s; } }
+.d-num { display: inline-flex; align-items: center; justify-content: center; min-width: 1.5em; height: 1.5em; margin-right: 0.5em; border-radius: 50%; background: rgb(255 255 255 / 0.12); font-size: 0.8em; font-weight: 700; vertical-align: 0.1em; }
+.d-choice.locked .d-num { opacity: 0.5; }
+.d-minihp { display: block; height: 4px; margin-top: 3px; border-radius: 2px; background: rgb(255 255 255 / 0.15); overflow: hidden; }
+.d-minihp > span { display: block; height: 100%; background: #5fbf6a; transition: width 0.45s ease; }
+.d-minihp > span.low { background: #e05a47; }
+.d-member { display: inline-block; vertical-align: top; }
+.d-member.acting { color: #f3d58a; }
+.d-member-tags { display: block; font-size: 0.8em; opacity: 0.75; }
