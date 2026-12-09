@@ -34,6 +34,25 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+  # every screen, every button (slow, so it runs alongside the build; a red X here means something crashed)
+  walk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e:walk
+        env:
+          CI: 'true'
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: walk-problems
+          path: test-results/walk
   deploy:
     needs: build
     runs-on: ubuntu-latest

@@ -171,3 +171,5 @@
 .welcome-head { display: flex; justify-content: space-between; align-items: center; }
 .welcome-steps { margin: 4px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; line-height: 1.5; }
 .welcome-steps li .btn { margin-left: 8px; vertical-align: middle; }
+.crash { margin-top: 40px; }
+.crash-msg { white-space: pre-wrap; font-size: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; max-height: 160px; overflow: auto; }

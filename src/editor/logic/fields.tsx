@@ -4,7 +4,21 @@
 import { useState } from 'react'
 import { z } from 'zod'
 import { testEffects } from '../../engine/sandbox'
-import { ChanceSchema, ConditionSchema, EffectSchema, ModifierSchema, newId, TriggerSchema, TRIGGER_EVENTS, type Adventure, type Chance, type Condition, type Effect, type Modifier, type Trigger } from '../../schema'
+import {
+  ChanceSchema,
+  ConditionSchema,
+  EffectSchema,
+  ModifierSchema,
+  newId,
+  TriggerSchema,
+  TRIGGER_EVENTS,
+  type Adventure,
+  type Chance,
+  type Condition,
+  type Effect,
+  type Modifier,
+  type Trigger,
+} from '../../schema'
 import { ChanceEditor, ModifierList } from './AmountChance'
 import { LogicContext, Num, Sel, Txt, WithJson, type LogicCtx } from './common'
 import { ConditionEditor, defaultCondition } from './ConditionEditor'
@@ -55,7 +69,21 @@ function TestButton({ adventure, effects, nodeId }: { adventure: Adventure; effe
   )
 }
 
-export function EffectsField({ title, value, onChange, ctx, nodeId, defaultOpen }: { title: string; value: Effect[] | undefined; onChange: (v: Effect[] | undefined) => void; ctx: Ctx; nodeId?: string; defaultOpen?: boolean }) {
+export function EffectsField({
+  title,
+  value,
+  onChange,
+  ctx,
+  nodeId,
+  defaultOpen,
+}: {
+  title: string
+  value: Effect[] | undefined
+  onChange: (v: Effect[] | undefined) => void
+  ctx: Ctx
+  nodeId?: string
+  defaultOpen?: boolean
+}) {
   return (
     <LogicContext.Provider value={{ ...ctx, bindings: ctx.bindings ?? [] }}>
       <WithJson title={`${title}${value?.length ? ` (${value.length})` : ''}`} value={value} schema={Effects} onChange={onChange} defaultOpen={defaultOpen ?? !!value?.length}>
@@ -66,7 +94,19 @@ export function EffectsField({ title, value, onChange, ctx, nodeId, defaultOpen 
   )
 }
 
-export function ConditionField({ title, value, onChange, ctx, addLabel = '+ Add a requirement' }: { title: string; value: Condition | undefined; onChange: (v: Condition | undefined) => void; ctx: Ctx; addLabel?: string }) {
+export function ConditionField({
+  title,
+  value,
+  onChange,
+  ctx,
+  addLabel = '+ Add a requirement',
+}: {
+  title: string
+  value: Condition | undefined
+  onChange: (v: Condition | undefined) => void
+  ctx: Ctx
+  addLabel?: string
+}) {
   return (
     <LogicContext.Provider value={{ ...ctx, bindings: ctx.bindings ?? [] }}>
       <WithJson title={title} value={value} schema={ConditionSchema} onChange={onChange} defaultOpen={!!value}>
@@ -119,13 +159,13 @@ const EVENT_LABELS: Record<(typeof TRIGGER_EVENTS)[number], string> = {
   gameStart: 'when the adventure starts',
 }
 
-export function TriggersField({ title, value, onChange, ctx }: { title: string; value: Trigger[] | undefined; onChange: (v: Trigger[] | undefined) => void; ctx: Ctx }) {
+export function TriggersField({ title, value, onChange, ctx, open }: { title: string; value: Trigger[] | undefined; onChange: (v: Trigger[] | undefined) => void; ctx: Ctx; open?: boolean }) {
   const list = value ?? []
   const set = (i: number, t: Trigger) => onChange(list.map((x, k) => (k === i ? t : x)))
   const c = { ...ctx, bindings: ctx.bindings ?? [] }
   return (
     <LogicContext.Provider value={c}>
-      <WithJson title={`${title}${list.length ? ` (${list.length})` : ''}`} value={value} schema={Triggers} onChange={onChange} defaultOpen={!!list.length}>
+      <WithJson title={`${title}${list.length ? ` (${list.length})` : ''}`} value={value} schema={Triggers} onChange={onChange} defaultOpen={open || !!list.length}>
         {list.map((t, i) => (
           <div key={t.id} className="subcard">
             <div className="inline">

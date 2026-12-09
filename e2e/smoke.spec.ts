@@ -244,7 +244,10 @@ test('phones: DM hosts, a phone joins, claims a character, proposes a choice, DM
   await expect(phone.getByText(/Waiting for the DM/)).toBeVisible()
   await phone.screenshot({ path: 'test-results/phone.png' })
   await dm.screenshot({ path: 'test-results/dm-proposal.png' })
-  await dm.getByLabel('Proposals').getByRole('button', { name: /Approve/ }).click()
+  await dm
+    .getByLabel('Proposals')
+    .getByRole('button', { name: /Approve/ })
+    .click()
   await expect(phone.getByRole('heading', { name: /River road/ })).toBeVisible()
   await expect(dm.getByRole('heading', { name: /River road/ })).toBeVisible()
   await dm.screenshot({ path: 'test-results/dm-hosting.png' })
@@ -399,7 +402,10 @@ test('phones: a mini-game pops up on the phone of the player who made the choice
   await phone.getByRole('button', { name: /Bruno/ }).click()
   await expect(phone.getByRole('heading', { name: 'The Midway' })).toBeVisible()
   await phone.getByRole('button', { name: 'Try the Sphinx Ticket Booth' }).click()
-  await dm.getByLabel('Proposals').getByRole('button', { name: /Approve/ }).click()
+  await dm
+    .getByLabel('Proposals')
+    .getByRole('button', { name: /Approve/ })
+    .click()
   // Bruno chose it, so Bruno's phone gets the riddle; the DM gets a "playing on their phone" card
   const game = phone.getByLabel('Mini-game')
   await expect(game).toContainText('The more you take')
@@ -432,4 +438,35 @@ test('relay can be pasted while hosting; restarting keeps the room code', async 
   await expect(page.getByRole('button', { name: 'Restart hosting with this relay' })).toHaveCount(0)
   expect(await page.evaluate(() => localStorage.length)).toBeGreaterThan(0)
   expect(errors).toEqual([])
+})
+
+test('a tab left open across a deploy: the editor file is gone, New adventure reloads and still opens the editor', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.clear())
+  let failed = 0
+  // the first request for the editor's code file 404s, like a renamed file after a deploy
+  await page.route(/\/assets\/EditorView-[^/]+\.js$/, (route) => (failed++ === 0 ? route.fulfill({ status: 404, body: 'gone' }) : route.continue()))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'New adventure' }).click()
+  await expect(page.locator('nav[aria-label="Library"]')).toBeVisible({ timeout: 10000 })
+  expect(failed).toBeGreaterThan(1)
+  await expect(page.locator('.crash')).toHaveCount(0)
+})
+
+test('any crash shows a recovery screen instead of a blank page', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => {
+    localStorage.clear()
+    // junk where the saved-adventure list and an adventure should be
+    localStorage.setItem('cyoa:v1:adventures', '{"bad": true}')
+    localStorage.setItem('cyoa:v1:adventure:x', '{"nodes": 5}')
+    localStorage.setItem('cyoa:v1:prefs', '"nope"')
+  })
+  await page.goto('/#/')
+  await page.waitForTimeout(500)
+  expect((await page.locator('#root').innerText()).trim().length).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'New adventure' }).click()
+  await page.waitForTimeout(800)
+  const text = (await page.locator('#root').innerText()).trim()
+  expect(text.length).toBeGreaterThan(0)
 })

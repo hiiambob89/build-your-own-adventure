@@ -340,7 +340,7 @@ function GlobalRules({ adventure }: { adventure: Adventure }) {
       <p className="hint" style={{ fontSize: 12, color: 'var(--muted)' }}>
         {TABS.triggers.help}
       </p>
-      <TriggersField title="Rules" value={adventure.triggers} onChange={(v) => update((a) => ({ ...a, triggers: v }), 'global-triggers')} ctx={{ adventure }} />
+      <TriggersField title="Rules" open value={adventure.triggers} onChange={(v) => update((a) => ({ ...a, triggers: v }), 'global-triggers')} ctx={{ adventure }} />
     </div>
   )
 }

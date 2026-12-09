@@ -16,9 +16,19 @@ import { DisplayView } from './player/display/DisplayView'
 import { PlayScreen } from './player/PlayScreen'
 import { usePlayer } from './player/store'
 import { getPrefs, setPrefs } from './storage'
+import { ErrorBoundary, isStaleChunkError, reloadForUpdate } from './app/ErrorBoundary'
 
 // the editor (React Flow, forms) is the heaviest part; players and phones never download it
-const EditorView = lazy(() => import('./editor/EditorView').then((m) => ({ default: m.EditorView })))
+const EditorView = lazy(() =>
+  import('./editor/EditorView').then(
+    (m) => ({ default: m.EditorView }),
+    (e) => {
+      // a tab opened before a deploy asks for an editor file that no longer exists: reload to get the new one
+      if (isStaleChunkError(e) && reloadForUpdate()) return new Promise<never>(() => {})
+      throw e
+    },
+  ),
+)
 
 type Route = 'home' | 'play' | 'dm' | 'display' | 'editor' | 'join' | 'shared'
 
@@ -46,7 +56,12 @@ export default function App() {
     if (route !== 'display') document.title = title ? `${title} — Adventure Builder` : 'Adventure Builder'
   }, [route, title])
 
-  if (route === 'display') return <DisplayView />
+  if (route === 'display')
+    return (
+      <ErrorBoundary where="display">
+        <DisplayView />
+      </ErrorBoundary>
+    )
   const link = (r: Route, label: string, href: string) => (
     <a href={href} className={route === r ? 'active' : undefined}>
       {label}
@@ -68,17 +83,23 @@ export default function App() {
         {title && route !== 'join' && <span className="member-sub">{title}</span>}
         <ThemeToggle />
       </header>
-      {storageError && <div className="error" style={{ padding: '6px 18px' }}>{storageError}</div>}
-      {route === 'home' && <Home />}
-      {route === 'play' && <PlayScreen dm={false} />}
-      {route === 'dm' && <PlayScreen dm={true} />}
-      {route === 'editor' && (
-        <Suspense fallback={<div className="join card">Loading the editor…</div>}>
-          <EditorView />
-        </Suspense>
+      {storageError && (
+        <div className="error" style={{ padding: '6px 18px' }}>
+          {storageError}
+        </div>
       )}
-      {route === 'join' && <JoinScreen />}
-      {route === 'shared' && <SharedLink />}
+      <ErrorBoundary key={route} where={route}>
+        {route === 'home' && <Home />}
+        {route === 'play' && <PlayScreen dm={false} />}
+        {route === 'dm' && <PlayScreen dm={true} />}
+        {route === 'editor' && (
+          <Suspense fallback={<div className="join card">Loading the editor…</div>}>
+            <EditorView />
+          </Suspense>
+        )}
+        {route === 'join' && <JoinScreen />}
+        {route === 'shared' && <SharedLink />}
+      </ErrorBoundary>
     </div>
   )
 }
