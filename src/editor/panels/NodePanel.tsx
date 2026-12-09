@@ -7,7 +7,6 @@ import { ConditionField, EffectsField, TriggersField } from '../logic/fields'
 import { choiceKindOf, poolOfNode } from '../util'
 import { useEditor } from '../store'
 
-
 export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adventure; node: StoryNode; onPlayFromHere: (nodeId: string) => void }) {
   const { updateNode, addChoice, select, moveChoice, deleteNodes, setNodeFolder } = useEditor()
   const folders = adventure.editor?.folders ?? []
@@ -61,7 +60,11 @@ export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adve
       />
       <ImageButton onInsert={(md) => set({ text: node.text + md })} />
       {!enc && node.type !== 'ending' && (
-        <CheckField label="🏰 This scene is a dungeon entrance (generated floors)" value={!!node.dungeon} onChange={(on) => set({ dungeon: on ? (node.dungeon ?? defaultDungeonConfig(adventure)) : undefined })} />
+        <CheckField
+          label="🏰 This scene is a dungeon entrance (generated floors)"
+          value={!!node.dungeon}
+          onChange={(on) => set({ dungeon: on ? (node.dungeon ?? defaultDungeonConfig(adventure)) : undefined })}
+        />
       )}
       {node.dungeon && <DungeonPanel adventure={adventure} node={node} onChange={(dungeon) => set({ dungeon }, `dungeon:${node.id}`)} />}
 
@@ -125,32 +128,49 @@ export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adve
         </div>
       </Section>
 
-      {nodeTags.length > 0 && (
-        <Section title="Scene tags">
-          {nodeTags.map((t) => (
-            <CheckField
-              key={t.id}
-              label={t.name}
-              value={hasTag(t.id)}
-              onChange={(on) => set({ tags: on ? [...node.tags, { tagId: t.id }] : node.tags.filter((x) => x.tagId !== t.id) })}
+      {(nodeTags.length > 0 || folders.length > 0 || (adventure.shops ?? []).length > 0) && (
+        <Section
+          title="Details"
+          collapsible
+          defaultOpen={!!(node.tags.length || node.shopId || inFolder)}
+          badge={[node.tags.length && `${node.tags.length} tag${node.tags.length === 1 ? '' : 's'}`, node.shopId && 'shop', inFolder && inFolder.name].filter(Boolean).join(' · ') || undefined}
+        >
+          {nodeTags.length > 0 && (
+            <>
+              {nodeTags.map((t) => (
+                <CheckField key={t.id} label={t.name} value={hasTag(t.id)} onChange={(on) => set({ tags: on ? [...node.tags, { tagId: t.id }] : node.tags.filter((x) => x.tagId !== t.id) })} />
+              ))}
+            </>
+          )}
+
+          {folders.length > 0 && (
+            <SelectField
+              label="Folder"
+              value={inFolder?.id ?? ''}
+              options={[{ value: '', label: '(none)' }, ...folders.map((f) => ({ value: f.id, label: f.name }))]}
+              onChange={(v) => setNodeFolder(node.id, v || undefined)}
             />
-          ))}
+          )}
+          {(adventure.shops ?? []).length > 0 && (
+            <SelectField
+              label="Shop here"
+              value={node.shopId}
+              options={[{ value: '', label: '(none)' }, ...(adventure.shops ?? []).map((s) => ({ value: s.id, label: s.name }))]}
+              onChange={(v) => set({ shopId: v })}
+            />
+          )}
         </Section>
       )}
 
-      {folders.length > 0 && (
-        <SelectField label="Folder" value={inFolder?.id ?? ''} options={[{ value: '', label: '(none)' }, ...folders.map((f) => ({ value: f.id, label: f.name }))]} onChange={(v) => setNodeFolder(node.id, v || undefined)} />
-      )}
-      {(adventure.shops ?? []).length > 0 && (
-        <SelectField
-          label="Shop here"
-          value={node.shopId}
-          options={[{ value: '', label: '(none)' }, ...(adventure.shops ?? []).map((s) => ({ value: s.id, label: s.name }))]}
-          onChange={(v) => set({ shopId: v })}
-        />
-      )}
-
-      <Section title="Logic">
+      <Section
+        title="Logic"
+        collapsible
+        defaultOpen
+        badge={
+          [node.onEnter?.length && `${node.onEnter.length} on enter`, node.triggers?.length && `${node.triggers.length} trigger${node.triggers.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ') ||
+          undefined
+        }
+      >
         <EffectsField title="On enter (with the first slide)" value={node.onEnter} onChange={(v) => set({ onEnter: v })} ctx={ctx} nodeId={node.id} />
         <TriggersField title="Triggers while the party is here" value={node.triggers} onChange={(v) => set({ triggers: v })} ctx={ctx} />
       </Section>
@@ -159,6 +179,11 @@ export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adve
         <button className="btn small primary" onClick={() => onPlayFromHere(node.id)}>
           ▶ Play from here
         </button>
+        {!enc && (
+          <button className="btn small" title="Ctrl+D" onClick={() => useEditor.getState().duplicateNode(node.id)}>
+            ⧉ Duplicate
+          </button>
+        )}
         {!enc && (
           <button
             className="btn small danger"

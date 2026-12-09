@@ -61,8 +61,8 @@ export function PartyPanel(props: Props) {
   if (!view.party.length) return null
   const active = view.groups.find((g) => g.active)?.id
   return (
-    <section className="card" aria-label="Party">
-      <h3>Party</h3>
+    <section className={`card${view.combat ? ' party-compact' : ''}`} aria-label="Party">
+      <h3>Party{view.combat ? ' · in a fight' : ''}</h3>
       {view.party.filter((c) => !c.dead).length > 1 && <div className="member-sub hint-line">Tap a character to choose who acts next.</div>}
       {view.purse && view.purse.length > 0 && <div className="member-sub">Purse: {view.purse.map((m) => m.label).join(', ')}</div>}
       <div className="party">

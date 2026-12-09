@@ -101,7 +101,13 @@ function defaultEffect(t: EType, firsts: { item: string; tag: string; stat: stri
     case 'if':
       return { type: 'if', when: defaultCondition('hasItem'), then: [], else: [] }
     case 'random':
-      return { type: 'random', options: [{ weight: 50, label: 'A', effects: [] }, { weight: 50, label: 'B', effects: [] }] }
+      return {
+        type: 'random',
+        options: [
+          { weight: 50, label: 'A', effects: [] },
+          { weight: 50, label: 'B', effects: [] },
+        ],
+      }
     case 'roll':
       return { type: 'roll', label: 'Check', chance: { base: 50 }, success: [], failure: [] }
     case 'bind':
@@ -245,16 +251,26 @@ const CATS_HINT = 'Categories let items/tags react, e.g. curse, fire, poison'
 /** Form for one block. */
 export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e: Effect) => void }) {
   const set = (patch: Partial<Effect>) => onChange({ ...e, ...patch } as Effect)
-  const asField = (
-    <Txt
-      label="Remember as"
-      value={e.as}
-      placeholder="(optional name, e.g. victim)"
-      onChange={(v) => set({ as: v.trim() ? v.trim().replace(/\s+/g, '-') : undefined })}
-    />
-  )
+  const asField = <Txt label="Remember as" value={e.as} placeholder="(optional name, e.g. victim)" onChange={(v) => set({ as: v.trim() ? v.trim().replace(/\s+/g, '-') : undefined })} />
   const cats = (
-    <Txt label="Categories" value={(e.categories ?? []).join(', ')} placeholder={CATS_HINT} onChange={(v) => set({ categories: v.split(',').map((s) => s.trim()).filter(Boolean).length ? v.split(',').map((s) => s.trim()).filter(Boolean) : undefined })} />
+    <Txt
+      label="Categories"
+      value={(e.categories ?? []).join(', ')}
+      placeholder={CATS_HINT}
+      onChange={(v) =>
+        set({
+          categories: v
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean).length
+            ? v
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean)
+            : undefined,
+        })
+      }
+    />
   )
   switch (e.type) {
     case 'giveItem':
@@ -311,7 +327,11 @@ export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e
         <>
           <Pick kind="stat" label="Stat" value={e.statId} onChange={(statId) => set({ statId })} />
           <TargetPicker value={e.target} onChange={(target) => set({ target })} />
-          {e.type === 'modifyStat' ? <AmountEditor label="Add" value={e.add} onChange={(add) => set({ add })} noHp /> : <AmountEditor label="Set to" value={e.value} onChange={(value) => set({ value })} noHp />}
+          {e.type === 'modifyStat' ? (
+            <AmountEditor label="Add" value={e.add} onChange={(add) => set({ add })} noHp />
+          ) : (
+            <AmountEditor label="Set to" value={e.value} onChange={(value) => set({ value })} noHp />
+          )}
           {asField}
         </>
       )
@@ -370,7 +390,15 @@ export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e
       return (
         <>
           <Pick kind="node" label="Scene" value={e.nodeId} onChange={(nodeId) => set({ nodeId })} />
-          <Sel label="Who moves" value={e.group ?? 'active'} options={[{ value: 'active', label: 'this group' }, { value: 'all', label: 'every group' }]} onChange={(group) => set({ group: group === 'active' ? undefined : group })} />
+          <Sel
+            label="Who moves"
+            value={e.group ?? 'active'}
+            options={[
+              { value: 'active', label: 'this group' },
+              { value: 'all', label: 'every group' },
+            ]}
+            onChange={(group) => set({ group: group === 'active' ? undefined : group })}
+          />
           <div className="hint">Happens after the rest of this logic finishes.</div>
         </>
       )
@@ -392,7 +420,15 @@ export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e
     case 'placeThing':
       return (
         <>
-          <Sel label="Put" value={e.kind} options={[{ value: 'item', label: 'an item' }, { value: 'lore', label: 'a lore note' }]} onChange={(kind) => set({ kind, thingId: '' })} />
+          <Sel
+            label="Put"
+            value={e.kind}
+            options={[
+              { value: 'item', label: 'an item' },
+              { value: 'lore', label: 'a lore note' },
+            ]}
+            onChange={(kind) => set({ kind, thingId: '' })}
+          />
           <Pick kind={e.kind === 'item' ? 'item' : 'lore'} value={e.thingId} onChange={(thingId) => set({ thingId })} />
           <Pick kind="node" label="In room" value={e.nodeId} allowEmpty="(random from list)" onChange={(v) => set({ nodeId: v || undefined })} />
           <Txt label="Label players see" value={e.label} placeholder="e.g. A glint in the mud" onChange={(v) => set({ label: v || undefined })} />
@@ -452,6 +488,12 @@ export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e
         <>
           <Txt label="Name" value={e.label} placeholder="e.g. Dodge the trap" onChange={(label) => set({ label: label || undefined })} />
           <ChanceEditor value={e.chance} onChange={(chance) => set({ chance })} />
+          <div className="inline">
+            <span>Say</span>
+            <Txt value={e.words?.[0]} placeholder="success" onChange={(w) => set({ words: w || e.words?.[1] ? [w || 'success', e.words?.[1] ?? 'failure'] : undefined })} />
+            <span>/</span>
+            <Txt value={e.words?.[1]} placeholder="failure" onChange={(w) => set({ words: w || e.words?.[0] ? [e.words?.[0] ?? 'success', w || 'failure'] : undefined })} />
+          </div>
           <div className="branch-label">✓ On success</div>
           <div className="branch">
             <EffectListEditor value={e.success} onChange={(success) => set({ success: success ?? [] })} />

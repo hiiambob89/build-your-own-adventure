@@ -2,7 +2,9 @@
  * Amount (fixed / range / % of HP / stat × / formula) and Chance (base % + modifiers + limits) editors.
  */
 import type { Amount, Chance, Modifier } from '../../schema'
-import { FormulaInput, Num, Pick, Sel, Txt } from './common'
+import { useContext } from 'react'
+import { describeCondition, describeTarget, type NameLookup } from '../../engine/conditions'
+import { FormulaInput, LogicContext, Num, Pick, Sel, Txt, namesFor } from './common'
 import { ConditionEditor, defaultCondition } from './ConditionEditor'
 import { TargetPicker } from './TargetPicker'
 
@@ -44,7 +46,14 @@ export function AmountEditor({ value, onChange, label = 'Amount', noHp }: { valu
         <>
           <Num value={value.value} onChange={(v) => onChange({ ...value, value: v })} />
           <span>% of</span>
-          <Sel value={value.of} options={[{ value: 'currentHp', label: 'current HP' }, { value: 'maxHp', label: 'max HP' }]} onChange={(of) => onChange({ ...value, of })} />
+          <Sel
+            value={value.of}
+            options={[
+              { value: 'currentHp', label: 'current HP' },
+              { value: 'maxHp', label: 'max HP' },
+            ]}
+            onChange={(of) => onChange({ ...value, of })}
+          />
         </>
       )}
       {typeof value === 'object' && 'type' in value && value.type === 'stat' && (
@@ -60,13 +69,31 @@ export function AmountEditor({ value, onChange, label = 'Amount', noHp }: { valu
   )
 }
 
+/** "+8% for each Strength point above 3 (the acting character)" */
+export function describeModifier(m: Modifier, names: NameLookup, unit = '%'): string {
+  const sign = (n: number) => (n >= 0 ? `+${n}` : `${n}`)
+  if (m.type === 'perStatPoint') {
+    const agg = m.aggregate && m.aggregate !== 'max' ? ` (${m.aggregate === 'sum' ? 'added up' : m.aggregate === 'avg' ? 'averaged' : 'lowest'})` : ''
+    return `${sign(m.perPoint)}${unit} for each ${m.statId ? names('stat', m.statId) : '(pick a stat)'} point${m.above ? ` above ${m.above}` : ''}, ${describeTarget(m.target, names)}${agg}`
+  }
+  if (m.type === 'ifCondition') return `${sign(m.add)}${unit} if ${describeCondition(m.when, names)}`
+  if (m.type === 'formula') return `${unit === '%' ? 'add' : 'plus'} ${m.formula || '…'}${unit}`
+  return ''
+}
+
 export function ModifierList({ value, onChange, unit = '%' }: { value: Modifier[] | undefined; onChange: (m: Modifier[] | undefined) => void; unit?: string }) {
   const list = value ?? []
+  const lctx = useContext(LogicContext)
+  const names: NameLookup = lctx ? namesFor(lctx.adventure) : (_k, id) => id
   const set = (i: number, m: Modifier) => onChange(list.map((x, k) => (k === i ? m : x)))
   return (
     <div className="mods">
       {list.map((m, i) => (
         <div key={i} className="subcond">
+          <div className="mod-summary">
+            {m.label ? `${m.label}: ` : ''}
+            {describeModifier(m, names, unit)}
+          </div>
           <div className="inline">
             <Sel
               value={m.type}

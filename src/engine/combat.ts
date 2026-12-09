@@ -187,7 +187,7 @@ function actionFrames(ctx: EngineContext, userId: string, targets: string[], abi
       fx = onHit
     } else {
       const chance = roll === 'custom' && ability?.chance ? ability.chance : { base: hitChance(ctx, userId, t, ability?.stat ?? atk?.stat) }
-      fx = [{ type: 'roll', label, chance, success: onHit, failure: onMiss }]
+      fx = [{ type: 'roll', label, chance, success: onHit, failure: onMiss, words: ability && !hostile ? ['it works', 'it fails'] : ['hit', 'miss'] }]
     }
     frames.push({ ...base, effects: fx, bindings: { target: [t] } })
   }

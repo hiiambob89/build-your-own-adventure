@@ -257,3 +257,22 @@ details.lore p { white-space: pre-wrap; margin: 6px 0 0; color: var(--muted); }
 .dm-section[open] > summary::before { transform: rotate(90deg); }
 .dm-section > summary:hover { color: var(--fg); }
 @media (max-width: 460px) { .join { margin: 16px 10px; } .combat-enemies { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .combatant.enemy { padding: 8px 10px; } }
+/* during a fight the hero cards in the fight panel carry the detail; keep the party panel short */
+.party-compact .member .stats, .party-compact .member .enemies, .party-compact .member .items, .party-compact .hint-line { display: none; }
+.party-compact .member { padding: 6px 10px; }
+
+/* fight effects */
+.combatant, .d-foe { position: relative; transition: opacity 0.4s ease, filter 0.4s ease; }
+.combatant.dead, .d-foe.dead { filter: grayscale(1); }
+.hpbar > div, .d-hp > div { transition: width 0.45s cubic-bezier(0.3, 0.9, 0.4, 1); }
+.fx-hit { animation: fx-shake 0.35s ease, fx-red 0.6s ease; }
+.fx-heal { animation: fx-green 0.7s ease; }
+@keyframes fx-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+@keyframes fx-red { 0% { box-shadow: 0 0 0 0 rgb(220 40 30 / 0); } 20% { box-shadow: 0 0 0 4px rgb(220 40 30 / 0.55); } 100% { box-shadow: 0 0 0 0 rgb(220 40 30 / 0); } }
+@keyframes fx-green { 0% { box-shadow: 0 0 0 0 rgb(40 170 70 / 0); } 25% { box-shadow: 0 0 0 4px rgb(40 170 70 / 0.5); } 100% { box-shadow: 0 0 0 0 rgb(40 170 70 / 0); } }
+.hp-pop { position: absolute; right: 12px; top: 4px; font-weight: 800; font-size: 1.35em; pointer-events: none; animation: hp-pop 1.1s ease-out forwards; text-shadow: 0 1px 0 rgb(255 255 255 / 0.6), 0 2px 6px rgb(0 0 0 / 0.25); z-index: 2; }
+.hp-pop.hit { color: #c62828; }
+.hp-pop.heal { color: #2e7d32; }
+.d-foe .hp-pop { font-size: 2em; text-shadow: 0 2px 8px #000; }
+@keyframes hp-pop { 0% { opacity: 0; transform: translateY(6px) scale(0.8); } 15% { opacity: 1; transform: translateY(0) scale(1.15); } 30% { transform: scale(1); } 100% { opacity: 0; transform: translateY(-22px); } }
+@media (prefers-reduced-motion: reduce) { .fx-hit, .fx-heal { animation: none; } .hp-pop { animation-duration: 1.6s; } }

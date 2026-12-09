@@ -2,8 +2,19 @@
 import { useState } from 'react'
 import type { CombatantView, CombatView, HeroCombatView } from '../../engine'
 import type { Action } from '../../schema'
+import { fxClass, useHpFx, type HpFx } from './useHpFx'
 
 type Pending = { heroId: string; act: 'attack' | 'ability' | 'spare'; abilityId?: string; side: 'enemy' | 'ally'; label: string }
+
+function Pop({ f }: { f?: HpFx }) {
+  if (!f) return null
+  return (
+    <span key={f.key} className={`hp-pop ${f.delta < 0 ? 'hit' : 'heal'}`} aria-hidden="true">
+      {f.delta > 0 ? '+' : ''}
+      {f.delta}
+    </span>
+  )
+}
 
 function Hp({ c }: { c: CombatantView }) {
   if (!c.hp) return null
@@ -36,6 +47,7 @@ function Tags({ c }: { c: CombatantView }) {
 
 export function CombatPanel({ combat, dm, showOdds, disabled, dispatch }: { combat: CombatView; dm: boolean; showOdds: boolean; disabled: boolean; dispatch: (a: Action) => void }) {
   const [pending, setPending] = useState<Pending>()
+  const fx = useHpFx([...combat.enemies, ...combat.heroes])
   const livingEnemies = combat.enemies.filter((e) => !e.dead && !e.spared)
   const actable = livingEnemies.filter((e) => e.acts.length)
   const mercyFight = combat.enemies.some((e) => e.acts.length)
@@ -66,7 +78,8 @@ export function CombatPanel({ combat, dm, showOdds, disabled, dispatch }: { comb
         {combat.enemies.map((e) => {
           const canSpare = !e.dead && !e.spared && e.mercy >= e.spareAt
           return (
-            <div key={e.id} className={`combatant enemy${e.dead ? ' dead' : ''}${e.spared ? ' spared' : ''}${canSpare ? ' spareable' : ''}`}>
+            <div key={e.id} className={`combatant enemy${e.dead ? ' dead' : ''}${e.spared ? ' spared' : ''}${canSpare ? ' spareable' : ''}${fxClass(fx[e.id])}`}>
+              <Pop f={fx[e.id]} />
               <div className="member-head">
                 <strong>{e.name}</strong>
                 {e.dead && <span className="member-sub">defeated</span>}
@@ -111,7 +124,8 @@ export function CombatPanel({ combat, dm, showOdds, disabled, dispatch }: { comb
         {combat.heroes.map((h) => {
           const ready = !h.dead && !h.acted && combat.phase === 'heroes'
           return (
-            <div key={h.id} className={`combatant hero${h.dead ? ' dead' : ''}${ready ? ' ready' : ''}`}>
+            <div key={h.id} className={`combatant hero${h.dead ? ' dead' : ''}${ready ? ' ready' : ''}${fxClass(fx[h.id])}`}>
+              <Pop f={fx[h.id]} />
               <div className="member-head">
                 <strong>{h.name}</strong>
                 <span className="member-sub">{h.dead ? 'down' : h.defending ? '🛡 defending' : h.acted ? '✓ done' : 'ready'}</span>

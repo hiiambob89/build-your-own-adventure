@@ -531,7 +531,7 @@ export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): 
       return pushAfter(ctx, frame, [childFrame(frame, e.options[i]?.effects ?? [])])
     }
     case 'roll': {
-      const ok = rollChance(ctx, e.chance, scope, e.label ?? 'Roll')
+      const ok = rollChance(ctx, e.chance, scope, e.label ?? 'Roll', e.words)
       return pushAfter(ctx, frame, [childFrame(frame, ok ? e.success : (e.failure ?? []))])
     }
     case 'minigame':

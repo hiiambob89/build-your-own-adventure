@@ -231,7 +231,7 @@ export type Effect = EffectBase &
       }
     | { type: 'if'; when: Condition; then: Effect[]; else?: Effect[] }
     | { type: 'random'; options: WeightedEffects[] }
-    | { type: 'roll'; chance: Chance; success: Effect[]; failure?: Effect[]; label?: string }
+    | { type: 'roll'; chance: Chance; success: Effect[]; failure?: Effect[]; label?: string; words?: [string, string] } // words: say these instead of success/failure
     | { type: 'minigame'; game: MinigameSpec; player?: Target; label?: string; success: Effect[]; failure?: Effect[] }
     | { type: 'gotoNode'; nodeId: string; group?: 'active' | 'all' } // applied after the chain finishes; last one wins
     | { type: 'triggerEncounter'; poolId?: string; entryId?: string }
@@ -532,6 +532,7 @@ export const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
       success: z.array(EffectSchema),
       failure: z.array(EffectSchema).optional(),
       label: optStr,
+      words: z.tuple([z.string(), z.string()]).optional(),
     }),
     z.object({ ...effectBase, type: z.literal('minigame'), game: MinigameSpecSchema, player: TargetSchema.optional(), label: optStr, success: z.array(EffectSchema), failure: z.array(EffectSchema).optional() }),
     z.object({ ...effectBase, type: z.literal('gotoNode'), nodeId: Id, group: z.enum(['active', 'all']).optional() }),

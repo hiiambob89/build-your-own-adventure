@@ -4,6 +4,8 @@
  */
 import { RichText } from '../components/RichText'
 import { DungeonMap } from '../components/DungeonMap'
+import { fxClass, useHpFx } from '../components/useHpFx'
+import type { CombatView } from '../../engine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Adventure, LogEntry, RunState } from '../../schema'
 import { AUTOSAVE_SLOT, getAdventure, getPrefs, readSave } from '../../storage'
@@ -100,74 +102,70 @@ export function DisplayView() {
     <div className={`display${idle ? ' idle' : ''}`}>
       {chrome}
       <div className="d-scene" key={view.node.id}>
-      <h1>{view.node.title}</h1>
-      {view.slides.map((s, i) => (
-        <RichText key={i} text={s} className={`d-slide${i < view.slides.length - 1 ? ' prev' : ''}`} />
-      ))}
-      {view.moreBeats && <div className="d-more">…</div>}
-      {view.combat ? (
-        <div className="d-fight">
-          <div className="d-fight-round">⚔ Round {view.combat.round}</div>
-          <div className="d-foes">
-            {view.combat.enemies.map((e) => (
-              <div key={e.id} className={`d-foe${e.dead ? ' dead' : ''}`}>
-                <div className="d-foe-name">{e.name}</div>
-                {e.hp && (
-                  <div className="d-hp">
-                    <div style={{ width: `${Math.max(0, e.hp.current / e.hp.max) * 100}%` }} />
-                  </div>
-                )}
-                {e.tags.length > 0 && <div className="d-foe-tags">{e.tags.map((t) => t.name).join(' · ')}</div>}
+        <h1>{view.node.title}</h1>
+        {view.slides.map((s, i) => (
+          <RichText key={i} text={s} className={`d-slide${i < view.slides.length - 1 ? ' prev' : ''}`} />
+        ))}
+        {view.moreBeats && <div className="d-more">…</div>}
+        {view.combat ? (
+          <div className="d-fight">
+            <div className="d-fight-round">⚔ Round {view.combat.round}</div>
+            <TvFoes enemies={view.combat.enemies} />
+          </div>
+        ) : (
+          view.enemies.length > 0 && <div>{view.enemies.map((e) => `${e.count}× ${e.name}`).join(' · ')}</div>
+        )}
+        {lines.length > 0 && (
+          <ul className="d-recent">
+            {lines.map((l, i) => (
+              <li key={i}>{l.text}</li>
+            ))}
+          </ul>
+        )}
+        {p && (
+          <div className="d-prompt">
+            {p.prompt} — {p.candidates.map((id) => p.candidateNames[id]).join(', ')}
+          </div>
+        )}
+        {view.minigame && (
+          <div className="d-prompt">
+            🎮 {view.minigame.playerName}: {view.minigame.prompt}
+          </div>
+        )}
+        {!view.moreBeats && !p && !view.minigame && (
+          <div className="d-choices">
+            {[...view.actions, ...view.explore]
+              .filter((v) => !v.hiddenFromPlayers)
+              .map((v) => (
+                <div key={v.choice.id} className={`d-choice${v.enabled ? '' : ' locked'}`}>
+                  {v.choice.label}
+                  {v.odds && data.showOdds ? ` (${v.odds.chance}%)` : ''}
+                  {!v.enabled && v.lockedReason && v.lockedReason !== 'Locked' ? ` — ${v.lockedReason}` : ''}
+                </div>
+              ))}
+            {view.placements.map((pl) => (
+              <div key={pl.placementId} className="d-choice">
+                {pl.label}
               </div>
             ))}
           </div>
-        </div>
-      ) : (
-        view.enemies.length > 0 && <div>{view.enemies.map((e) => `${e.count}× ${e.name}`).join(' · ')}</div>
-      )}
-      {lines.length > 0 && (
-        <ul className="d-recent">
-          {lines.map((l, i) => (
-            <li key={i}>{l.text}</li>
-          ))}
-        </ul>
-      )}
-      {p && (
-        <div className="d-prompt">
-          {p.prompt} — {p.candidates.map((id) => p.candidateNames[id]).join(', ')}
-        </div>
-      )}
-      {view.minigame && <div className="d-prompt">🎮 {view.minigame.playerName}: {view.minigame.prompt}</div>}
-      {!view.moreBeats && !p && !view.minigame && (
-        <div className="d-choices">
-          {[...view.actions, ...view.explore].filter((v) => !v.hiddenFromPlayers).map((v) => (
-            <div key={v.choice.id} className={`d-choice${v.enabled ? '' : ' locked'}`}>
-              {v.choice.label}
-              {v.odds && data.showOdds ? ` (${v.odds.chance}%)` : ''}
-              {!v.enabled && v.lockedReason && v.lockedReason !== 'Locked' ? ` — ${v.lockedReason}` : ''}
+        )}
+        {view.shop && !p && (
+          <div className="d-shop">
+            <div className="d-shop-title">🪙 {view.shop.shop.name}</div>
+            <div className="d-shop-items">
+              {view.shop.items
+                .filter((i) => i.price)
+                .map((i) => (
+                  <span key={i.itemId} className={i.remaining === 0 ? 'sold' : ''}>
+                    {i.name} <b>{view.fmtMoney(i.price)}</b>
+                    {i.remaining === 0 ? ' (sold out)' : ''}
+                  </span>
+                ))}
             </div>
-          ))}
-          {view.placements.map((pl) => (
-            <div key={pl.placementId} className="d-choice">
-              {pl.label}
-            </div>
-          ))}
-        </div>
-      )}
-      {view.shop && !p && (
-        <div className="d-shop">
-          <div className="d-shop-title">🪙 {view.shop.shop.name}</div>
-          <div className="d-shop-items">
-            {view.shop.items.filter((i) => i.price).map((i) => (
-              <span key={i.itemId} className={i.remaining === 0 ? 'sold' : ''}>
-                {i.name} <b>{view.fmtMoney(i.price)}</b>
-                {i.remaining === 0 ? ' (sold out)' : ''}
-              </span>
-            ))}
+            {view.purse && <div className="d-purse">Purse: {view.purse.map((m) => m.label).join(' · ')}</div>}
           </div>
-          {view.purse && <div className="d-purse">Purse: {view.purse.map((m) => m.label).join(' · ')}</div>}
-        </div>
-      )}
+        )}
       </div>
       {view.dungeonMap && <DungeonMap map={view.dungeonMap} size={44} className="d-map" />}
       {view.party.length > 0 && (
@@ -257,4 +255,32 @@ function useIdleCursor() {
     return () => (window.removeEventListener('mousemove', wake), clearTimeout(t))
   }, [])
   return idle
+}
+
+function TvFoes({ enemies }: { enemies: CombatView['enemies'] }) {
+  const fx = useHpFx(enemies)
+  return (
+    <div className="d-foes">
+      {enemies.map((e) => (
+        <div key={e.id} className={`d-foe${e.dead ? ' dead' : ''}${e.spared ? ' spared' : ''}${fxClass(fx[e.id])}`}>
+          {fx[e.id] && (
+            <span key={fx[e.id].key} className={`hp-pop ${fx[e.id].delta < 0 ? 'hit' : 'heal'}`} aria-hidden="true">
+              {fx[e.id].delta > 0 ? '+' : ''}
+              {fx[e.id].delta}
+            </span>
+          )}
+          <div className="d-foe-name">
+            {e.name}
+            {e.spared ? ' 🕊' : ''}
+          </div>
+          {e.hp && (
+            <div className="d-hp">
+              <div style={{ width: `${Math.max(0, e.hp.current / e.hp.max) * 100}%` }} />
+            </div>
+          )}
+          {e.tags.length > 0 && <div className="d-foe-tags">{e.tags.map((t) => t.name).join(' · ')}</div>}
+        </div>
+      ))}
+    </div>
+  )
 }
