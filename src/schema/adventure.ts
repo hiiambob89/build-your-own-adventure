@@ -6,6 +6,7 @@ import {
   AbilityDef,
   CampaignSettings,
   CharacterDef,
+  CalcDef,
   CurrencyDef,
   ShopDef,
   ClassDef,
@@ -63,6 +64,7 @@ export const Adventure = z.object({
   triggers: z.array(TriggerSchema).optional(), // global rules, always active
   lore: z.array(LoreEntry).optional(),
   currencies: z.array(CurrencyDef).optional(),
+  calcs: z.array(CalcDef).optional(), // reusable named formulas (calc.<id>)
   shops: z.array(ShopDef).optional(),
   abilities: z.array(AbilityDef).optional(), // combat abilities
   scatter: z.array(ScatterRule).optional(),

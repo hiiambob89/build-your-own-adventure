@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { findUsages, type RefKind } from '../../engine'
 import {
   AbilityDef,
+  CalcDef,
   CharacterDef,
   ClassDef,
   CurrencyDef,
@@ -29,7 +30,7 @@ import { FORMS } from './LibraryForms'
 import { EnemyGroupsEditor, FightEditor } from './FightEditor'
 import { useEditor, type LibraryTab } from '../store'
 
-type Key = 'stats' | 'tags' | 'classes' | 'characters' | 'abilities' | 'items' | 'enemies' | 'lore' | 'currencies' | 'shops' | 'scatter' | 'triggers'
+type Key = 'stats' | 'tags' | 'classes' | 'characters' | 'abilities' | 'items' | 'enemies' | 'lore' | 'currencies' | 'calcs' | 'shops' | 'scatter' | 'triggers'
 interface TabDef {
   key: Key
   label: string
@@ -119,6 +120,13 @@ export const TABS: Record<Exclude<LibraryTab, 'pools'>, TabDef> = {
     ref: 'shop',
     template: () => ({ id: newId(), name: 'New shop', stock: [], buybackRate: 0.5 }),
     help: 'Put a shop on a scene with "Shop here". Prices default to item value.',
+  },
+  calcs: {
+    key: 'calcs',
+    label: 'Calculations',
+    schema: CalcDef,
+    template: () => ({ id: 'power', name: 'Party power', formula: 'party.sum(STR) + party.count' }),
+    help: 'Named formulas you can reuse anywhere as calc.<id>, so a rule lives in one place. They can build on each other.',
   },
   scatter: {
     key: 'scatter',

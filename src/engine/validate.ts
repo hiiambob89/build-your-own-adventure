@@ -36,6 +36,7 @@ export type ProblemCode =
   | 'noPrice'
   | 'unusedPool'
   | 'duplicateId'
+  | 'calcLoop'
 
 export interface Problem {
   severity: 'error' | 'warning'
@@ -221,6 +222,7 @@ export function validateAdventure(adv: Adventure): Problem[] {
   adv.stats.forEach((s) => idCheck('stat', s.id))
   ;(adv.abilities ?? []).forEach((a) => idCheck('ability', a.id))
   adv.enemies.forEach((e) => idCheck('enemy', e.id))
+  ;(adv.calcs ?? []).forEach((c) => idCheck('calculation', c.id))
 
   // ---- inline images (data URLs) make storage and share links heavy
   const imageBytes = (JSON.stringify(adv).match(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g) ?? []).reduce((n, s) => n + s.length, 0)
@@ -348,6 +350,7 @@ export function validateAdventure(adv: Adventure): Problem[] {
     enemies: [...known.enemy],
     currencies: [...known.currency],
     nodes: [...known.node],
+    calcs: (adv.calcs ?? []).map((c) => c.id),
     bindings: [...c.bindings],
   })
 
@@ -450,5 +453,27 @@ export function validateAdventure(adv: Adventure): Problem[] {
   }
 
   const rank = (p: Problem) => (p.severity === 'error' ? 0 : 1)
+  // ---- calculations: each formula checks out, and none uses itself (directly or through others)
+  const calcs = adv.calcs ?? []
+  for (const calc of calcs)
+    for (const p of checkFormula(calc.formula, { ...formulaNames({ bindings: new Set(['self', 'target']) } as unknown as WalkCtx), bindings: ['self', 'target'] }))
+      push({ severity: 'error', code: 'badFormula', message: `Calculation "${calc.name}": formula "${calc.formula}": ${p.message} (at ${p.pos}).` })
+  const uses = new Map(calcs.map((c) => [c.id, [...c.formula.matchAll(/calc\.([A-Za-z0-9_-]+)/g)].map((m) => m[1])]))
+  const reported = new Set<string>()
+  const visit = (id: string, path: string[]): void => {
+    if (path.includes(id)) {
+      const loop = [...path.slice(path.indexOf(id)), id]
+      const key = [...new Set(loop)].sort().join()
+      if (!reported.has(key)) {
+        reported.add(key)
+        const names = loop.map((x) => calcs.find((c) => c.id === x)?.name ?? x)
+        push({ severity: 'error', code: 'calcLoop', message: `Calculations use each other in a circle: ${names.join(' → ')}.` })
+      }
+      return
+    }
+    for (const next of uses.get(id) ?? []) if (uses.has(next)) visit(next, [...path, id])
+  }
+  calcs.forEach((c) => visit(c.id, []))
+
   return problems.sort((a, b) => rank(a) - rank(b) || (a.nodeId ? title(a.nodeId) : '').localeCompare(b.nodeId ? title(b.nodeId) : ''))
 }

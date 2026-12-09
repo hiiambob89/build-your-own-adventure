@@ -375,7 +375,7 @@
      "label": "Enter the Big Top",
      "enabledIf": {
       "type": "formula",
-      "formula": "party.money.tickets >= 3"
+      "formula": "calc.tickets >= 3"
      },
      "lockedText": "The usher wants 3 tickets.",
      "resolution": {
@@ -808,5 +808,13 @@
   }
  ],
  "shops": [],
- "abilities": []
+ "abilities": [],
+ "calcs": [
+  {
+   "id": "tickets",
+   "name": "Tickets won",
+   "formula": "party.money.tickets",
+   "description": "How many booth tickets the party has."
+  }
+ ]
 }

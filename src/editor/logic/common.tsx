@@ -232,6 +232,7 @@ export function FormulaInput({ value, onChange, label }: { value: string; onChan
         items: a.items.map((i) => i.id),
         enemies: a.enemies.map((e) => e.id),
         currencies: (a.currencies ?? []).map((c) => c.id),
+        calcs: (a.calcs ?? []).map((c) => c.id),
         nodes: [...a.nodes.map((n) => n.id), ...a.pools.flatMap((p) => p.entries.map((e) => e.node.id))],
         bindings: ['self', 'target', ...(ctx?.bindings ?? [])],
       })
@@ -258,7 +259,7 @@ export function FormulaInput({ value, onChange, label }: { value: string; onChan
           <div>
             <b>Numbers from the game:</b> <code>acting.STR</code> <code>acting.hp</code> <code>self.maxHp</code> <code>game.alarm</code> (game tag value) <code>node.flooded</code>{' '}
             <code>party.count</code> <code>party.alive</code> <code>party.money.gold</code> <code>party.sum(STR)</code> <code>actors.max(DEX)</code> <code>encounter.enemies.wolf</code>{' '}
-            <code>visits.start</code> (times a scene was entered) <code>turns</code> (choices taken)
+            <code>visits.start</code> (times a scene was entered) <code>turns</code> (choices taken) <code>calc.power</code> (a Calculation from the library)
           </div>
           <div>
             <b>Math:</b> <code>+ - * / %</code> <code>min(a,b)</code> <code>max</code> <code>clamp(x,lo,hi)</code> <code>floor</code> <code>round</code> <code>rand(1,6)</code>

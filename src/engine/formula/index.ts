@@ -19,6 +19,7 @@
  * FUNCTIONS: min max floor ceil round abs clamp(x,lo,hi) rand(a,b)
  * AGGREGATES: <root>.sum(STAT) / .avg / .max / .min for root actors | group | party
  * WORDS: `and` `or` `not` work like && || !.
+ * CALCS: calc.<id> is another named formula (Adventure.calcs), evaluated in the same scope.
  * VARIABLES: resolved by FormulaEnv (see env.ts). Also visits.<sceneId> (times entered) and turns (choices taken).
  */
 
@@ -336,6 +337,7 @@ export interface KnownNames {
   bindings: string[]
   currencies?: string[]
   nodes?: string[]
+  calcs?: string[]
 }
 
 const CHAR_ROOTS = ['initiator', 'acting', 'self', 'source']
@@ -415,6 +417,11 @@ export function checkFormula(src: string, known: KnownNames): { pos: number; mes
             return
           }
           if (!['count', 'alive'].includes(field ?? '')) problems.push({ pos: a.pos, message: `Use ${root}.count or ${root}.alive` })
+          return
+        }
+        if (root === 'calc') {
+          if (!field || a.parts.length !== 2) problems.push({ pos: a.pos, message: 'Use calc.<calculation id>' })
+          else if (known.calcs && !known.calcs.includes(field)) problems.push({ pos: a.pos, message: `Unknown calculation "${field}"` })
           return
         }
         if (root === 'turns' && a.parts.length === 1) return

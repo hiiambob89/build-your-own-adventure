@@ -52,10 +52,19 @@ function membersOf(ctx: EngineContext, root: string, aliveOnly: boolean): string
   return aliveOnly ? ids.filter((id) => !isDead(ctx, id)) : ids
 }
 
-export function makeEnv(ctx: EngineContext, scope: Scope, extras: { amount?: number } = {}): FormulaEnv {
-  return {
+export function makeEnv(ctx: EngineContext, scope: Scope, extras: { amount?: number } = {}, calcStack: string[] = []): FormulaEnv {
+  const env: FormulaEnv = {
     variable(parts) {
       const [root, field, ...rest] = parts
+      if (root === 'calc') {
+        const calc = field ? ctx.idx.adventure.calcs?.find((c) => c.id === field) : undefined
+        if (!calc) return undefined
+        if (calcStack.includes(calc.id) || calcStack.length >= 12) {
+          env.warn(`Calculation "${calc.name}" uses itself (${[...calcStack, calc.id].join(' → ')}); counted as 0.`)
+          return 0
+        }
+        return evaluateFormula(calc.formula, makeEnv(ctx, scope, extras, [...calcStack, calc.id]))
+      }
       const cr = charRoot(ctx, scope, root)
       if (cr !== null) return charField(ctx, cr, field, rest)
       if (root === 'visits') return field ? (ctx.state.visits?.[field] ?? 0) : undefined
@@ -78,7 +87,9 @@ export function makeEnv(ctx: EngineContext, scope: Scope, extras: { amount?: num
       }
       if (root === 'party' && field === 'money' && rest[0]) {
         if (ctx.idx.adventure.settings.inventoryMode === 'shared') return ctx.state.sharedMoney?.[rest[0]] ?? 0
-        return Object.values(ctx.state.characters).filter((c) => !c.enemy).reduce((a, c) => a + (c.money?.[rest[0]] ?? 0), 0)
+        return Object.values(ctx.state.characters)
+          .filter((c) => !c.enemy)
+          .reduce((a, c) => a + (c.money?.[rest[0]] ?? 0), 0)
       }
       if ((root === 'group' || root === 'party') && field === 'alive') {
         if (root === 'group') return livingMembers(ctx, activeGroup(ctx).id).length
@@ -101,6 +112,7 @@ export function makeEnv(ctx: EngineContext, scope: Scope, extras: { amount?: num
       ctx.state.log.push({ seq: ctx.state.seq++, actionType: ctx.actionType, actor: ctx.actor, kind: 'warning', message })
     },
   }
+  return env
 }
 
 /** Evaluate a formula against the engine state. */

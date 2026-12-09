@@ -89,8 +89,19 @@ describe('condition editor', () => {
   it('switches type and builds an ALL group', () => {
     render(<Cond initial={{ type: 'always' }} />)
     fireEvent.change(screen.getByLabelText('Check'), { target: { value: 'all' } })
-    fireEvent.click(screen.getByRole('button', { name: '+ condition' }))
+    fireEvent.click(screen.getByRole('button', { name: '+ check' }))
     expect(latestCond).toMatchObject({ type: 'all', conditions: [{ type: 'hasItem' }] })
+  })
+  it('wraps a single check with + and… / + or… / NOT, and nests a group', () => {
+    const { unmount } = render(<Cond initial={{ type: 'formula', formula: 'turns > 3' }} />)
+    fireEvent.click(screen.getByRole('button', { name: '+ or…' }))
+    expect(latestCond).toMatchObject({ type: 'any', conditions: [{ type: 'formula' }, { type: 'hasItem' }] })
+    fireEvent.click(screen.getByRole('button', { name: /\+ group/ }))
+    expect(latestCond).toMatchObject({ type: 'any', conditions: [{}, {}, { type: 'all', conditions: [{ type: 'hasItem' }] }] })
+    unmount()
+    render(<Cond initial={{ type: 'formula', formula: 'turns > 3' }} />)
+    fireEvent.click(screen.getByRole('button', { name: 'NOT' }))
+    expect(latestCond).toMatchObject({ type: 'not', condition: { type: 'formula' } })
   })
 })
 

@@ -87,7 +87,10 @@ export function ConditionEditor({ value, onChange, selfHint }: { value: Conditio
   const ctx = useLogic()
   const inner = selfHint ? { ...ctx, hasSelf: true } : ctx
   const c = value
-  const tgt = 'target' in c ? <TargetPicker value={c.target} onChange={(target) => onChange({ ...c, target } as Condition)} holders={c.type === 'hasTag' || c.type === 'tagValue'} inCondition label="Who" /> : null
+  const tgt =
+    'target' in c ? (
+      <TargetPicker value={c.target} onChange={(target) => onChange({ ...c, target } as Condition)} holders={c.type === 'hasTag' || c.type === 'tagValue'} inCondition label="Who" />
+    ) : null
   return (
     <LogicContext.Provider value={inner}>
       <div className="cond">
@@ -122,7 +125,14 @@ export function ConditionEditor({ value, onChange, selfHint }: { value: Conditio
         {c.type === 'health' && (
           <div className="inline">
             <OpVal op={c.op} value={c.value} onOp={(op) => onChange({ ...c, op })} onValue={(v) => onChange({ ...c, value: v })} />
-            <Sel value={c.percent ? 'pct' : 'hp'} options={[{ value: 'pct', label: '% of max' }, { value: 'hp', label: 'HP' }]} onChange={(m) => onChange({ ...c, percent: m === 'pct' || undefined })} />
+            <Sel
+              value={c.percent ? 'pct' : 'hp'}
+              options={[
+                { value: 'pct', label: '% of max' },
+                { value: 'hp', label: 'HP' },
+              ]}
+              onChange={(m) => onChange({ ...c, percent: m === 'pct' || undefined })}
+            />
           </div>
         )}
         {c.type === 'isClass' && <Pick kind="class" value={c.classId} onChange={(classId) => onChange({ ...c, classId })} />}
@@ -138,7 +148,14 @@ export function ConditionEditor({ value, onChange, selfHint }: { value: Conditio
             <span>items tagged</span>
             <Pick kind="tag" value={c.tagId} onChange={(tagId) => onChange({ ...c, tagId })} filter={(t) => (t as { scopes?: string[] }).scopes?.includes('item') ?? true} />
             <OpVal op={c.op} value={c.value} onOp={(op) => onChange({ ...c, op })} onValue={(v) => onChange({ ...c, value: v })} />
-            <Sel value={c.mode ?? 'sum'} options={[{ value: 'sum', label: 'combined' }, { value: 'each', label: 'each' }]} onChange={(m) => onChange({ ...c, mode: m === 'each' ? 'each' : undefined })} />
+            <Sel
+              value={c.mode ?? 'sum'}
+              options={[
+                { value: 'sum', label: 'combined' },
+                { value: 'each', label: 'each' },
+              ]}
+              onChange={(m) => onChange({ ...c, mode: m === 'each' ? 'each' : undefined })}
+            />
           </div>
         )}
         {c.type === 'knowsLore' && <Pick kind="lore" value={c.loreId} onChange={(loreId) => onChange({ ...c, loreId })} />}
@@ -161,6 +178,25 @@ export function ConditionEditor({ value, onChange, selfHint }: { value: Conditio
           </div>
         )}
         {c.type === 'formula' && <FormulaInput value={c.formula} onChange={(formula) => onChange({ ...c, formula })} label="Formula" />}
+        {c.type !== 'all' && c.type !== 'any' && c.type !== 'always' && (
+          <div className="inline cond-combine">
+            <button className="btn small ghost" title="Also require another check" onClick={() => onChange({ type: 'all', conditions: [c, defaultCondition('hasItem')] })}>
+              + and…
+            </button>
+            <button className="btn small ghost" title="Or let another check pass instead" onClick={() => onChange({ type: 'any', conditions: [c, defaultCondition('hasItem')] })}>
+              + or…
+            </button>
+            {c.type === 'not' ? (
+              <button className="btn small ghost" title="Remove the NOT" onClick={() => onChange(c.condition)}>
+                remove NOT
+              </button>
+            ) : (
+              <button className="btn small ghost" title="Pass when this is false" onClick={() => onChange({ type: 'not', condition: c })}>
+                NOT
+              </button>
+            )}
+          </div>
+        )}
         {c.type === 'not' && (
           <div className="indent">
             <ConditionEditor value={c.condition} onChange={(condition) => onChange({ ...c, condition })} />
@@ -168,6 +204,22 @@ export function ConditionEditor({ value, onChange, selfHint }: { value: Conditio
         )}
         {(c.type === 'all' || c.type === 'any') && (
           <div className="indent">
+            <div className="inline cond-group-head">
+              <span>Pass when</span>
+              <Sel
+                value={c.type}
+                options={[
+                  { value: 'all', label: 'ALL are true' },
+                  { value: 'any', label: 'ANY is true' },
+                ]}
+                onChange={(t) => onChange({ type: t, conditions: c.conditions })}
+              />
+              {c.conditions.length === 1 && (
+                <button className="btn small ghost" title="Remove the group, keep the one check" onClick={() => onChange(c.conditions[0])}>
+                  Ungroup
+                </button>
+              )}
+            </div>
             {c.conditions.map((sub, i) => (
               <div key={i} className="subcond">
                 <div className="inline" style={{ justifyContent: 'space-between' }}>
@@ -179,9 +231,18 @@ export function ConditionEditor({ value, onChange, selfHint }: { value: Conditio
                 <ConditionEditor value={sub} onChange={(n) => onChange({ ...c, conditions: c.conditions.map((x, k) => (k === i ? n : x)) })} />
               </div>
             ))}
-            <button className="btn small" onClick={() => onChange({ ...c, conditions: [...c.conditions, defaultCondition('hasItem')] })}>
-              + condition
-            </button>
+            <div className="inline">
+              <button className="btn small" onClick={() => onChange({ ...c, conditions: [...c.conditions, defaultCondition('hasItem')] })}>
+                + check
+              </button>
+              <button
+                className="btn small ghost"
+                title="A group inside this group, e.g. A and (B or C)"
+                onClick={() => onChange({ ...c, conditions: [...c.conditions, { type: c.type === 'all' ? 'any' : 'all', conditions: [defaultCondition('hasItem')] }] })}
+              >
+                + group ({c.type === 'all' ? 'any of' : 'all of'})
+              </button>
+            </div>
           </div>
         )}
       </div>

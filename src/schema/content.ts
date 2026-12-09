@@ -99,6 +99,9 @@ export type CharacterDef = z.infer<typeof CharacterDef>
 
 /** A currency (gold, silver, favors…). */
 export const CurrencyDef = z.object({ id: Id, name: z.string(), symbol: optStr })
+/** A named, reusable formula. Other formulas use it as calc.<id> (it can use other calcs too). */
+export const CalcDef = z.object({ id: Id, name: z.string(), formula: z.string(), description: optStr })
+export type CalcDef = z.infer<typeof CalcDef>
 export type CurrencyDef = z.infer<typeof CurrencyDef>
 
 export const Price = z.object({ currencyId: Id, amount: z.number().int().min(0) })

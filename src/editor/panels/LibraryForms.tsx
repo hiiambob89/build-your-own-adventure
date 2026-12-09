@@ -16,6 +16,7 @@ import {
   type ClassDef,
   type CurrencyDef,
   type EffectType,
+  type CalcDef,
   type EnemyDef,
   type ItemDef,
   type ItemStack,
@@ -29,7 +30,7 @@ import {
   type TagScope,
 } from '../../schema'
 import { AmountEditor, ChanceEditor, ModifierList } from '../logic/AmountChance'
-import { LogicContext, Num, Pick, Sel, Txt, WithJson } from '../logic/common'
+import { FormulaInput, LogicContext, Num, Pick, Sel, Txt, WithJson } from '../logic/common'
 import { ConditionField, EffectsField, TriggersField } from '../logic/fields'
 import { TargetPicker } from '../logic/TargetPicker'
 import { EffectListEditor } from '../logic/EffectListEditor'
@@ -625,6 +626,19 @@ export function CurrencyForm({ value, onChange }: Props<CurrencyDef>) {
   )
 }
 
+export function CalcForm({ adventure, value, onChange }: Props<CalcDef>) {
+  return (
+    <LogicContext.Provider value={{ adventure, bindings: [], hasSelf: true }}>
+      <IdName value={value} onChange={onChange} idHint={`Use it in any formula as calc.${value.id}`} />
+      <FormulaInput label="Formula" value={value.formula} onChange={(formula) => onChange({ ...value, formula })} />
+      <Area label="Notes" value={value.description} placeholder="What it means, e.g. how scary the party looks" onChange={(d) => onChange({ ...value, description: d || undefined })} />
+      <p className="hint">
+        It’s worked out wherever it’s used, for whoever is acting there. Calculations can use other calculations (not themselves). Example: <code>acting.STR + acting.DEX * 2</code>, then a check chance of <code>40 + calc.{value.id}</code>.
+      </p>
+    </LogicContext.Provider>
+  )
+}
+
 export function ShopForm({ adventure, value, onChange }: Props<ShopDef>) {
   const ctx = { adventure }
   return (
@@ -732,6 +746,7 @@ export const FORMS: Record<string, (p: Props<any>) => ReactNode> = {
   enemies: EnemyForm,
   lore: LoreForm,
   currencies: CurrencyForm,
+  calcs: CalcForm,
   shops: ShopForm,
   scatter: ScatterForm,
 }
