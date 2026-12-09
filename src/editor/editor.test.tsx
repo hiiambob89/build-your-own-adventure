@@ -74,7 +74,7 @@ describe('ChoicePanel', () => {
     const nid = adv().nodes[0].id
     const cid = useEditor.getState().addChoice(nid)
     const r = render(<ChoicePanel adventure={adv()} node={adv().nodes[0]} choice={adv().nodes[0].choices[0]} />)
-    fireEvent.change(screen.getByLabelText('Result'), { target: { value: 'check' } })
+    fireEvent.click(screen.getByRole('radio', { name: /Roll a check/ }))
     r.rerender(<ChoicePanel adventure={adv()} node={adv().nodes[0]} choice={adv().nodes[0].choices[0]} />)
     fireEvent.change(screen.getByLabelText('Base chance %'), { target: { value: '65' } })
     const c = adv().nodes[0].choices.find((x) => x.id === cid)!

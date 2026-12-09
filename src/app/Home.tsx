@@ -53,6 +53,13 @@ export function Home() {
     }
     setPrefs({ lastAdventureId: adv.id })
   }
+  const [welcomed, setWelcomed] = useState(() => {
+    try {
+      return localStorage.getItem('cyoa:welcomed') === '1'
+    } catch {
+      return true
+    }
+  })
   const play = (adv: Adventure, dm: boolean) => {
     ensureSaved(adv)
     start(adv, { mode: dm ? 'dm' : 'normal' })
@@ -159,6 +166,41 @@ export function Home() {
   return (
     <div className="home">
       <h1>Adventure Builder</h1>
+      {saved.length === 0 && !welcomed && (
+        <section className="card welcome" aria-label="Start here">
+          <div className="welcome-head">
+            <h3>Start here</h3>
+            <button className="btn small ghost" onClick={() => (localStorage.setItem('cyoa:welcomed', '1'), setWelcomed(true))}>
+              Got it
+            </button>
+          </div>
+          <ol className="welcome-steps">
+            <li>
+              <b>Try one as the DM.</b> You read the scenes, the players decide, you can force rolls and undo.
+              <button
+                className="btn small primary"
+                onClick={() =>
+                  play(
+                    SAMPLES.find((x) => x.id === 'sample-funhouse')!,
+                    true,
+                  )
+                }
+              >
+                Run The Funhouse
+              </button>
+            </li>
+            <li>
+              <b>Build your own.</b> Scenes are cards on a map; choices are arrows. Double-click to add a scene.
+              <button className="btn small" onClick={() => edit(newFromStarter())}>
+                Start from the starter pack
+              </button>
+            </li>
+            <li>
+              <b>Bring phones in.</b> On the DM screen press <i>Let players join</i>; everyone scans the QR code and plays their own character.
+            </li>
+          </ol>
+        </section>
+      )}
       <section className="card">
         <h3>Your adventures</h3>
         {saved.length === 0 && <p className="member-sub">Nothing saved yet. Import an adventure file or start a sample below.</p>}

@@ -1,7 +1,7 @@
 import type { Adventure, Choice, Effect, Outcome, StoryNode, WeightedOutcome } from '../../schema'
 import { CheckField, NumberField, Section, SelectField, TargetSelect, TextField } from '../fields'
 import { ChanceField, ConditionField, EffectsField, ModifiersField } from '../logic/fields'
-import { useEditor } from '../store'
+import { findNodeAnywhere, useEditor } from '../store'
 import { poolOfNode } from '../util'
 
 /** Names bound with `as` in a chain (so outcome effects can target them). */
@@ -19,7 +19,23 @@ function boundNames(effects: Effect[] | undefined): string[] {
   return [...out]
 }
 
-function OutcomeEditor({ adventure, title, value, onChange, allowReturn, bindings = [], nodeId }: { adventure: Adventure; title: string; value: Outcome; onChange: (o: Outcome) => void; allowReturn: boolean; bindings?: string[]; nodeId?: string }) {
+function OutcomeEditor({
+  adventure,
+  title,
+  value,
+  onChange,
+  allowReturn,
+  bindings = [],
+  nodeId,
+}: {
+  adventure: Adventure
+  title: string
+  value: Outcome
+  onChange: (o: Outcome) => void
+  allowReturn: boolean
+  bindings?: string[]
+  nodeId?: string
+}) {
   return (
     <div className="subcard">
       <b>{title}</b>
@@ -39,6 +55,24 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
   const ctx = { adventure, inEncounter: allowReturn }
   const bindings = boundNames(choice.effects)
   const oProps = { adventure, allowReturn, bindings, nodeId: node.id }
+  const changeType = (t: 'goto' | 'check' | 'weighted') => {
+    if (t === r.type) return
+    const to = r.type === 'goto' ? r.to : r.type === 'check' ? r.success.to : r.outcomes[0].to
+    if (t === 'goto') set({ resolution: { type: 'goto', to } })
+    if (t === 'check') set({ resolution: { type: 'check', chance: { base: 50 }, success: { to }, failure: { to } } })
+    if (t === 'weighted')
+      set({
+        resolution: {
+          type: 'weighted',
+          outcomes: [
+            { to, weight: 50 },
+            { to, weight: 50 },
+          ],
+        },
+      })
+  }
+  const customized = !!(choice.kind || choice.once || choice.fromBeat !== undefined || choice.takenBy || choice.ghostAllowed || choice.showOdds)
+  const gated = !!(choice.visibleIf || choice.enabledIf || choice.actorFilter)
 
   return (
     <div>
@@ -49,23 +83,21 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
         </button>
       </div>
       <TextField label="Label" value={choice.label} onChange={(v) => set({ label: v })} />
+      <p className="choice-summary">{summarizeChoice(adventure, choice)}</p>
 
-      <SelectField
-        label="Result"
-        value={r.type}
-        options={[
-          { value: 'goto', label: 'Go to a scene' },
-          { value: 'check', label: 'Roll a check (success / failure)' },
-          { value: 'weighted', label: 'Random outcome (weighted)' },
-        ]}
-        onChange={(t) => {
-          if (!t || t === r.type) return
-          const to = r.type === 'goto' ? r.to : r.type === 'check' ? r.success.to : r.outcomes[0].to
-          if (t === 'goto') set({ resolution: { type: 'goto', to } })
-          if (t === 'check') set({ resolution: { type: 'check', chance: { base: 50 }, success: { to }, failure: { to } } })
-          if (t === 'weighted') set({ resolution: { type: 'weighted', outcomes: [{ to, weight: 50 }, { to, weight: 50 }] } })
-        }}
-      />
+      <div className="segmented" role="radiogroup" aria-label="Result">
+        {(
+          [
+            ['goto', '➜ Go to a scene'],
+            ['check', '🎲 Roll a check'],
+            ['weighted', '🔀 Random outcome'],
+          ] as const
+        ).map(([t, label]) => (
+          <button key={t} role="radio" aria-checked={r.type === t} className={r.type === t ? 'on' : ''} onClick={() => changeType(t)}>
+            {label}
+          </button>
+        ))}
+      </div>
       {r.type === 'goto' && <TargetSelect adventure={adventure} value={r.to} onChange={(to) => set({ resolution: { type: 'goto', to } })} allowReturn={allowReturn} />}
       {r.type === 'check' && (
         <>
@@ -101,7 +133,7 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
         </>
       )}
 
-      <Section title="Who and how">
+      <Section title="Who and how" collapsible defaultOpen={customized} badge={customized ? 'set' : undefined}>
         <SelectField
           label="Kind"
           value={choice.kind ?? ''}
@@ -144,7 +176,12 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
         />
       </Section>
 
-      <Section title="Requirements">
+      <Section
+        title="Requirements"
+        collapsible
+        defaultOpen={gated}
+        badge={[choice.visibleIf && 'visible if', choice.enabledIf && 'locked unless', choice.actorFilter && 'who'].filter(Boolean).join(' · ') || undefined}
+      >
         <ConditionField title="Visible only if" value={choice.visibleIf} onChange={(v) => set({ visibleIf: v })} ctx={ctx} addLabel="+ Only show this choice if…" />
         <ConditionField title="Requires (gate)" value={choice.enabledIf} onChange={(v) => set({ enabledIf: v })} ctx={ctx} addLabel="+ Add a requirement" />
         {choice.enabledIf && (
@@ -163,7 +200,13 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
             />
             <TextField label="Locked text" value={choice.lockedText ?? ''} onChange={(v) => set({ lockedText: v || undefined })} placeholder="Auto from the requirement" />
             {choice.gateDisplay === 'tryAndFail' && (
-              <OutcomeEditor {...oProps} bindings={[]} title="When they try and fail" value={choice.gateFailOutcome ?? { to: '$stay', text: "That didn't work." }} onChange={(o) => set({ gateFailOutcome: o })} />
+              <OutcomeEditor
+                {...oProps}
+                bindings={[]}
+                title="When they try and fail"
+                value={choice.gateFailOutcome ?? { to: '$stay', text: "That didn't work." }}
+                onChange={(o) => set({ gateFailOutcome: o })}
+              />
             )}
           </>
         )}
@@ -180,7 +223,9 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
               options={[{ value: '', label: '(none)' }, ...adventure.pools.map((p) => ({ value: p.id, label: p.name }))]}
               onChange={(v) => set({ encounterRoll: v ? { poolId: v, chance: choice.encounterRoll?.chance ?? { base: 30 } } : undefined })}
             />
-            {choice.encounterRoll && <ChanceField title="Encounter chance" value={choice.encounterRoll.chance} onChange={(chance) => set({ encounterRoll: { ...choice.encounterRoll!, chance } })} ctx={ctx} />}
+            {choice.encounterRoll && (
+              <ChanceField title="Encounter chance" value={choice.encounterRoll.chance} onChange={(chance) => set({ encounterRoll: { ...choice.encounterRoll!, chance } })} ctx={ctx} />
+            )}
           </>
         )}
       </Section>
@@ -192,4 +237,21 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
       </div>
     </div>
   )
+}
+
+const destName = (a: Adventure, to: string) => (to === '$stay' ? 'stay here' : to === '$return' ? 'back where they came from' : (findNodeAnywhere(a, to)?.title ?? '(missing scene)'))
+/** One plain sentence for the top of the panel: what taking this choice does. */
+function summarizeChoice(a: Adventure, c: Choice): string {
+  const r = c.resolution
+  const gate = c.enabledIf ? ' Locked unless its requirement is met.' : ''
+  const once = c.once ? ' Can be taken once.' : ''
+  const enc = c.encounterRoll ? ` Then ${typeof c.encounterRoll.chance.base === 'number' ? `${c.encounterRoll.chance.base}%` : 'a'} chance of a random encounter.` : ''
+  const fx = c.effects?.length ? ` Runs ${c.effects.length} effect${c.effects.length === 1 ? '' : 's'} first.` : ''
+  if (r.type === 'goto') return `Goes to ${destName(a, r.to)}.${fx}${gate}${once}${enc}`
+  if (r.type === 'check') {
+    const base = typeof r.chance.base === 'number' ? `${r.chance.base}%` : 'formula'
+    return `Rolls ${base}${r.chance.modifiers?.length ? ` (+${r.chance.modifiers.length} modifier${r.chance.modifiers.length === 1 ? '' : 's'})` : ''}: success → ${destName(a, r.success.to)}, failure → ${destName(a, r.failure.to)}.${fx}${gate}${once}${enc}`
+  }
+  const total = r.outcomes.reduce((n, o) => n + o.weight, 0) || 1
+  return `Random: ${r.outcomes.map((o) => `${Math.round((o.weight / total) * 100)}% ${o.label ?? destName(a, o.to)}`).join(', ')}.${fx}${gate}${once}${enc}`
 }
