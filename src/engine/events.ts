@@ -90,12 +90,7 @@ export function emit(ctx: EngineContext, event: TriggerEvent, opts: EmitOptions 
     }
     counts[firesKey] = (counts[firesKey] ?? 0) + 1
     if (f.trigger.effects.length === 0) continue
-    frames.push({
-      effects: f.trigger.effects,
-      index: 0,
-      bindings: {},
-      context: { selfId: f.selfId, sourceIds: ctx.state.currentActorIds, reactionDepth: depth + 1, label: f.label },
-    })
+    frames.push({ effects: f.trigger.effects, index: 0, bindings: {}, context: { selfId: f.selfId, sourceIds: ctx.state.currentActorIds, reactionDepth: depth + 1, label: f.label } })
   }
   for (let i = frames.length - 1; i >= 0; i--) ctx.state.execStack.push(frames[i])
   applyDecay(ctx, event)
@@ -114,7 +109,7 @@ function applyDecay(ctx: EngineContext, event: TriggerEvent): void {
       const who = h.scope === 'character' ? characterName(ctx, h.id) : 'The world'
       if (next <= 0 && def.decay!.removeAtZero) {
         removeTag(ctx, h, def.id)
-        log(ctx, { kind: 'effect', message: `${who} is no longer ${def.name}.` })
+        log(ctx, { kind: 'effect', message: `${who} is no longer ${def.name}.`, detail: h.scope === 'character' ? undefined : { dmOnly: true } })
       } else {
         setTag(ctx, h, def.id, next)
       }

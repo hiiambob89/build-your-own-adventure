@@ -66,9 +66,7 @@ export function startCombat(ctx: EngineContext, entryId: string, groupId: string
   if (!found || s.combat) return
   const { entry, spec } = found
   const counts =
-    s.activeEncounter?.entryId === entryId
-      ? s.activeEncounter.enemies
-      : (entry.enemies ?? []).map((g) => ({ enemyId: g.enemyId, count: typeof g.count === 'number' ? g.count : g.count.min }))
+    s.activeEncounter?.entryId === entryId ? s.activeEncounter.enemies : (entry.enemies ?? []).map((g) => ({ enemyId: g.enemyId, count: typeof g.count === 'number' ? g.count : g.count.min }))
   const group = s.groups.find((g) => g.id === groupId)
   const heroIds = (group?.characterIds ?? []).filter((id) => !isDead(ctx, id))
   const enemyIds: string[] = []
@@ -101,7 +99,7 @@ export function startCombat(ctx: EngineContext, entryId: string, groupId: string
   if (spec.enemiesFirst) {
     log(ctx, { kind: 'system', message: 'Ambush! The enemies strike first.' })
     queueEnemyPhase(ctx)
-  } else log(ctx, { kind: 'system', message: 'Round 1.' })
+  } else log(ctx, { kind: 'system', message: 'Round 1.', detail: { dmOnly: true } })
 }
 
 // ---------------------------------------------------------------------------
@@ -140,7 +138,7 @@ export function basicAttack(ctx: EngineContext, id: string): { damage: Amount; s
     const it = ctx.idx.items.get(itemId)
     if (!qty || !it?.damage) continue
     const avg = typeof it.damage === 'number' ? it.damage : 'min' in it.damage && 'max' in it.damage ? (it.damage.min + it.damage.max) / 2 : 1
-    if (avg > bestAvg) (bestAvg = avg), (best = { damage: it.damage, stat: it.attackStat ?? set.attackStat, with: it.name })
+    if (avg > bestAvg) ((bestAvg = avg), (best = { damage: it.damage, stat: it.attackStat ?? set.attackStat, with: it.name }))
   }
   return best ?? { damage: set.unarmed, stat: set.attackStat }
 }
@@ -276,7 +274,8 @@ export function combatAct(ctx: EngineContext, a: CombatActInput, useItem: (charI
       cb.mercy = mercy
       log(ctx, { kind: 'effect', message: `${who} · ${option.name} → ${name(ctx, t)}${option.text ? `: ${option.text}` : ''}` })
       if (!wasReady && mercy[t] >= spareAt(ctx, t)) log(ctx, { kind: 'effect', message: `${name(ctx, t)} doesn’t want to fight anymore. (SPARE)` })
-      if (option.effects?.length) queue(ctx, [{ effects: option.effects, index: 0, bindings: { target: [t] }, context: { reactionDepth: 0, selfId: a.actorId, sourceIds: [a.actorId], label: `ACT: ${option.name}` } }])
+      if (option.effects?.length)
+        queue(ctx, [{ effects: option.effects, index: 0, bindings: { target: [t] }, context: { reactionDepth: 0, selfId: a.actorId, sourceIds: [a.actorId], label: `ACT: ${option.name}` } }])
       break
     }
     case 'spare': {
@@ -341,8 +340,7 @@ export function enemyTurn(ctx: EngineContext, enemyId: string, frame: ExecFrame)
   let targets: string[]
   if (ability) {
     const friends = livingEnemies(ctx)
-    targets =
-      ability.target === 'enemy' ? [pickOne(heroes)] : ability.target === 'ally' ? [pickOne(friends)] : resolveTargets(ctx, enemyId, ability.target, undefined)
+    targets = ability.target === 'enemy' ? [pickOne(heroes)] : ability.target === 'ally' ? [pickOne(friends)] : resolveTargets(ctx, enemyId, ability.target, undefined)
     s.combat.uses[`${enemyId}:${ability.id}`] = (s.combat.uses[`${enemyId}:${ability.id}`] ?? 0) + 1
   } else targets = [pickOne(heroes)]
   const style = combatSpecOf(ctx, s.combat.entryId)?.spec.style
@@ -376,7 +374,7 @@ export function endRound(ctx: EngineContext, frame: ExecFrame): Step {
   cb.defending = []
   // statuses tick once per round
   emit(ctx, 'afterChoice', { depth: frame.context.reactionDepth })
-  if (livingEnemies(ctx).length && livingHeroes(ctx).length) log(ctx, { kind: 'system', message: `Round ${cb.round}.` })
+  if (livingEnemies(ctx).length && livingHeroes(ctx).length) log(ctx, { kind: 'system', message: `Round ${cb.round}.`, detail: { dmOnly: true } })
   return 'pushed'
 }
 
@@ -388,15 +386,15 @@ export function endRound(ctx: EngineContext, frame: ExecFrame): Step {
 export function checkCombat(ctx: EngineContext): boolean {
   const cb = ctx.state.combat
   if (!cb) return false
-  if (!ctx.state.groups.some((g) => g.id === cb.groupId)) return cleanup(ctx), false // the fighting group merged away
+  if (!ctx.state.groups.some((g) => g.id === cb.groupId)) return (cleanup(ctx), false) // the fighting group merged away
   if (!livingEnemies(ctx).length) {
     const spec = combatSpecOf(ctx, cb.entryId)?.spec
     const allSpared = cb.enemyIds.length > 0 && cb.enemyIds.every((id) => cb.spared?.includes(id))
-    return endCombat(ctx, allSpared && spec?.pacifist ? 'pacifist' : 'victory'), true
+    return (endCombat(ctx, allSpared && spec?.pacifist ? 'pacifist' : 'victory'), true)
   }
   if (!livingHeroes(ctx).length) {
     const spec = combatSpecOf(ctx, cb.entryId)?.spec
-    if (spec?.defeat) return endCombat(ctx, 'defeat'), true
+    if (spec?.defeat) return (endCombat(ctx, 'defeat'), true)
     cleanup(ctx) // no defeat outcome: normal death / game-over rules
     return false
   }
@@ -538,6 +536,12 @@ export function getCombatView(adventure: Adventure, state: RunState): CombatView
   const spec = combatSpecOf(ctx, cb.entryId)?.spec
   const enemies = cb.enemyIds
     .filter((id) => scratch.characters[id])
-    .map((id): EnemyCombatView => ({ ...base(id), mercy: mercyOf(ctx, id), spareAt: spareAt(ctx, id), spared: !!cb.spared?.includes(id), acts: (enemyDef(ctx, id)?.acts ?? []).map((x) => ({ id: x.id, name: x.name })) }))
+    .map((id): EnemyCombatView => ({
+      ...base(id),
+      mercy: mercyOf(ctx, id),
+      spareAt: spareAt(ctx, id),
+      spared: !!cb.spared?.includes(id),
+      acts: (enemyDef(ctx, id)?.acts ?? []).map((x) => ({ id: x.id, name: x.name })),
+    }))
   return { round: cb.round, phase: cb.phase, heroes, enemies, canFlee: !!spec?.flee, style: spec?.style ?? 'classic' }
 }

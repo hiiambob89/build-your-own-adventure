@@ -30,8 +30,8 @@ export function SceneCard({ view, onContinue, canContinue }: { view: PlayView; o
   )
 }
 
-export function Narration({ view, showNumbers }: { view: PlayView; showNumbers: boolean }) {
-  const lines = playerLog(view.recent, showNumbers)
+export function Narration({ view, dm = false }: { view: PlayView; dm?: boolean }) {
+  const lines = playerLog(view.recent, dm)
   if (!lines.length) return null
   return (
     <section className="card" aria-label="What happened">

@@ -8,7 +8,7 @@
   "settings": {
     "inventoryMode": "individual",
     "partyMode": "allowSplit",
-    "defaultShowOdds": "shown",
+    "defaultShowOdds": "hidden",
     "healthEnabled": true,
     "defaultMaxHp": 10,
     "deathAtZeroHealth": true,

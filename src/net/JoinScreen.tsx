@@ -85,7 +85,8 @@ function Phone() {
   const adventure = c.adventure!
   const run = c.run!
   const mine = c.mine()
-  const view = useMemo(() => buildView(adventure, run), [adventure, run])
+  // the host's game runs in DM mode; a phone must see what players see (no odds, no hidden choices)
+  const view = useMemo(() => buildView(adventure, { ...run, mode: 'normal' }), [adventure, run])
   const act = (a: Action) => c.act(a)
   const myProposal = c.lobby?.proposals.find((p) => p.clientId === c.clientId)
 
@@ -112,7 +113,7 @@ function Phone() {
   return (
     <div className="phone">
       {view.ending ? <EndingCard view={view} /> : <SceneCard view={view} canContinue={false} onContinue={() => {}} />}
-      <Narration view={view} showNumbers={showOdds} />
+      <Narration view={view} />
       {c.notice && !myProposal && !c.notice.startsWith('Sent to the DM') && <div className="phone-notice">{c.notice}</div>}
       {myProposal && (
         <div className="phone-notice">

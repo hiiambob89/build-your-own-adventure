@@ -25,22 +25,7 @@ import { enterNode, enterOrReturn, markDead, teleport } from './lifecycle'
 import { placeThing, revealLore } from './lore'
 import { pickWeighted, rollChance } from './odds'
 import { applyAfterReactions, applyBeforeReactions, applyTargetedReactions } from './reactions'
-import {
-  activeGroup,
-  baseStat,
-  changeHp,
-  changeItem,
-  changeMoney,
-  characterName,
-  currencyLabel,
-  moneyOf,
-  getTagValue,
-  inventoryOf,
-  isDead,
-  removeTag,
-  setTag,
-  type TagHolder,
-} from './state'
+import { activeGroup, baseStat, changeHp, changeItem, changeMoney, characterName, currencyLabel, moneyOf, getTagValue, inventoryOf, isDead, removeTag, setTag, type TagHolder } from './state'
 import { resolveTarget, type Scope } from './targets'
 import { renderText } from './text'
 
@@ -54,18 +39,9 @@ export function frameScope(frame: ExecFrame): Scope {
 }
 
 /** Push a new chain to run (does not run it). */
-export function pushEffects(
-  ctx: EngineContext,
-  effects: Effect[],
-  frame: Partial<Omit<ExecFrame, 'effects' | 'index'>> & { context?: Partial<ExecFrame['context']> } = {},
-): void {
+export function pushEffects(ctx: EngineContext, effects: Effect[], frame: Partial<Omit<ExecFrame, 'effects' | 'index'>> & { context?: Partial<ExecFrame['context']> } = {}): void {
   if (effects.length === 0) return
-  ctx.state.execStack.push({
-    effects,
-    index: 0,
-    bindings: frame.bindings ?? {},
-    context: { reactionDepth: 0, ...frame.context },
-  })
+  ctx.state.execStack.push({ effects, index: 0, bindings: frame.bindings ?? {}, context: { reactionDepth: 0, ...frame.context } })
 }
 
 /** Child frame inheriting a copy of the parent's bindings and context. */
@@ -132,19 +108,7 @@ function names(ctx: EngineContext): NameLookup {
   return (kind, id) => {
     const i = ctx.idx
     const m =
-      kind === 'stat'
-        ? i.stats
-        : kind === 'tag'
-          ? i.tags
-          : kind === 'item'
-            ? i.items
-            : kind === 'class'
-              ? i.classes
-              : kind === 'character'
-                ? i.characters
-                : kind === 'pool'
-                  ? i.pools
-                  : undefined
+      kind === 'stat' ? i.stats : kind === 'tag' ? i.tags : kind === 'item' ? i.items : kind === 'class' ? i.classes : kind === 'character' ? i.characters : kind === 'pool' ? i.pools : undefined
     if (m) return (m.get(id) as { name?: string } | undefined)?.name ?? id
     if (kind === 'node') return i.nodes.get(id)?.title ?? id
     if (kind === 'entry') return i.entries.get(id)?.entry.name ?? id
@@ -173,10 +137,7 @@ function holderLabel(ctx: EngineContext, h: TagHolder): string {
   }
 }
 
-type CharacterEffect = Extract<
-  Effect,
-  { type: 'addTag' | 'removeTag' | 'modifyTag' | 'modifyStat' | 'setStat' | 'damage' | 'heal' | 'revive' | 'giveItem' | 'removeItem' | 'bind' }
->
+type CharacterEffect = Extract<Effect, { type: 'addTag' | 'removeTag' | 'modifyTag' | 'modifyStat' | 'setStat' | 'damage' | 'heal' | 'revive' | 'giveItem' | 'removeItem' | 'bind' }>
 
 const AMOUNT_EFFECTS = new Set(['damage', 'heal', 'revive', 'modifyStat', 'setStat', 'giveItem', 'removeItem', 'modifyTag'])
 
@@ -205,14 +166,14 @@ function applyToHolder(ctx: EngineContext, e: CharacterEffect, h: TagHolder, sco
   if (e.type === 'addTag') {
     if (!setTag(ctx, h, e.tagId, e.value)) return
     if (e.tagId.startsWith('dg-')) return // dungeon bookkeeping (explored, floor…): no log line
-    log(ctx, { kind: 'effect', message: `${label} gains ${tagName(ctx, e.tagId)}${e.value !== undefined ? ` (${e.value})` : ''}.` })
+    log(ctx, { kind: 'effect', message: `${label} gains ${tagName(ctx, e.tagId)}${e.value !== undefined ? ` (${e.value})` : ''}.`, detail: { dmOnly: true } })
   } else if (e.type === 'removeTag') {
-    if (removeTag(ctx, h, e.tagId)) log(ctx, { kind: 'effect', message: `${label} loses ${tagName(ctx, e.tagId)}.` })
+    if (removeTag(ctx, h, e.tagId)) log(ctx, { kind: 'effect', message: `${label} loses ${tagName(ctx, e.tagId)}.`, detail: { dmOnly: true } })
   } else if (e.type === 'modifyTag') {
     const before = getTagValue(ctx, h, e.tagId) ?? 0
     const after = before + (amountOf(ctx, e, scope) ?? 0)
     if (!setTag(ctx, h, e.tagId, after)) return
-    log(ctx, { kind: 'effect', message: `${label}: ${tagName(ctx, e.tagId)} ${before} → ${after}.` })
+    log(ctx, { kind: 'effect', message: `${label}: ${tagName(ctx, e.tagId)} ${before} → ${after}.`, detail: { dmOnly: true } })
   } else {
     log(ctx, { kind: 'warning', message: `${e.type} can't target ${label}.` })
   }
@@ -307,13 +268,7 @@ export function applyRaw(ctx: EngineContext, e: CharacterEffect, id: string, amo
 function characterEffect(ctx: EngineContext, e: CharacterEffect, frame: ExecFrame): Step {
   const scope = frameScope(frame)
   const statHint = e.type === 'modifyStat' || e.type === 'setStat' ? e.statId : undefined
-  const r = resolveTarget(ctx, e.target, scope, {
-    purpose: 'effect',
-    statHint,
-    includeDead: e.type === 'revive',
-    answer: frame.answer,
-    confirmable: true,
-  })
+  const r = resolveTarget(ctx, e.target, scope, { purpose: 'effect', statHint, includeDead: e.type === 'revive', answer: frame.answer, confirmable: true })
   if (r.kind === 'needsInput') return pauseForInput(ctx, r)
   delete frame.answer
   if (r.kind === 'holders') {
@@ -402,7 +357,7 @@ function runMinigame(ctx: EngineContext, e: Extract<Effect, { type: 'minigame' }
   const label = e.label ?? MINIGAME_TITLES[e.game.kind]
   s.pendingInput = { kind: 'minigame', prompt: `${s.characters[playerId].name}: ${label}`, game: e.game, playerId, seed: ctx.rng.int(1, 2_000_000_000), resumeToken: String(s.seq) }
   s.status = 'awaitingInput'
-  log(ctx, { kind: 'system', message: `${s.characters[playerId].name} plays: ${label}` })
+  log(ctx, { kind: 'system', message: `${s.characters[playerId].name} plays: ${label}`, detail: { dmOnly: true } })
   return 'pause'
 }
 
@@ -659,4 +614,3 @@ export function summarizeEffect(e: Effect, n: NameLookup): string {
       return e.type
   }
 }
-

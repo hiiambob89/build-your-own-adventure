@@ -55,7 +55,7 @@ export function DisplayView() {
       <button className="d-fullscreen" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())} title="Fullscreen">
         ⛶
       </button>
-      {roll && <RollOverlay entry={roll} showNumbers={!!data?.showOdds} />}
+      {roll && <RollOverlay entry={roll} />}
       {lore && (
         <div className="d-lore" key={lore.id}>
           <div className="d-lore-kicker">Lore found</div>
@@ -96,7 +96,7 @@ export function DisplayView() {
       </div>
     )
   }
-  const lines = playerLog(view.recent, data.showOdds).filter((l) => l.kind !== 'system')
+  const lines = playerLog(view.recent).filter((l) => l.kind !== 'system')
   const p = view.pendingInput
   return (
     <div className={`display${idle ? ' idle' : ''}`}>
@@ -198,7 +198,7 @@ function useRollFlash(log: LogEntry[] | undefined): LogEntry | undefined {
     if (!log?.length) return
     const last = log[log.length - 1].seq
     const first = seen.current === undefined
-    const fresh = first ? [] : log.filter((l) => l.seq > seen.current! && l.kind === 'roll' && l.detail?.roll !== undefined)
+    const fresh = first ? [] : log.filter((l) => l.seq > seen.current! && l.kind === 'roll' && l.detail?.roll !== undefined && !l.detail.dmOnly)
     seen.current = last
     if (!fresh.length) return
     setEntry(fresh[fresh.length - 1])
@@ -208,22 +208,20 @@ function useRollFlash(log: LogEntry[] | undefined): LogEntry | undefined {
   return entry
 }
 
-function RollOverlay({ entry, showNumbers }: { entry: LogEntry; showNumbers: boolean }) {
-  const [n, setN] = useState(() => Math.ceil(Math.random() * 100))
+/** The big dice moment on the TV: tension, then what happened. No numbers; players never see the odds. */
+function RollOverlay({ entry }: { entry: LogEntry }) {
   const [done, setDone] = useState(false)
   useEffect(() => {
-    const tick = setInterval(() => setN(Math.ceil(Math.random() * 100)), 55)
-    const stop = setTimeout(() => (clearInterval(tick), setDone(true)), 900)
-    return () => (clearInterval(tick), clearTimeout(stop))
+    const stop = setTimeout(() => setDone(true), 900)
+    return () => clearTimeout(stop)
   }, [entry.seq])
   const ok = entry.detail?.outcome === 'success'
   const label = entry.message.split(':')[0]
   return (
     <div className={`d-roll${done ? (ok ? ' ok' : ' bad') : ''}`} key={entry.seq}>
       <div className="d-roll-label">{label}</div>
-      <div className="d-roll-num">{done ? (showNumbers ? entry.detail!.roll : ok ? '✓' : '✗') : showNumbers ? n : '🎲'}</div>
-      {done && <div className="d-roll-out">{ok ? 'Success!' : 'Failed'}</div>}
-      {done && showNumbers && entry.detail?.chance !== undefined && <div className="d-roll-sub">needed ≤ {entry.detail.chance}</div>}
+      <div className={`d-roll-num${done ? '' : ' rolling'}`}>{done ? (ok ? '✓' : '✗') : '🎲'}</div>
+      {done && <div className="d-roll-out">{entry.detail?.say ? `${entry.detail.say[0].toUpperCase()}${entry.detail.say.slice(1)}` : ok ? 'Success!' : 'Failed'}</div>}
     </div>
   )
 }

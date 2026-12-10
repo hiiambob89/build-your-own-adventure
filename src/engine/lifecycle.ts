@@ -137,9 +137,9 @@ export function markDead(ctx: EngineContext, id: string): void {
   if (!c) return
   setTag(ctx, { scope: 'character', id }, SYSTEM_TAGS.dead)
   c.deathSeq = ctx.state.seq++
-  const ghosts = ctx.idx.adventure.settings.ghostsEnabled
+  const ghosts = ctx.idx.adventure.settings.ghostsEnabled && !c.enemy // enemies are defeated, they don't haunt the party
   if (ghosts) setTag(ctx, { scope: 'character', id }, SYSTEM_TAGS.ghost)
-  log(ctx, { kind: 'effect', message: `${c.name} has died${ghosts ? ' and lingers as a ghost' : ''}.` })
+  log(ctx, { kind: 'effect', message: c.enemy ? `${c.name} is defeated.` : `${c.name} has died${ghosts ? ' and lingers as a ghost' : ''}.` })
   emit(ctx, 'characterDied', { subjectId: id })
 }
 
@@ -208,9 +208,7 @@ export function mergeGroups(ctx: EngineContext): void {
   const keep: typeof s.groups = []
   for (const g of [...s.groups].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }))) {
     const moved = ctx.moved ?? new Set<string>()
-    const into = keep.find(
-      (k) => k.nodeId === g.nodeId && JSON.stringify(k.returnStack) === JSON.stringify(g.returnStack) && (moved.has(k.id) || moved.has(g.id)),
-    )
+    const into = keep.find((k) => k.nodeId === g.nodeId && JSON.stringify(k.returnStack) === JSON.stringify(g.returnStack) && (moved.has(k.id) || moved.has(g.id)))
     if (into) {
       into.characterIds = sortByParty(ctx, [...into.characterIds, ...g.characterIds])
       if (s.activeGroupId === g.id) s.activeGroupId = into.id

@@ -242,7 +242,7 @@ export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecF
     } else if (o?.type === 'encounterEntry') {
       hit = true // insertEncounter consumes the override and picks that entry
     } else {
-      hit = rollChance(ctx, choice.encounterRoll.chance, scope, 'Random encounter', ['an encounter!', 'nothing this time'])
+      hit = rollChance(ctx, choice.encounterRoll.chance, scope, 'Random encounter', ['an encounter!', 'nothing this time'], { dmOnly: true }) // players see the encounter itself, not the check
     }
     if (hit) encounterPoolId = choice.encounterRoll.poolId
   }

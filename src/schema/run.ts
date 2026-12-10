@@ -121,6 +121,7 @@ export const LogEntry = z.object({
       breakdown: z.array(z.object({ label: z.string(), add: z.number() })).optional(),
       outcome: z.string().optional(),
       say: z.string().optional(), // how to word the outcome to players (e.g. 'nothing this time')
+      dmOnly: z.boolean().optional(), // bookkeeping the players don't need to see (world flags, encounter checks, round counters)
       targets: z.array(z.string()).optional(),
     })
     .optional(),

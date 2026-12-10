@@ -1,7 +1,20 @@
 /**
  * Pure view model for the play screens (player, DM, TV display). No React here, so it's easy to test.
  */
-import { effectiveStatOf, getChoiceViews, getCombatView, getDungeonMap, type CombatView, type DungeonMapView, placementsHere, renderForView, shopHere, type ChoiceView, type PlacementView, type ShopView } from '../engine'
+import {
+  effectiveStatOf,
+  getChoiceViews,
+  getCombatView,
+  getDungeonMap,
+  type CombatView,
+  type DungeonMapView,
+  placementsHere,
+  renderForView,
+  shopHere,
+  type ChoiceView,
+  type PlacementView,
+  type ShopView,
+} from '../engine'
 import type { Adventure, LogEntry, RunState, StoryNode, ChooseTargetInput, MinigameInput } from '../schema'
 
 export interface CharacterView {
@@ -163,14 +176,23 @@ export function buildView(adv: Adventure, run: RunState): PlayView {
 }
 
 /** Log entries players should see (no odds numbers unless shown). */
-export function playerLog(entries: LogEntry[], showNumbers: boolean): { text: string; kind: LogEntry['kind'] }[] {
+/** What happened, worded for the table. Players never see roll numbers or bookkeeping; the DM (dm = true) sees every line in full. */
+export function playerLog(entries: LogEntry[], dm = false): { text: string; kind: LogEntry['kind'] }[] {
   const out: { text: string; kind: LogEntry['kind'] }[] = []
   for (const l of entries) {
     if (l.kind === 'warning' || l.kind === 'override') continue
     if (l.kind === 'move' && l.message.startsWith('→')) continue
+    if (dm) {
+      out.push({ text: l.message, kind: l.kind })
+      continue
+    }
+    if (l.detail?.dmOnly) continue
     if (l.kind === 'roll') {
-      if (showNumbers) out.push({ text: l.message, kind: l.kind })
-      else if (l.detail?.outcome === 'success' || l.detail?.outcome === 'failure') out.push({ text: `${l.message.split(':')[0]}: ${l.detail.say ? `${l.detail.say[0].toUpperCase()}${l.detail.say.slice(1)}.`.replace('!.', '!') : l.detail.outcome === 'success' ? 'Success!' : 'Failed.'}`, kind: l.kind })
+      // the odds were on the choice before it was taken; afterwards players only need what happened
+      if (l.detail?.outcome === 'success' || l.detail?.outcome === 'failure') {
+        const said = l.detail.say ?? (l.detail.outcome === 'success' ? 'success' : 'failed')
+        out.push({ text: `${l.message.split(':')[0]}: ${said[0].toUpperCase()}${said.slice(1)}${/[!?.]$/.test(said) ? '' : '.'}`, kind: l.kind })
+      }
       continue
     }
     out.push({ text: l.message, kind: l.kind })

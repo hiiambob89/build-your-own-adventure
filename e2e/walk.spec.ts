@@ -76,6 +76,17 @@ async function clickAll(page: Page, problems: Problem[], screen: string, setup: 
   current = ''
 }
 
+/** Players never see odds or roll numbers (the DM does). */
+async function noOdds(page: Page, scope: string, problems: Problem[], where: string) {
+  const text = await page
+    .locator(scope)
+    .first()
+    .innerText()
+    .catch(() => '')
+  const m = text.match(/.{0,40}\d+\s?%.{0,20}|.{0,30}rolled \d+.{0,10}/)
+  if (m) problems.push(`${where}: players can see odds: "${m[0].replace(/\n/g, ' ')}"`)
+}
+
 const report = (problems: Problem[]) => {
   const name = test
     .info()
@@ -257,6 +268,7 @@ for (const sample of ['Sunken Shrine', 'Funhouse', 'starter']) {
       for (let step = 0; step < 40; step++) {
         current = `${sample} (${mode}) step ${step}`
         await alive(page, problems, current)
+        if (mode === 'Play') await noOdds(page, '.play', problems, current)
         const game = page.getByLabel('Mini-game')
         if (await game.count()) {
           const pass = game.getByRole('button', { name: 'Pass', exact: true })
@@ -324,6 +336,8 @@ test('walk: TV display and a phone, every button', async ({ page, context }) => 
   for (let i = 0; i < 12; i++) {
     await alive(phone, problems, `Phone step ${i}`)
     await alive(tv, problems, `TV step ${i}`)
+    await noOdds(phone, 'body', problems, `Phone step ${i}`)
+    await noOdds(tv, 'body', problems, `TV step ${i}`)
     const btns = phone.locator('button:visible:enabled')
     const labels = (await btns.allInnerTexts()).map((s) => s.trim())
     const idx = labels.findIndex((l, k) => k >= i % Math.max(1, labels.length) && l && !/Leave|Switch character/.test(l))

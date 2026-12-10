@@ -30,14 +30,7 @@ export function modifierTotal(ctx: EngineContext, mods: Modifier[] | undefined, 
       let v = 0
       if (vals.length) {
         const agg = m.aggregate ?? 'max'
-        v =
-          agg === 'sum'
-            ? vals.reduce((a, b) => a + b, 0)
-            : agg === 'avg'
-              ? Math.floor(vals.reduce((a, b) => a + b, 0) / vals.length)
-              : agg === 'min'
-                ? Math.min(...vals)
-                : Math.max(...vals)
+        v = agg === 'sum' ? vals.reduce((a, b) => a + b, 0) : agg === 'avg' ? Math.floor(vals.reduce((a, b) => a + b, 0) / vals.length) : agg === 'min' ? Math.min(...vals) : Math.max(...vals)
       }
       add = m.perPoint * Math.max(0, v - (m.above ?? 0))
       label ||= `${statName(ctx, m.statId)} (${v})`
@@ -68,7 +61,7 @@ export function computeChance(ctx: EngineContext, chance: Chance, scope: Scope):
 
 /** Roll d100 against a chance (consuming a DM success/failure override). Logs the roll. */
 /** words: how to say the two results (default success/failure), e.g. ['an encounter!', 'nothing this time']. */
-export function rollChance(ctx: EngineContext, chance: Chance, scope: Scope, label: string, words: [string, string] = ['success', 'failure']): boolean {
+export function rollChance(ctx: EngineContext, chance: Chance, scope: Scope, label: string, words: [string, string] = ['success', 'failure'], opts: { dmOnly?: boolean } = {}): boolean {
   const c = computeChance(ctx, chance, scope)
   const o = ctx.state.pendingOverride
   if (o && (o.type === 'success' || o.type === 'failure')) {
@@ -92,18 +85,20 @@ export function rollChance(ctx: EngineContext, chance: Chance, scope: Scope, lab
   log(ctx, {
     kind: who === 'DM rolled' ? 'override' : 'roll',
     message: `${label}: ${c.total}% chance — ${who} ${roll} — ${success ? words[0] : words[1]}`.replace(/([^!?])$/, '$1.'),
-    detail: { chance: c.total, roll, breakdown: c.parts, outcome: success ? 'success' : 'failure', say: words[0] === 'success' ? undefined : success ? words[0] : words[1] },
+    detail: {
+      chance: c.total,
+      roll,
+      breakdown: c.parts,
+      outcome: success ? 'success' : 'failure',
+      say: words[0] === 'success' ? undefined : success ? words[0] : words[1],
+      dmOnly: opts.dmOnly || undefined,
+    },
   })
   return success
 }
 
 /** Pick an index from weighted options (consuming a DM outcome override). Logs the pick. */
-export function pickWeighted(
-  ctx: EngineContext,
-  options: { weight: number; modifiers?: Modifier[]; label?: string }[],
-  scope: Scope,
-  label: string,
-): number {
+export function pickWeighted(ctx: EngineContext, options: { weight: number; modifiers?: Modifier[]; label?: string }[], scope: Scope, label: string): number {
   const weights = options.map((o) => Math.max(0, Math.trunc(o.weight + modifierTotal(ctx, o.modifiers, scope).total)))
   const names = options.map((o, i) => o.label ?? `Option ${i + 1}`)
   const o = ctx.state.pendingOverride
@@ -121,7 +116,7 @@ export function pickWeighted(
   log(ctx, {
     kind: 'roll',
     message: `${label}: ${names[i]} (${Math.round((weights[i] / total) * 100)}% chance).`,
-    detail: { outcome: names[i], breakdown: names.map((n, k) => ({ label: n, add: weights[k] })) },
+    detail: { outcome: names[i], breakdown: names.map((n, k) => ({ label: n, add: weights[k] })), dmOnly: true },
   })
   return i
 }

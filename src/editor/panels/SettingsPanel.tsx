@@ -30,7 +30,7 @@ export function SettingsPanel({ adventure }: { adventure: Adventure }) {
         onChange={(v) => set({ gameOverNodeId: v })}
       />
       <h3>Odds & choices</h3>
-      <SelectField label="Show odds" value={s.defaultShowOdds} options={[{ value: 'hidden', label: 'Hidden' }, { value: 'shown', label: 'Shown' }]} onChange={(v) => v && set({ defaultShowOdds: v })} />
+      <SelectField label="Odds on choices" value={s.defaultShowOdds} options={[{ value: 'hidden', label: 'DM only (players never see them)' }, { value: 'shown', label: 'Also show players, before they choose' }]} onChange={(v) => v && set({ defaultShowOdds: v })} />
       <NumberField label="Min chance %" value={s.defaultChanceMin} min={0} max={100} onChange={(v) => set({ defaultChanceMin: v ?? 0 })} />
       <NumberField label="Max chance %" value={s.defaultChanceMax} min={0} max={100} onChange={(v) => set({ defaultChanceMax: v ?? 100 })} />
       <SelectField

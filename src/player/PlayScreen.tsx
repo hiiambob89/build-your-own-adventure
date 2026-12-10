@@ -99,7 +99,7 @@ export function PlayScreen({ dm }: { dm: boolean }) {
         ) : (
           <SceneCard key={view.node.id} view={view} canContinue={!waiting} onContinue={() => dispatch({ type: 'advanceBeat' })} />
         )}
-        <Narration view={view} showNumbers={dm || adventure.settings.defaultShowOdds === 'shown'} />
+        <Narration view={view} dm={dm} />
         {view.minigame &&
           (() => {
             const mg = view.minigame

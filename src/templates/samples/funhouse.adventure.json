@@ -8,7 +8,7 @@
  "settings": {
   "inventoryMode": "shared",
   "partyMode": "together",
-  "defaultShowOdds": "shown",
+  "defaultShowOdds": "hidden",
   "healthEnabled": true,
   "defaultMaxHp": 12,
   "deathAtZeroHealth": true,
