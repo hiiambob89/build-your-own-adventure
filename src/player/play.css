@@ -285,3 +285,19 @@ details.lore p { white-space: pre-wrap; margin: 6px 0 0; color: var(--muted); }
 .d-member.acting { color: #f3d58a; }
 .d-member-tags { display: block; font-size: 0.8em; opacity: 0.75; }
 .d-roll-num.rolling { display: inline-block; animation: dice-roll 0.3s linear infinite; } @keyframes dice-roll { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* ---- stable layout: nothing on the play screen should jump as a fight or scene unfolds */
+.narration .recent { height: 6.6em; overflow-y: auto; scroll-behavior: smooth; overscroll-behavior: contain; margin: 0; }
+.narration > .member-sub { position: absolute; margin: 0; }
+.narration { position: relative; }
+fieldset.combat-actions { border: 0; padding: 0; margin: 6px 0 0; min-width: 0; transition: opacity 0.2s ease; }
+fieldset.combat-actions.inactive { opacity: 0.38; }
+.combat-pick { min-height: 40px; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow-x: auto; margin: 8px 0; padding: 4px 8px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.combat-pick > span { white-space: nowrap; font-weight: 600; }
+.combat-pick button { flex: none; }
+.combat-pick.idle { background: transparent; color: var(--muted); font-style: italic; }
+.mg-overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgb(0 0 0 / 0.45); animation: mg-fade 0.18s ease; }
+.mg-overlay > .minigame { width: min(460px, 100%); max-height: calc(100vh - 24px); overflow: auto; margin: 0; box-shadow: 0 20px 60px rgb(0 0 0 / 0.45); }
+.minigame.floating { position: fixed; right: 16px; bottom: 16px; width: min(340px, calc(100vw - 32px)); z-index: 55; margin: 0; box-shadow: 0 12px 36px rgb(0 0 0 / 0.35); }
+@keyframes mg-fade { from { opacity: 0; } to { opacity: 1; } }
+.combat-head { min-height: 32px; }

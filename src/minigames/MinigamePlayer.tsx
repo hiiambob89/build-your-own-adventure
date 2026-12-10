@@ -23,44 +23,46 @@ export function MinigameGame({ mg, dm, onResult }: { mg: MinigameProps; dm?: boo
   }
   const g = mg.game
   return (
-    <div className="card minigame" aria-label="Mini-game" key={mg.resumeToken}>
-      <div className="mg-head">
-        <h3>🎮 {mg.prompt}</h3>
-        {g.kind !== 'dodge' && !result && (
-          <button className="btn small ghost" onClick={() => done(false, 0)}>
-            Give up
-          </button>
+    <div className="mg-overlay">
+      <div className="card minigame" aria-label="Mini-game" key={mg.resumeToken} role="dialog" aria-modal="true">
+        <div className="mg-head">
+          <h3>🎮 {mg.prompt}</h3>
+          {g.kind !== 'dodge' && !result && (
+            <button className="btn small ghost" onClick={() => done(false, 0)}>
+              Give up
+            </button>
+          )}
+        </div>
+        {result ? (
+          <div className={`mg-result ${result.success ? 'ok' : 'bad'}`}>
+            {result.success ? 'Success!' : 'Failed'}
+            {g.kind === 'dodge' ? ` · ${result.score} hit${result.score === 1 ? '' : 's'}` : ''}
+          </div>
+        ) : g.kind === 'dodge' ? (
+          <Dodge seed={mg.seed} seconds={g.seconds} speed={g.speed} patterns={g.patterns} allowedHits={g.allowedHits} onDone={done} />
+        ) : g.kind === 'timing' ? (
+          <Timing seed={mg.seed} speed={g.speed} zone={g.zone} tries={g.tries} needed={g.needed} onDone={done} />
+        ) : g.kind === 'memory' ? (
+          <Memory seed={mg.seed} length={g.length} onDone={done} />
+        ) : g.kind === 'slide' ? (
+          <Slide seed={mg.seed} size={g.size} seconds={g.seconds} onDone={done} />
+        ) : g.kind === 'lights' ? (
+          <Lights seed={mg.seed} size={g.size} seconds={g.seconds} onDone={done} />
+        ) : (
+          <Riddle question={g.question} answers={g.answers} attempts={g.attempts} hint={g.hint} onDone={done} />
+        )}
+        {dm && !result && (
+          <div className="inline mg-dm">
+            <span className="member-sub">DM override:</span>
+            <button className="btn small ghost" onClick={() => onResult(true, 0)}>
+              Pass
+            </button>
+            <button className="btn small ghost" onClick={() => onResult(false, g.kind === 'dodge' ? 1 : 0)}>
+              Fail
+            </button>
+          </div>
         )}
       </div>
-      {result ? (
-        <div className={`mg-result ${result.success ? 'ok' : 'bad'}`}>
-          {result.success ? 'Success!' : 'Failed'}
-          {g.kind === 'dodge' ? ` · ${result.score} hit${result.score === 1 ? '' : 's'}` : ''}
-        </div>
-      ) : g.kind === 'dodge' ? (
-        <Dodge seed={mg.seed} seconds={g.seconds} speed={g.speed} patterns={g.patterns} allowedHits={g.allowedHits} onDone={done} />
-      ) : g.kind === 'timing' ? (
-        <Timing seed={mg.seed} speed={g.speed} zone={g.zone} tries={g.tries} needed={g.needed} onDone={done} />
-      ) : g.kind === 'memory' ? (
-        <Memory seed={mg.seed} length={g.length} onDone={done} />
-      ) : g.kind === 'slide' ? (
-        <Slide seed={mg.seed} size={g.size} seconds={g.seconds} onDone={done} />
-      ) : g.kind === 'lights' ? (
-        <Lights seed={mg.seed} size={g.size} seconds={g.seconds} onDone={done} />
-      ) : (
-        <Riddle question={g.question} answers={g.answers} attempts={g.attempts} hint={g.hint} onDone={done} />
-      )}
-      {dm && !result && (
-        <div className="inline mg-dm">
-          <span className="member-sub">DM override:</span>
-          <button className="btn small ghost" onClick={() => onResult(true, 0)}>
-            Pass
-          </button>
-          <button className="btn small ghost" onClick={() => onResult(false, g.kind === 'dodge' ? 1 : 0)}>
-            Fail
-          </button>
-        </div>
-      )}
     </div>
   )
 }
@@ -69,7 +71,7 @@ export function MinigameGame({ mg, dm, onResult }: { mg: MinigameProps; dm?: boo
 export function MinigameWaiting({ mg, dm, where, onResult }: { mg: MinigameProps; dm: boolean; where: string; onResult: (success: boolean, score: number) => void }) {
   const [hits, setHits] = useState(1)
   return (
-    <div className="card minigame waiting" aria-label="Mini-game in progress">
+    <div className="card minigame waiting floating" aria-label="Mini-game in progress">
       <h3>🎮 {mg.prompt}</h3>
       <p className="member-sub">
         {mg.playerName} is playing {GAME_TITLES[mg.game.kind]} {where}…

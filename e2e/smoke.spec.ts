@@ -378,7 +378,7 @@ test('mini-games and an Undertale-style boss: the Funhouse sample, played to the
   await expect(fight).toContainText('Round 2')
   await fight.getByLabel('Pip: ACT').selectOption({ label: 'Applaud' })
   await expect(fight).toContainText('can be spared')
-  await fight.getByRole('button', { name: '🕊 Spare' }).click()
+  await fight.locator('fieldset:not([disabled])').getByRole('button', { name: '🕊 Spare' }).click()
   await expect(page.getByRole('heading', { name: 'Standing Ovation' })).toBeVisible()
   expect(errors).toEqual([])
 })
@@ -469,4 +469,44 @@ test('any crash shows a recovery screen instead of a blank page', async ({ page 
   await page.waitForTimeout(800)
   const text = (await page.locator('#root').innerText()).trim()
   expect(text.length).toBeGreaterThan(0)
+})
+
+test('nothing jumps during a fight: the fight panel keeps its place and size through attacks and dodge rounds', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => (localStorage.clear(), localStorage.setItem('cyoa:welcomed', '1')))
+  await page.reload()
+  await page.locator('.adv-row', { hasText: 'Funhouse' }).getByRole('button', { name: 'Run as DM', exact: true }).click()
+  for (const b of ['Try the Strongman Bell', 'Try the Fortune Teller', 'Try the Sphinx Ticket Booth']) {
+    await page.getByRole('button', { name: b }).click()
+    await page.getByLabel('Mini-game').getByRole('button', { name: 'Pass', exact: true }).click()
+    await page.getByRole('button', { name: 'Back to the midway' }).click()
+  }
+  await page.getByRole('button', { name: 'Enter the Big Top' }).click()
+  const fight = page.getByLabel('Fight')
+  await expect(fight).toBeVisible()
+  const place = async () => {
+    const b = (await fight.boundingBox())!
+    return { y: Math.round(b.y + (await page.evaluate(() => scrollY))), h: Math.round(b.height) }
+  }
+  const start = await place()
+  const seen: { y: number; h: number; when: string }[] = []
+  for (let i = 0; i < 8; i++) {
+    const game = page.getByLabel('Mini-game')
+    if (await game.count()) {
+      seen.push({ ...(await place()), when: `dodge round ${i}` })
+      await game.getByRole('button', { name: 'Pass', exact: true }).click()
+    } else {
+      const attack = fight.locator('fieldset:not([disabled]) button', { hasText: 'Attack' }).first()
+      await attack.click()
+      seen.push({ ...(await place()), when: `picking a target ${i}` })
+      await fight
+        .getByRole('group', { name: 'Pick a target' })
+        .getByRole('button', { name: /Ringmaster/ })
+        .click()
+    }
+    await page.waitForTimeout(150)
+    seen.push({ ...(await place()), when: `after action ${i}` })
+  }
+  const moved = seen.filter((s) => Math.abs(s.y - start.y) > 2 || Math.abs(s.h - start.h) > 2)
+  expect(moved, `fight panel started at y=${start.y} h=${start.h}`).toEqual([])
 })

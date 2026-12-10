@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { hasFormatting, RichText } from './RichText'
 import type { PlayView } from '../viewModel'
 import { playerLog } from '../viewModel'
@@ -30,13 +31,20 @@ export function SceneCard({ view, onContinue, canContinue }: { view: PlayView; o
   )
 }
 
+/** Fixed height and scrolls to the newest line, so the cards below it never jump as lines come and go. */
 export function Narration({ view, dm = false }: { view: PlayView; dm?: boolean }) {
   const lines = playerLog(view.recent, dm)
-  if (!lines.length) return null
+  const list = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    const el = list.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [lines.length, lines[lines.length - 1]?.text])
+  if (view.ending) return null
   return (
-    <section className="card" aria-label="What happened">
+    <section className="card narration" aria-label="What happened">
       <h3>What happened</h3>
-      <ul className="recent">
+      {!lines.length && <p className="member-sub">Nothing yet.</p>}
+      <ul className="recent" ref={list}>
         {lines.map((l, i) => (
           <li key={i} className={l.kind}>
             {l.kind === 'message' && hasFormatting(l.text) ? <RichText text={l.text} /> : l.text}

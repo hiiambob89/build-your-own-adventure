@@ -152,7 +152,7 @@
 .mg-result { text-align: center; font-size: 1.6em; font-weight: 700; padding: 18px 0; }
 .mg-result.ok { color: #2ecc71; }
 .mg-result.bad { color: #e74c3c; }
-.minigame.waiting { opacity: 0.95; }
+.minigame.waiting { opacity: 1; }
 .mercybar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.12); margin: 4px 0; overflow: hidden; }
 .mercybar > div { height: 100%; background: #f7d04a; transition: width 0.3s; }
 .combatant.spareable strong, .spare-ready { color: #f7d04a !important; }
