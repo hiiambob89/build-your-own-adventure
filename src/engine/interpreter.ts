@@ -163,17 +163,19 @@ function amountOf(ctx: EngineContext, e: CharacterEffect, scope: Scope, id?: str
 /** Apply a tag effect to a non-character holder. */
 function applyToHolder(ctx: EngineContext, e: CharacterEffect, h: TagHolder, scope: Scope): void {
   const label = holderLabel(ctx, h)
+  const quiet = 'tagId' in e && !!ctx.idx.adventure.tags.find((t) => t.id === e.tagId)?.quiet
+  const say: typeof log = quiet ? () => {} : log
   if (e.type === 'addTag') {
     if (!setTag(ctx, h, e.tagId, e.value)) return
     if (e.tagId.startsWith('dg-')) return // dungeon bookkeeping (explored, floor…): no log line
-    log(ctx, { kind: 'effect', message: `${label} gains ${tagName(ctx, e.tagId)}${e.value !== undefined ? ` (${e.value})` : ''}.`, detail: { dmOnly: true } })
+    say(ctx, { kind: 'effect', message: `${label} gains ${tagName(ctx, e.tagId)}${e.value !== undefined ? ` (${e.value})` : ''}.`, detail: { dmOnly: true } })
   } else if (e.type === 'removeTag') {
-    if (removeTag(ctx, h, e.tagId)) log(ctx, { kind: 'effect', message: `${label} loses ${tagName(ctx, e.tagId)}.`, detail: { dmOnly: true } })
+    if (removeTag(ctx, h, e.tagId)) say(ctx, { kind: 'effect', message: `${label} loses ${tagName(ctx, e.tagId)}.`, detail: { dmOnly: true } })
   } else if (e.type === 'modifyTag') {
     const before = getTagValue(ctx, h, e.tagId) ?? 0
     const after = before + (amountOf(ctx, e, scope) ?? 0)
     if (!setTag(ctx, h, e.tagId, after)) return
-    log(ctx, { kind: 'effect', message: `${label}: ${tagName(ctx, e.tagId)} ${before} → ${after}.`, detail: { dmOnly: true } })
+    say(ctx, { kind: 'effect', message: `${label}: ${tagName(ctx, e.tagId)} ${before} → ${after}.`, detail: { dmOnly: true } })
   } else {
     log(ctx, { kind: 'warning', message: `${e.type} can't target ${label}.` })
   }

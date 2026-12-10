@@ -306,6 +306,11 @@ Milestones:
 - [x] **LAN-01** `lan/server.mjs` + `lan/build.mjs` → `dist/adventure-host.mjs` (one file, app embedded, Node 18+). `lan` transport (SSE + POST) picked automatically when the host serves the page; join QR points at the computer's LAN address. E2E runs the real host with the internet blocked.
 - [x] **LAN-02** Phones rejoin by themselves after a reload or a dropped tab (same room within 8 h); Leave button.
 
+## Vesper House sample (done, Dec 10)
+
+- [x] **VH-01** New sample "Vesper House": a haunted house, not a dungeon. Stats Nerve / Wits / Heart; felt-not-shown dread and clock (game tags, quiet clock); 3:00 AM rewind loop (third rewind traps you); shifting upstairs hallway (weighted) and a room that isn't on the blueprints; Polaroid (film) and cassette recorder (random voices); diary pages scattered; rooms change on revisits (visits.*); five mini-games; a mercy finale where ACT options appear only with the matching memory; five endings. Play tests reach every ending; 40 seeds of perfect play reach "Laid to rest".
+- [x] **VH-02** Engine/editor: enemy ACT `when` (condition), tag `quiet` (no log lines), adventure `mood` ('haunted': dark candlelit look on DM screen, phones and TV), pacifist outcomes count for reachability, random-rule rolls are DM-only.
+
 ## Later (not planned in detail; ask Kaden before starting)
 
 

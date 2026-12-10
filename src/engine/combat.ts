@@ -18,6 +18,7 @@ import { childFrame, pushAfter, type Step } from './interpreter'
 import { rollChance } from './odds'
 import { effectiveStat, inventoryOf, isDead, removeTag, setTag } from './state'
 import { SYSTEM_TAGS } from '../schema'
+import { evaluate } from './conditions'
 
 const DEFAULTS = { baseHitChance: 60, perStatPoint: 5, minChance: 5, maxChance: 95, unarmed: { min: 1, max: 2 }, enemy: { min: 1, max: 3 } }
 
@@ -268,6 +269,7 @@ export function combatAct(ctx: EngineContext, a: CombatActInput, useItem: (charI
       if (!t) return 'Pick who to ACT on.'
       const option = enemyDef(ctx, t)?.acts?.find((x) => x.id === a.actId)
       if (!option) return 'That enemy has no such ACT.'
+      if (!evaluate(ctx, option.when, { bindings: { self: [a.actorId], target: [t] } })) return `${who} can't do that yet.`
       const mercy = { ...(cb.mercy ?? {}) }
       const wasReady = (mercy[t] ?? 0) >= spareAt(ctx, t)
       mercy[t] = Math.max(0, (mercy[t] ?? 0) + option.mercy)
@@ -541,7 +543,7 @@ export function getCombatView(adventure: Adventure, state: RunState): CombatView
       mercy: mercyOf(ctx, id),
       spareAt: spareAt(ctx, id),
       spared: !!cb.spared?.includes(id),
-      acts: (enemyDef(ctx, id)?.acts ?? []).map((x) => ({ id: x.id, name: x.name })),
+      acts: (enemyDef(ctx, id)?.acts ?? []).filter((x) => evaluate(ctx, x.when, { bindings: { target: [id] } })).map((x) => ({ id: x.id, name: x.name })),
     }))
   return { round: cb.round, phase: cb.phase, heroes, enemies, canFlee: !!spec?.flee, style: spec?.style ?? 'classic' }
 }

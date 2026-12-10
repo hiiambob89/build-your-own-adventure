@@ -1,16 +1,21 @@
 /** What players see in "What happened": outcomes, never odds or roll numbers, never bookkeeping. */
 import { describe, expect, it } from 'vitest'
-import { Driver, showcase } from '../engine/testkit'
+import { Driver, load, showcase } from '../engine/testkit'
+import vesper from '../templates/samples/vesper-house.adventure.json'
 import { playerLog } from './viewModel'
 
 describe('player-facing log', () => {
   const played = () => {
     const out: ReturnType<typeof playerLog> = []
     const dm: ReturnType<typeof playerLog> = []
-    for (let seed = 1; seed <= 30; seed++) {
-      const d = new Driver(showcase(), seed)
+    for (let seed = 1; seed <= 40; seed++) {
+      const d = new Driver(seed % 2 ? showcase() : load(vesper), seed)
       for (let i = 0; i < 50 && d.state.status !== 'ended'; i++) {
         const p = d.state.pendingInput
+        if (p?.kind === 'minigame') {
+          d.act({ type: 'minigameResult', resumeToken: p.resumeToken, success: seed % 3 === 0, score: 1 })
+          continue
+        }
         if (p?.kind === 'chooseTarget') {
           d.act({ type: 'provideInput', resumeToken: p.resumeToken, characterIds: p.candidates.slice(0, typeof p.count === 'number' ? p.count : p.count.min || 1) })
           continue
@@ -42,7 +47,9 @@ describe('player-facing log', () => {
     expect(out.some((l) => l.kind === 'roll' && /: (Success|Failed|Hit|Miss)\.$/.test(l.text))).toBe(true)
   })
   it('hides encounter checks, world flags, weighted picks, round counters; enemies are defeated, not ghosts', () => {
-    expect(out.filter((l) => /Random encounter|The world |Round \d|Option \d|ghost/.test(l.text) && !/^(Brann|Mira|Osric) has died/.test(l.text))).toEqual([])
+    expect(
+      out.filter((l) => /Random encounter|The world |Round \d|Option \d|ghost|Rule:|Clock|Dread/.test(l.text) && !/^(Brann|Mira|Osric|Rosa Quiñones|Theo Marsh|Ines Adeyemi) has died/.test(l.text)),
+    ).toEqual([])
     expect(out.some((l) => / is defeated\.$/.test(l.text))).toBe(true)
   })
   it('the DM still sees every line in full', () => {

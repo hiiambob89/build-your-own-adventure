@@ -183,7 +183,9 @@ export function playerLog(entries: LogEntry[], dm = false): { text: string; kind
     if (l.kind === 'warning' || l.kind === 'override') continue
     if (l.kind === 'move' && l.message.startsWith('→')) continue
     if (dm) {
-      out.push({ text: l.message, kind: l.kind })
+      // the DM's narration skips bookkeeping rolls (rule chances, which random option came up); the DM log keeps them.
+      // The random-encounter check stays: the DM wants to know a fight was close.
+      if (!(l.detail?.dmOnly && l.kind === 'roll' && l.detail.outcome !== 'success' && l.detail.outcome !== 'failure')) out.push({ text: l.message, kind: l.kind })
       continue
     }
     if (l.detail?.dmOnly) continue

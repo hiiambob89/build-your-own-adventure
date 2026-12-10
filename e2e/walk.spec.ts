@@ -246,7 +246,7 @@ test('walk: scenes and choices in the showcase', async ({ page }) => {
   report(problems)
 })
 
-for (const sample of ['Sunken Shrine', 'Funhouse', 'starter']) {
+for (const sample of ['Sunken Shrine', 'Funhouse', 'Vesper House', 'starter']) {
   test(`walk: play ${sample} as players and as DM for 40 steps, pressing everything`, async ({ page }) => {
     const problems: Problem[] = []
     let current = ''

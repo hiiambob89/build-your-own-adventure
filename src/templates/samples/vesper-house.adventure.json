@@ -1,0 +1,2217 @@
+{
+ "schemaVersion": 1,
+ "kind": "adventure",
+ "id": "sample-vesper-house",
+ "title": "Vesper House",
+ "description": "A haunted house, not a dungeon: one night, a house that rewinds at 3:00 AM, a Polaroid that shows what's really there, and a grieving ghost you can lay to rest or drive out. Dread and the clock are felt, never shown.",
+ "settings": {
+  "inventoryMode": "shared",
+  "partyMode": "together",
+  "defaultShowOdds": "hidden",
+  "healthEnabled": true,
+  "defaultMaxHp": 6,
+  "deathAtZeroHealth": true,
+  "ghostsEnabled": true,
+  "allowPlayerCharacterCreation": false,
+  "defaultChanceMin": 0,
+  "defaultChanceMax": 100,
+  "reactionDepthLimit": 10,
+  "gameOverNodeId": "end-kept",
+  "mood": "haunted",
+  "combat": {
+   "attackStat": "nerve",
+   "defenseStat": "wits",
+   "unarmedDamage": {
+    "min": 1,
+    "max": 2
+   }
+  }
+ },
+ "stats": [
+  {
+   "id": "nerve",
+   "name": "Nerve",
+   "default": 3,
+   "min": 0,
+   "max": 10,
+   "description": "Keeping your feet when the house pushes."
+  },
+  {
+   "id": "wits",
+   "name": "Wits",
+   "default": 3,
+   "min": 0,
+   "max": 10,
+   "description": "Noticing. Puzzles, details, the thing that's wrong in the picture."
+  },
+  {
+   "id": "heart",
+   "name": "Heart",
+   "default": 3,
+   "min": 0,
+   "max": 10,
+   "description": "Listening to the dead and being heard by them."
+  }
+ ],
+ "tags": [
+  {
+   "id": "dead",
+   "name": "Dead",
+   "kind": "status",
+   "scopes": [
+    "character",
+    "enemy"
+   ],
+   "system": true,
+   "description": "Cannot act. Applied at 0 HP when death is enabled."
+  },
+  {
+   "id": "ghost",
+   "name": "Ghost",
+   "kind": "status",
+   "scopes": [
+    "character"
+   ],
+   "system": true,
+   "description": "Dead but may take choices marked ghost-allowed."
+  },
+  {
+   "id": "allow-split",
+   "name": "Allow split",
+   "kind": "plain",
+   "scopes": [
+    "node"
+   ],
+   "system": true,
+   "description": "The party may split up at this node."
+  },
+  {
+   "id": "dread",
+   "name": "Dread",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ],
+   "hasValue": true,
+   "description": "How much the house has gotten to you. At 10 it keeps you."
+  },
+  {
+   "id": "clock",
+   "name": "Clock",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ],
+   "hasValue": true,
+   "description": "Turns since the last rewind. Each choice is about ten minutes; at 18 it is 3:00 AM.",
+   "quiet": true
+  },
+  {
+   "id": "loops",
+   "name": "Rewinds",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ],
+   "hasValue": true,
+   "description": "How many times the night has started over. The third time, it does not let go."
+  },
+  {
+   "id": "power",
+   "name": "Power on",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ],
+   "description": "The fuse box is fixed; the lights and the record player work."
+  },
+  {
+   "id": "memname",
+   "name": "Knows his name",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ]
+  },
+  {
+   "id": "memsong",
+   "name": "Has the lullaby (music box)",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ]
+  },
+  {
+   "id": "memphoto",
+   "name": "Has the mended photograph",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ]
+  },
+  {
+   "id": "chairturned",
+   "name": "Chair turned around",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ]
+  },
+  {
+   "id": "searchable",
+   "name": "Searchable room",
+   "kind": "plain",
+   "scopes": [
+    "node"
+   ],
+   "description": "Diary pages can turn up here."
+  }
+ ],
+ "classes": [],
+ "characters": [
+  {
+   "id": "rosa",
+   "name": "Rosa Quiñones",
+   "description": "Night-shift paramedic. Has seen worse. Probably.",
+   "stats": {
+    "nerve": 6,
+    "wits": 3,
+    "heart": 3
+   },
+   "tags": [],
+   "items": [
+    {
+     "itemId": "flashlight",
+     "qty": 1
+    }
+   ]
+  },
+  {
+   "id": "theo",
+   "name": "Theo Marsh",
+   "description": "County archivist. Brought the Polaroid for the inventory.",
+   "stats": {
+    "nerve": 2,
+    "wits": 6,
+    "heart": 3
+   },
+   "tags": [],
+   "items": [
+    {
+     "itemId": "polaroid",
+     "qty": 1
+    }
+   ],
+   "money": {
+    "film": 4
+   }
+  },
+  {
+   "id": "ines",
+   "name": "Ines Adeyemi",
+   "description": "Hospice chaplain. Sits with people at the end. Doesn't scare easily, just sadly.",
+   "stats": {
+    "nerve": 3,
+    "wits": 3,
+    "heart": 6
+   },
+   "tags": [],
+   "items": [
+    {
+     "itemId": "candle",
+     "qty": 1
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": "flashlight",
+   "name": "Flashlight",
+   "description": "Heavy, yellow, half a battery.",
+   "tags": []
+  },
+  {
+   "id": "polaroid",
+   "name": "Polaroid camera",
+   "description": "Photographs show what is actually in the room. Uses film.",
+   "tags": []
+  },
+  {
+   "id": "candle",
+   "name": "Candle",
+   "description": "A white church candle.",
+   "tags": [],
+   "consumable": true,
+   "onUse": [
+    {
+     "type": "message",
+     "text": "You light the candle. The dark steps back, a little offended."
+    },
+    {
+     "type": "modifyTag",
+     "target": "game",
+     "tagId": "dread",
+     "add": -2
+    }
+   ]
+  },
+  {
+   "id": "recorder",
+   "name": "Cassette recorder",
+   "description": "A 1979 Panasonic with a tape already in it. Press record, wait, play it back.",
+   "tags": [],
+   "onUse": [
+    {
+     "type": "modifyTag",
+     "target": "game",
+     "tagId": "dread",
+     "add": 1
+    },
+    {
+     "type": "random",
+     "options": [
+      {
+       "weight": 3,
+       "effects": [
+        {
+         "type": "message",
+         "text": "You play it back. Under the hiss, a woman humming. Then, very close to the microphone: \"Abel, come inside. It's getting dark.\""
+        },
+        {
+         "type": "revealLore",
+         "loreId": "evp-abel"
+        }
+       ]
+      },
+      {
+       "weight": 2,
+       "effects": [
+        {
+         "type": "message",
+         "text": "You play it back. Your own voice says something you never said: \"Don't go up to the attic.\""
+        }
+       ]
+      },
+      {
+       "weight": 2,
+       "effects": [
+        {
+         "type": "message",
+         "text": "You play it back. A child counting to ten. He stops at seven, every time."
+        }
+       ]
+      },
+      {
+       "weight": 1,
+       "effects": [
+        {
+         "type": "message",
+         "text": "You play it back. Nothing. Then someone breathing right next to you on the tape, in the room, now."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "music-box",
+   "name": "Music box",
+   "description": "A tin carousel. It plays a lullaby you somehow already know.",
+   "tags": []
+  },
+  {
+   "id": "photo",
+   "name": "Mended photograph",
+   "description": "The Vesper family on the porch, 1961. Four of them. The boy is holding a toy sailboat.",
+   "tags": []
+  },
+  {
+   "id": "brass-key",
+   "name": "Brass key",
+   "description": "Small, warm, tagged ATTIC in a careful hand.",
+   "tags": []
+  }
+ ],
+ "enemies": [
+  {
+   "id": "eleanor",
+   "name": "Eleanor Vesper",
+   "description": "She has been keeping it June 9th for twenty-five years.",
+   "stats": {
+    "nerve": 5,
+    "wits": 5,
+    "heart": 5
+   },
+   "maxHp": 24,
+   "tags": [],
+   "damage": {
+    "min": 1,
+    "max": 2
+   },
+   "acts": [
+    {
+     "id": "hum",
+     "name": "Hum the lullaby",
+     "text": "You wind the music box and hum along. Her shoulders shake.",
+     "mercy": 34,
+     "when": {
+      "type": "hasItem",
+      "target": "allInGroup",
+      "itemId": "music-box",
+      "quantifier": "any"
+     }
+    },
+    {
+     "id": "photo",
+     "name": "Show her the photograph",
+     "text": "You hold out the mended picture. She looks at it for a long time. \"I tore it so Walter wouldn't find it.\"",
+     "mercy": 34,
+     "when": {
+      "type": "hasItem",
+      "target": "allInGroup",
+      "itemId": "photo",
+      "quantifier": "any"
+     }
+    },
+    {
+     "id": "name",
+     "name": "Say his name",
+     "text": "\"Abel.\" The attic goes completely silent.",
+     "mercy": 34,
+     "when": {
+      "type": "hasTag",
+      "target": "game",
+      "tagId": "memname"
+     }
+    },
+    {
+     "id": "fault",
+     "name": "Tell her it wasn't her fault",
+     "text": "\"It was two minutes,\" she says. \"It was two minutes.\" But she listens.",
+     "mercy": 12
+    },
+    {
+     "id": "light",
+     "name": "Shine the flashlight in her face",
+     "text": "She screams, and the windows bow outward.",
+     "mercy": -25,
+     "when": {
+      "type": "hasItem",
+      "target": "allInGroup",
+      "itemId": "flashlight",
+      "quantifier": "any"
+     }
+    }
+   ],
+   "spareAt": 100,
+   "dodge": {
+    "seconds": 6,
+    "speed": 1,
+    "patterns": [
+     "spiral",
+     "rain",
+     "sweep"
+    ],
+    "damagePerHit": 1
+   }
+  }
+ ],
+ "pools": [
+  {
+   "id": "attic",
+   "name": "The attic",
+   "entries": [
+    {
+     "id": "eleanor",
+     "name": "Eleanor",
+     "weight": 1,
+     "resolution": "combat",
+     "node": {
+      "id": "enc-eleanor",
+      "type": "encounter",
+      "title": "Eleanor",
+      "text": "She turns her head, too far. \"You're not him. Why does everyone keep coming who isn't him?\"",
+      "position": {
+       "x": 0,
+       "y": -1050
+      },
+      "tags": [],
+      "choices": []
+     },
+     "enemies": [
+      {
+       "enemyId": "eleanor",
+       "count": 1
+      }
+     ],
+     "combat": {
+      "style": "dodge",
+      "intro": "* Grief fills the attic. (You don't have to fight her. Find what she lost.)",
+      "victory": {
+       "to": "end-exorcised",
+       "text": "She comes apart."
+      },
+      "pacifist": {
+       "to": "end-rest",
+       "text": "She stops fighting."
+      },
+      "defeat": {
+       "to": "end-kept",
+       "text": "The attic goes dark."
+      }
+     }
+    }
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "id": "start",
+   "type": "start",
+   "title": "Linden Row, 11:52 PM",
+   "text": "The streetlight outside Vesper House has been out for years. The house hasn't been. Its porch light is on.\n\nYou're the overnight clearance crew: count everything, box nothing, be out by six when the bulldozers come. The county paid in advance. Nobody else would take the job.",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "tags": [],
+   "choices": [
+    {
+     "id": "c-in",
+     "label": "Go inside",
+     "resolution": {
+      "type": "goto",
+      "to": "foyer"
+     }
+    }
+   ],
+   "beats": [
+    {
+     "id": "b-start-1",
+     "text": "The front door is unlocked. It swings open before Rosa touches it, and the hall clock inside starts ticking, as if it had been waiting for an audience."
+    }
+   ],
+   "onEnter": [
+    {
+     "type": "revealLore",
+     "loreId": "job",
+     "show": false
+    }
+   ]
+  },
+  {
+   "id": "foyer",
+   "type": "story",
+   "title": "The foyer",
+   "text": "A grandfather clock, a staircase, four doors and a smell like pressed flowers.\n\n{if game.clock < 6}It's not long past midnight. The clock's pendulum swings like it's in no hurry.{else}{if game.clock < 12}The small hours. The clock is louder than it was.{else}{if game.clock < 16}Almost three. Every clock in the house is ticking in time now.{else}The clocks are holding their breath.{end}{end}{end}\n\n{if game.dread >= 7}You can hear your own heartbeat over the ticking. The walls feel close.{else}{if game.dread >= 4}You keep catching movement at the top of the stairs.{end}{end}{if game.loops >= 1} The boxes you started are gone. It's all exactly as it was when you walked in. Except you.{end}",
+   "position": {
+    "x": 0,
+    "y": 200
+   },
+   "tags": [],
+   "choices": [
+    {
+     "id": "c-parlor",
+     "label": "The parlor",
+     "resolution": {
+      "type": "goto",
+      "to": "parlor"
+     }
+    },
+    {
+     "id": "c-dining",
+     "label": "The dining room",
+     "resolution": {
+      "type": "goto",
+      "to": "dining"
+     }
+    },
+    {
+     "id": "c-kitchen",
+     "label": "The kitchen",
+     "resolution": {
+      "type": "goto",
+      "to": "kitchen"
+     }
+    },
+    {
+     "id": "c-upstairs",
+     "label": "Go upstairs",
+     "resolution": {
+      "type": "goto",
+      "to": "hallway"
+     }
+    },
+    {
+     "id": "c-door",
+     "label": "Try the front door",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "visibleIf": {
+      "type": "tagValue",
+      "target": "game",
+      "tagId": "loops",
+      "op": "<",
+      "value": 1
+     },
+     "effects": [
+      {
+       "type": "message",
+       "text": "Locked. Not stuck: locked, from the outside. Somewhere upstairs, a small laugh."
+      },
+      {
+       "type": "modifyTag",
+       "target": "game",
+       "tagId": "dread",
+       "add": 1
+      }
+     ]
+    },
+    {
+     "id": "c-leave",
+     "label": "Leave while the door is open",
+     "resolution": {
+      "type": "goto",
+      "to": "end-walkaway"
+     },
+     "visibleIf": {
+      "type": "tagValue",
+      "target": "game",
+      "tagId": "loops",
+      "op": ">=",
+      "value": 1
+     }
+    }
+   ]
+  },
+  {
+   "id": "parlor",
+   "type": "story",
+   "title": "The parlor",
+   "text": "{if visits.parlor > 1}The piano lid is open again. You closed it.{else}Dust sheets over everything except the piano, which is spotless.{end} Above the fireplace hangs a family portrait: a man, a woman, a girl, and a fourth face scratched out down to the canvas.{if game.power} A record player sits on the side table, its light glowing now.{end}",
+   "position": {
+    "x": -420,
+    "y": 380
+   },
+   "tags": [
+    {
+     "tagId": "searchable"
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-piano",
+     "label": "Play something on the piano",
+     "resolution": {
+      "type": "check",
+      "chance": {
+       "base": 40,
+       "modifiers": [
+        {
+         "type": "perStatPoint",
+         "statId": "heart",
+         "perPoint": 6,
+         "above": 3,
+         "target": "actingCharacter"
+        }
+       ]
+      },
+      "success": {
+       "to": "$stay",
+       "text": "Your hands play a lullaby you've never learned. When you stop, the room is warmer.",
+       "effects": [
+        {
+         "type": "revealLore",
+         "loreId": "lullaby"
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": -1
+        }
+       ]
+      },
+      "failure": {
+       "to": "$stay",
+       "text": "One key plays by itself, after you've lifted your hands. Then another.",
+       "effects": [
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": 2
+        }
+       ]
+      }
+     },
+     "kind": "explore",
+     "once": true
+    },
+    {
+     "id": "c-photo-portrait",
+     "label": "Photograph the portrait",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "enabledIf": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "hasItem",
+        "target": "allInGroup",
+        "itemId": "polaroid",
+        "quantifier": "any"
+       },
+       {
+        "type": "hasMoney",
+        "target": "allInGroup",
+        "currencyId": "film",
+        "min": 1,
+        "quantifier": "any"
+       }
+      ]
+     },
+     "lockedText": "Needs the Polaroid and film.",
+     "effects": [
+      {
+       "type": "takeMoney",
+       "target": "allInGroup",
+       "currencyId": "film",
+       "amount": 1
+      },
+      {
+       "type": "message",
+       "text": "The Polaroid slides out and develops: the fourth face is a boy, smiling, holding a sailboat."
+      },
+      {
+       "type": "revealLore",
+       "loreId": "portrait-photo"
+      }
+     ]
+    },
+    {
+     "id": "c-record",
+     "label": "Play the record",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "visibleIf": {
+      "type": "hasTag",
+      "target": "game",
+      "tagId": "power"
+     },
+     "effects": [
+      {
+       "type": "message",
+       "text": "The needle drops. A young woman sings a lullaby, and laughs, and says \"Happy birthday, Abel.\""
+      },
+      {
+       "type": "revealLore",
+       "loreId": "record"
+      },
+      {
+       "type": "addTag",
+       "target": "game",
+       "tagId": "memname"
+      }
+     ]
+    },
+    {
+     "id": "c-parlor-back",
+     "label": "Back to the foyer",
+     "resolution": {
+      "type": "goto",
+      "to": "foyer"
+     }
+    }
+   ]
+  },
+  {
+   "id": "dining",
+   "type": "story",
+   "title": "The dining room",
+   "text": "The table is set for four. Three plates, three glasses of water, and at the fourth place a glass of milk, fresh. The fourth chair faces the wall.{if game.chairturned} You turned it around. It's facing the wall again.{end}",
+   "position": {
+    "x": 420,
+    "y": 380
+   },
+   "tags": [
+    {
+     "tagId": "searchable"
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-chair",
+     "label": "Turn the fourth chair around",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "effects": [
+      {
+       "type": "message",
+       "text": "You turn it. Every candle in the house goes out at once, then relights. The chair is facing the wall."
+      },
+      {
+       "type": "modifyTag",
+       "target": "game",
+       "tagId": "dread",
+       "add": 1
+      },
+      {
+       "type": "addTag",
+       "target": "game",
+       "tagId": "chairturned"
+      },
+      {
+       "type": "revealLore",
+       "loreId": "chair"
+      }
+     ]
+    },
+    {
+     "id": "c-milk",
+     "label": "Drink the milk",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "effects": [
+      {
+       "type": "message",
+       "text": "It's ice cold. You hear a child, very far away, say \"That's mine.\""
+      },
+      {
+       "type": "modifyTag",
+       "target": "game",
+       "tagId": "dread",
+       "add": 2
+      }
+     ]
+    },
+    {
+     "id": "c-dining-back",
+     "label": "Back to the foyer",
+     "resolution": {
+      "type": "goto",
+      "to": "foyer"
+     }
+    }
+   ],
+   "onEnter": [
+    {
+     "type": "if",
+     "when": {
+      "type": "formula",
+      "formula": "visits.dining == 1"
+     },
+     "then": [
+      {
+       "type": "message",
+       "text": "The plates lift off the table. All of them. Then they come for you."
+      },
+      {
+       "type": "minigame",
+       "game": {
+        "kind": "dodge",
+        "seconds": 6,
+        "speed": 1,
+        "patterns": [
+         "rain",
+         "aimed"
+        ],
+        "damagePerHit": 0,
+        "allowedHits": 1
+       },
+       "label": "Dodge the plates!",
+       "player": "actingCharacter",
+       "success": [
+        {
+         "type": "message",
+         "text": "The plates settle back into place, every one exactly where it was."
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": -1
+        }
+       ],
+       "failure": [
+        {
+         "type": "message",
+         "text": "A saucer clips your temple. The table resets itself while you're still blinking."
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": 2
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kitchen",
+   "type": "story",
+   "title": "The kitchen",
+   "text": "A radio on the windowsill plays a weather report for June 9th, 1962: clear skies, a warm evening, perfect for the pond. A door by the pantry leads down.{if game.power} The overhead light hums. It is the most comforting sound you have ever heard.{end}",
+   "position": {
+    "x": 0,
+    "y": 420
+   },
+   "tags": [
+    {
+     "tagId": "searchable"
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-candles",
+     "label": "Search the drawers",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "effects": [
+      {
+       "type": "message",
+       "text": "Matches, string, two white candles."
+      },
+      {
+       "type": "giveItem",
+       "target": "actingCharacter",
+       "itemId": "candle",
+       "qty": 2
+      }
+     ]
+    },
+    {
+     "id": "c-radio",
+     "label": "Turn the radio off",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "effects": [
+      {
+       "type": "message",
+       "text": "You switch it off. It keeps playing. A little louder."
+      },
+      {
+       "type": "modifyTag",
+       "target": "game",
+       "tagId": "dread",
+       "add": 1
+      }
+     ]
+    },
+    {
+     "id": "c-sit",
+     "label": "Sit under the light for a minute",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "visibleIf": {
+      "type": "hasTag",
+      "target": "game",
+      "tagId": "power"
+     },
+     "effects": [
+      {
+       "type": "message",
+       "text": "You sit. Nobody says anything. It helps."
+      },
+      {
+       "type": "modifyTag",
+       "target": "game",
+       "tagId": "dread",
+       "add": -2
+      }
+     ]
+    },
+    {
+     "id": "c-cellar",
+     "label": "Go down to the cellar",
+     "resolution": {
+      "type": "check",
+      "chance": {
+       "base": 45,
+       "modifiers": [
+        {
+         "type": "perStatPoint",
+         "statId": "nerve",
+         "perPoint": 6,
+         "above": 3,
+         "target": "actingCharacter"
+        }
+       ]
+      },
+      "success": {
+       "to": "cellar",
+       "text": "You take the stairs one at a time and don't look behind you."
+      },
+      "failure": {
+       "to": "cellar",
+       "text": "Halfway down, the door shuts above you. You make it to the bottom anyway.",
+       "effects": [
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": 2
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "c-kitchen-back",
+     "label": "Back to the foyer",
+     "resolution": {
+      "type": "goto",
+      "to": "foyer"
+     }
+    }
+   ]
+  },
+  {
+   "id": "cellar",
+   "type": "story",
+   "title": "The cellar",
+   "text": "{if game.power}A single bulb. Shelves of jars, a coal chute, a fuse box with its door open.{else}Your flashlight finds shelves of jars, a coal chute, and a fuse box with its door hanging open. Everything beyond the beam is the kind of dark that has edges.{end}",
+   "position": {
+    "x": 0,
+    "y": 640
+   },
+   "tags": [
+    {
+     "tagId": "searchable"
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-fuse",
+     "label": "Fix the fuse box",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "visibleIf": {
+      "type": "not",
+      "condition": {
+       "type": "hasTag",
+       "target": "game",
+       "tagId": "power"
+      }
+     },
+     "effects": [
+      {
+       "type": "minigame",
+       "game": {
+        "kind": "lights",
+        "size": 3,
+        "seconds": 120
+       },
+       "label": "Kill every fuse light to reset the box",
+       "player": "actingCharacter",
+       "success": [
+        {
+         "type": "message",
+         "text": "Clunk. Upstairs, every light in the house comes on at once."
+        },
+        {
+         "type": "addTag",
+         "target": "game",
+         "tagId": "power"
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": -2
+        }
+       ],
+       "failure": [
+        {
+         "type": "message",
+         "text": "Sparks. For a second the cellar is lit blue, and there's someone standing at the top of the stairs."
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "c-jar",
+     "label": "Reach into the jar with something shiny in it",
+     "resolution": {
+      "type": "check",
+      "chance": {
+       "base": 40,
+       "modifiers": [
+        {
+         "type": "perStatPoint",
+         "statId": "nerve",
+         "perPoint": 6,
+         "above": 3,
+         "target": "actingCharacter"
+        }
+       ]
+      },
+      "success": {
+       "to": "$stay",
+       "text": "Cold, cold water. Your fingers close on a small brass key.",
+       "effects": [
+        {
+         "type": "giveItem",
+         "target": "actingCharacter",
+         "itemId": "brass-key",
+         "qty": 1
+        }
+       ]
+      },
+      "failure": {
+       "to": "$stay",
+       "text": "Something in the water closes around your fingers. Then lets go, leaving a small brass key in your palm.",
+       "effects": [
+        {
+         "type": "giveItem",
+         "target": "actingCharacter",
+         "itemId": "brass-key",
+         "qty": 1
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": 2
+        }
+       ]
+      }
+     },
+     "kind": "explore",
+     "once": true
+    },
+    {
+     "id": "c-cellar-up",
+     "label": "Back up to the kitchen",
+     "resolution": {
+      "type": "goto",
+      "to": "kitchen"
+     }
+    }
+   ]
+  },
+  {
+   "id": "hallway",
+   "type": "story",
+   "title": "The upstairs hallway",
+   "text": "{if visits.hallway == 1}The hallway is longer than the house is wide.{else}The hallway is a different length every time. Tonight it has {= 3 + visits.hallway} doors.{end} The wallpaper is a pattern of small sailboats. At the far end, a narrow stair climbs to the attic.",
+   "position": {
+    "x": 0,
+    "y": -260
+   },
+   "tags": [],
+   "choices": [
+    {
+     "id": "c-walk",
+     "label": "Walk down the hall",
+     "resolution": {
+      "type": "weighted",
+      "outcomes": [
+       {
+        "to": "nursery",
+        "weight": 3,
+        "label": "nursery",
+        "text": "A door with a painted duck on it. It's ajar."
+       },
+       {
+        "to": "study",
+        "weight": 3,
+        "label": "study",
+        "text": "Pipe smoke, from a door that wasn't there a second ago."
+       },
+       {
+        "to": "bedroom",
+        "weight": 3,
+        "label": "bedroom",
+        "text": "The last door. You hear a hairbrush through it."
+       },
+       {
+        "to": "red-room",
+        "weight": 1,
+        "label": "red room",
+        "text": "You count your steps. Forty. The hallway is twelve steps long."
+       }
+      ]
+     }
+    },
+    {
+     "id": "c-to-nursery",
+     "label": "Go back to the nursery",
+     "resolution": {
+      "type": "goto",
+      "to": "nursery"
+     },
+     "visibleIf": {
+      "type": "formula",
+      "formula": "visits.nursery >= 1"
+     }
+    },
+    {
+     "id": "c-to-study",
+     "label": "Go back to the study",
+     "resolution": {
+      "type": "goto",
+      "to": "study"
+     },
+     "visibleIf": {
+      "type": "formula",
+      "formula": "visits.study >= 1"
+     }
+    },
+    {
+     "id": "c-to-bedroom",
+     "label": "Go back to the bedroom",
+     "resolution": {
+      "type": "goto",
+      "to": "bedroom"
+     },
+     "visibleIf": {
+      "type": "formula",
+      "formula": "visits.bedroom >= 1"
+     }
+    },
+    {
+     "id": "c-photo-hall",
+     "label": "Photograph the hallway",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "enabledIf": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "hasItem",
+        "target": "allInGroup",
+        "itemId": "polaroid",
+        "quantifier": "any"
+       },
+       {
+        "type": "hasMoney",
+        "target": "allInGroup",
+        "currencyId": "film",
+        "min": 1,
+        "quantifier": "any"
+       }
+      ]
+     },
+     "lockedText": "Needs the Polaroid and film.",
+     "effects": [
+      {
+       "type": "takeMoney",
+       "target": "allInGroup",
+       "currencyId": "film",
+       "amount": 1
+      },
+      {
+       "type": "message",
+       "text": "The picture shows a short hall with three doors. You look up from it. The hall goes on and on."
+      },
+      {
+       "type": "revealLore",
+       "loreId": "hall-photo"
+      }
+     ]
+    },
+    {
+     "id": "c-attic",
+     "label": "Climb to the attic",
+     "resolution": {
+      "type": "goto",
+      "to": "attic"
+     },
+     "enabledIf": {
+      "type": "hasItem",
+      "target": "allInGroup",
+      "itemId": "brass-key",
+      "quantifier": "any"
+     },
+     "lockedText": "The attic door is locked."
+    },
+    {
+     "id": "c-hall-down",
+     "label": "Back downstairs",
+     "resolution": {
+      "type": "goto",
+      "to": "foyer"
+     }
+    }
+   ]
+  },
+  {
+   "id": "nursery",
+   "type": "story",
+   "title": "The nursery",
+   "text": "A rocking horse, rocking. A crib with the name card torn off. On the dresser, a tin music box with a carousel on top{if visits.nursery > 1}, wound down again{end}.",
+   "position": {
+    "x": -420,
+    "y": -440
+   },
+   "tags": [
+    {
+     "tagId": "searchable"
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-musicbox",
+     "label": "Wind the music box",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "visibleIf": {
+      "type": "not",
+      "condition": {
+       "type": "hasItem",
+       "target": "allInGroup",
+       "itemId": "music-box",
+       "quantifier": "any"
+      }
+     },
+     "effects": [
+      {
+       "type": "minigame",
+       "game": {
+        "kind": "memory",
+        "length": 6
+       },
+       "label": "Play the melody back",
+       "player": "actingCharacter",
+       "success": [
+        {
+         "type": "message",
+         "text": "The carousel turns, and the tune finishes itself. You know you can take it now."
+        },
+        {
+         "type": "giveItem",
+         "target": "actingCharacter",
+         "itemId": "music-box",
+         "qty": 1
+        },
+        {
+         "type": "addTag",
+         "target": "game",
+         "tagId": "memsong"
+        }
+       ],
+       "failure": [
+        {
+         "type": "message",
+         "text": "A wrong note. The rocking horse stops dead."
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "c-photo-crib",
+     "label": "Photograph the crib",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "enabledIf": {
+      "type": "all",
+      "conditions": [
+       {
+        "type": "hasItem",
+        "target": "allInGroup",
+        "itemId": "polaroid",
+        "quantifier": "any"
+       },
+       {
+        "type": "hasMoney",
+        "target": "allInGroup",
+        "currencyId": "film",
+        "min": 1,
+        "quantifier": "any"
+       }
+      ]
+     },
+     "lockedText": "Needs the Polaroid and film.",
+     "effects": [
+      {
+       "type": "takeMoney",
+       "target": "allInGroup",
+       "currencyId": "film",
+       "amount": 1
+      },
+      {
+       "type": "message",
+       "text": "You wave the Polaroid dry. You don't want to look at it. You look at it."
+      },
+      {
+       "type": "revealLore",
+       "loreId": "crib-photo"
+      }
+     ]
+    },
+    {
+     "id": "c-horse",
+     "label": "Stop the rocking horse",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "effects": [
+      {
+       "type": "message",
+       "text": "You put your hand on its head. It stops. Then, gently, it pushes back against your palm, like a cat."
+      },
+      {
+       "type": "modifyTag",
+       "target": "game",
+       "tagId": "dread",
+       "add": 1
+      }
+     ]
+    },
+    {
+     "id": "c-nursery-out",
+     "label": "Back into the hall",
+     "resolution": {
+      "type": "goto",
+      "to": "hallway"
+     }
+    }
+   ]
+  },
+  {
+   "id": "study",
+   "type": "story",
+   "title": "The study",
+   "text": "Pipe smoke with no pipe. Walter Vesper's desk: ledgers, a fountain pen, and in the blotter, the pieces of a torn photograph.{if game.loops >= 1} The pieces are torn again, exactly the same way.{end}",
+   "position": {
+    "x": 0,
+    "y": -620
+   },
+   "tags": [
+    {
+     "tagId": "searchable"
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-puzzle",
+     "label": "Put the photograph back together",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "visibleIf": {
+      "type": "not",
+      "condition": {
+       "type": "hasItem",
+       "target": "allInGroup",
+       "itemId": "photo",
+       "quantifier": "any"
+      }
+     },
+     "effects": [
+      {
+       "type": "minigame",
+       "game": {
+        "kind": "slide",
+        "size": 3,
+        "seconds": 180
+       },
+       "label": "Mend the photograph",
+       "player": "actingCharacter",
+       "success": [
+        {
+         "type": "message",
+         "text": "The last piece slides into place. A family of four on the porch. The boy is holding a sailboat."
+        },
+        {
+         "type": "giveItem",
+         "target": "actingCharacter",
+         "itemId": "photo",
+         "qty": 1
+        },
+        {
+         "type": "addTag",
+         "target": "game",
+         "tagId": "memphoto"
+        }
+       ],
+       "failure": [
+        {
+         "type": "message",
+         "text": "The pieces blow off the desk in a draft from nowhere and settle back in the blotter, scrambled."
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": 1
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "c-recorder",
+     "label": "Take the cassette recorder",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "effects": [
+      {
+       "type": "message",
+       "text": "It's still warm, like someone just set it down."
+      },
+      {
+       "type": "giveItem",
+       "target": "actingCharacter",
+       "itemId": "recorder",
+       "qty": 1
+      }
+     ]
+    },
+    {
+     "id": "c-blueprints",
+     "label": "Unroll the blueprints",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "effects": [
+      {
+       "type": "revealLore",
+       "loreId": "blueprints"
+      }
+     ]
+    },
+    {
+     "id": "c-study-out",
+     "label": "Back into the hall",
+     "resolution": {
+      "type": "goto",
+      "to": "hallway"
+     }
+    }
+   ]
+  },
+  {
+   "id": "bedroom",
+   "type": "story",
+   "title": "Eleanor's bedroom",
+   "text": "A vanity with a hairbrush still full of grey hair. The bed is made, tight as a drum. The mirror over the vanity doesn't show the room behind you; it shows the pond, at dusk.{if game.memname} The pond is still now.{end}",
+   "position": {
+    "x": 420,
+    "y": -440
+   },
+   "tags": [
+    {
+     "tagId": "searchable"
+    }
+   ],
+   "choices": [
+    {
+     "id": "c-mirror",
+     "label": "Look into the mirror",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "visibleIf": {
+      "type": "not",
+      "condition": {
+       "type": "hasTag",
+       "target": "game",
+       "tagId": "memname"
+      }
+     },
+     "effects": [
+      {
+       "type": "message",
+       "text": "Your reflection mouths: \"Say his name.\""
+      },
+      {
+       "type": "minigame",
+       "game": {
+        "kind": "riddle",
+        "question": "\"Say his name.\"",
+        "answers": [
+         "abel",
+         "abel vesper"
+        ],
+        "attempts": 2,
+        "hint": "The record, the tape, the hull of a toy boat."
+       },
+       "label": "Answer the mirror",
+       "player": "actingCharacter",
+       "success": [
+        {
+         "type": "message",
+         "text": "\"Abel,\" you say. In the mirror, the pond goes still. Somewhere in the house, a woman starts to cry."
+        },
+        {
+         "type": "addTag",
+         "target": "game",
+         "tagId": "memname"
+        }
+       ],
+       "failure": [
+        {
+         "type": "message",
+         "text": "The mirror fogs over. A wet handprint appears on the inside of the glass."
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": 2
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "c-brush",
+     "label": "Brush your hair with her brush",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "effects": [
+      {
+       "type": "message",
+       "text": "Why did you do that? Your hand did it. Somebody hums approvingly."
+      },
+      {
+       "type": "modifyTag",
+       "target": "game",
+       "tagId": "dread",
+       "add": 1
+      }
+     ]
+    },
+    {
+     "id": "c-bedroom-out",
+     "label": "Back into the hall",
+     "resolution": {
+      "type": "goto",
+      "to": "hallway"
+     }
+    }
+   ]
+  },
+  {
+   "id": "red-room",
+   "type": "story",
+   "title": "The red room",
+   "text": "Red wallpaper. A single window, and in it, it's daytime: a summer afternoon, a pond, a boy on the bank with a toy boat. Crayon drawings cover the walls, every one of the house with one window lit.",
+   "position": {
+    "x": 420,
+    "y": -700
+   },
+   "tags": [],
+   "choices": [
+    {
+     "id": "c-red-out",
+     "label": "Back into the hall (if it lets you)",
+     "resolution": {
+      "type": "goto",
+      "to": "hallway"
+     },
+     "effects": [
+      {
+       "type": "message",
+       "text": "When you look back, the door is just wallpaper."
+      }
+     ]
+    }
+   ],
+   "onEnter": [
+    {
+     "type": "random",
+     "options": [
+      {
+       "weight": 1,
+       "label": "film",
+       "effects": [
+        {
+         "type": "message",
+         "text": "On the floor, a box of Polaroid film, still sealed. Someone wanted you to have it."
+        },
+        {
+         "type": "giveMoney",
+         "target": "allInGroup",
+         "currencyId": "film",
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "weight": 1,
+       "label": "page",
+       "effects": [
+        {
+         "type": "message",
+         "text": "A diary page is pinned to the wall with a thumbtack shaped like a star."
+        },
+        {
+         "type": "revealLore",
+         "loreId": "diary-4"
+        }
+       ]
+      },
+      {
+       "weight": 1,
+       "label": "boy",
+       "effects": [
+        {
+         "type": "message",
+         "text": "The boy in the window turns and looks at you. He waves. He mouths: \"She's not angry. She's sad.\""
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": -1
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "attic",
+   "type": "story",
+   "title": "The attic",
+   "text": "Trunks, a dress form, a toy sailboat on a windowsill. Eleanor Vesper is sitting in a rocking chair with her back to you, and she is not breathing, and she is not dead either.{if calc.memories < 3} You have the strong, stupid feeling that you came up here too early.{end}",
+   "position": {
+    "x": 0,
+    "y": -900
+   },
+   "tags": [],
+   "choices": [
+    {
+     "id": "c-attic-down",
+     "label": "Go back down",
+     "resolution": {
+      "type": "goto",
+      "to": "hallway"
+     }
+    }
+   ],
+   "onEnter": [
+    {
+     "type": "triggerEncounter",
+     "poolId": "attic",
+     "entryId": "eleanor"
+    }
+   ]
+  },
+  {
+   "id": "rewind",
+   "type": "story",
+   "title": "3:00 AM",
+   "text": "Every clock in the house strikes three at once. The floor tilts. The lights stretch into lines.",
+   "position": {
+    "x": 900,
+    "y": 200
+   },
+   "tags": [],
+   "choices": [
+    {
+     "id": "c-rewind-up",
+     "label": "Start again",
+     "resolution": {
+      "type": "goto",
+      "to": "foyer"
+     }
+    }
+   ],
+   "beats": [
+    {
+     "id": "b-rewind",
+     "text": "You're standing in the foyer. The boxes you packed are gone. The clock says 11:53.{if game.loops >= 2} The house is tired of you. You can feel it. Next time, it won't let you go.{end}"
+    }
+   ],
+   "onEnter": [
+    {
+     "type": "if",
+     "when": {
+      "type": "formula",
+      "formula": "game.loops >= 3"
+     },
+     "then": [
+      {
+       "type": "endGame",
+       "endingNodeId": "end-loop"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "end-rest",
+   "type": "ending",
+   "title": "Laid to rest",
+   "text": "The rocking chair stops. Eleanor stands, and for the first time in twenty-five years she turns around. Behind you, on the attic stairs, a boy is holding a toy sailboat.\n\n\"It's getting dark,\" she says. \"Come inside.\" He takes her hand.\n\nAt 6:00 AM the bulldozers find the front door open and every clock in the house stopped at 3:01.",
+   "position": {
+    "x": -300,
+    "y": -1150
+   },
+   "tags": [],
+   "choices": [],
+   "ending": {
+    "kind": "victory"
+   }
+  },
+  {
+   "id": "end-exorcised",
+   "type": "ending",
+   "title": "Exorcised",
+   "text": "Eleanor comes apart like ash in a draft. The house exhales and is, finally, just a house: old, damp, empty. You finish the inventory by dawn.\n\nYou never tell anyone that on your way out, the hallway was exactly twelve steps long, and you could hear a child crying at the bottom of the garden, where the pond used to be.",
+   "position": {
+    "x": 0,
+    "y": -1150
+   },
+   "tags": [],
+   "choices": [],
+   "ending": {
+    "kind": "neutral"
+   }
+  },
+  {
+   "id": "end-kept",
+   "type": "ending",
+   "title": "Part of the house",
+   "text": "Your hands are on the piano keys. You don't remember sitting down. It's June 9th, 1962, a warm evening, perfect for the pond, and there is a place set for you at the table.\n\nThe bulldozers never come. Nobody ever quite gets around to Linden Row.",
+   "position": {
+    "x": 300,
+    "y": -1150
+   },
+   "tags": [],
+   "choices": [],
+   "ending": {
+    "kind": "defeat"
+   }
+  },
+  {
+   "id": "end-loop",
+   "type": "ending",
+   "title": "Midnight, again",
+   "text": "The clock says 11:53. The clock always says 11:53. You've stopped counting the nights. You've started setting a fourth place at the table, because it seems polite.",
+   "position": {
+    "x": 600,
+    "y": -1150
+   },
+   "tags": [],
+   "choices": [],
+   "ending": {
+    "kind": "defeat"
+   }
+  },
+  {
+   "id": "end-walkaway",
+   "type": "ending",
+   "title": "Walking away",
+   "text": "You don't look back. Behind you, the porch light goes out for the first time in twenty-five years, and comes back on before you reach the car.\n\nThe county sends a different crew next week. They don't finish either.",
+   "position": {
+    "x": 900,
+    "y": -1150
+   },
+   "tags": [],
+   "choices": [],
+   "ending": {
+    "kind": "neutral"
+   }
+  }
+ ],
+ "author": "Sample",
+ "lore": [
+  {
+   "id": "job",
+   "title": "The job",
+   "text": "Vesper House, 14 Linden Row. Inventory everything before the demolition crew arrives at 6:00 AM. Owner deceased (Eleanor Vesper, 1922–1987). No next of kin.",
+   "category": "Notes"
+  },
+  {
+   "id": "diary-1",
+   "title": "Eleanor's diary, page 1",
+   "text": "June 9, 1962. Walter says the pond is perfectly safe. A. has been begging for weeks. His sailboat is ready, he has painted the name on it himself.",
+   "category": "Diary"
+  },
+  {
+   "id": "diary-2",
+   "title": "Eleanor's diary, page 2",
+   "text": "June 10. I only went inside for the telephone. Two minutes. It was two minutes.",
+   "category": "Diary"
+  },
+  {
+   "id": "diary-3",
+   "title": "Eleanor's diary, page 3",
+   "text": "Walter took every picture of him down. I hid one. I tore it so he would not find it whole. I keep the pieces in the study, where Walter never goes.",
+   "category": "Diary"
+  },
+  {
+   "id": "diary-4",
+   "title": "Eleanor's diary, page 4",
+   "text": "If I keep the house exactly as it was, then it is still the 9th of June. I can still say no. I will wind the clocks back every night.",
+   "category": "Diary"
+  },
+  {
+   "id": "portrait-photo",
+   "title": "Polaroid of the portrait",
+   "text": "In the painting the fourth face is scratched out. In the Polaroid it isn't: a boy of seven with a toy sailboat. On the hull, in careful red letters: ABEL.",
+   "category": "Photographs"
+  },
+  {
+   "id": "crib-photo",
+   "title": "Polaroid of the nursery",
+   "text": "The crib is empty in the room. In the photograph a woman is standing over it, rocking nothing, looking straight at the camera.",
+   "category": "Photographs"
+  },
+  {
+   "id": "hall-photo",
+   "title": "Polaroid of the hallway",
+   "text": "The hallway in the photo is the right length: short, with three doors. Whatever you're walking through, it isn't this.",
+   "category": "Photographs"
+  },
+  {
+   "id": "lullaby",
+   "title": "The lullaby",
+   "text": "The piano knows one song. \"Sail on, little sailor, the pond's only deep in your dreams…\"",
+   "category": "Songs"
+  },
+  {
+   "id": "record",
+   "title": "The record",
+   "text": "A 45 with a hand-written label: \"For Abel, 7th birthday.\" Eleanor's voice, younger, singing the lullaby and laughing halfway through.",
+   "category": "Songs"
+  },
+  {
+   "id": "evp-abel",
+   "title": "Voice on the tape",
+   "text": "\"Abel, come inside. It's getting dark.\"",
+   "category": "Recordings"
+  },
+  {
+   "id": "chair",
+   "title": "The fourth chair",
+   "text": "Turned to the wall since 1962. Someone has been setting a place there every night, with a glass of milk.",
+   "category": "Notes"
+  },
+  {
+   "id": "blueprints",
+   "title": "The blueprints",
+   "text": "The original 1931 plans. Upstairs: three rooms off a short hall. No fourth room. No red room.",
+   "category": "Notes"
+  }
+ ],
+ "scatter": [
+  {
+   "id": "s-diary",
+   "name": "Eleanor's diary pages",
+   "things": [
+    {
+     "kind": "lore",
+     "id": "diary-1",
+     "label": "A page torn from a diary"
+    },
+    {
+     "kind": "lore",
+     "id": "diary-2",
+     "label": "A diary page, water-stained"
+    },
+    {
+     "kind": "lore",
+     "id": "diary-3",
+     "label": "A folded diary page"
+    }
+   ],
+   "where": {
+    "nodeTag": "searchable"
+   },
+   "spread": true
+  }
+ ],
+ "currencies": [
+  {
+   "id": "film",
+   "name": "Film",
+   "symbol": "📷"
+  }
+ ],
+ "shops": [],
+ "abilities": [],
+ "triggers": [
+  {
+   "id": "t-start",
+   "name": "Set up the night",
+   "on": "gameStart",
+   "effects": [
+    {
+     "type": "addTag",
+     "target": "game",
+     "tagId": "dread",
+     "value": 0
+    },
+    {
+     "type": "addTag",
+     "target": "game",
+     "tagId": "clock",
+     "value": 0
+    },
+    {
+     "type": "addTag",
+     "target": "game",
+     "tagId": "loops",
+     "value": 0
+    }
+   ]
+  },
+  {
+   "id": "t-kept",
+   "name": "Dread 10: the house keeps you",
+   "on": "afterChoice",
+   "priority": 1,
+   "when": {
+    "type": "formula",
+    "formula": "game.dread >= 10"
+   },
+   "effects": [
+    {
+     "type": "endGame",
+     "endingNodeId": "end-kept"
+    }
+   ]
+  },
+  {
+   "id": "t-tick",
+   "name": "Ten minutes pass",
+   "on": "afterChoice",
+   "priority": 2,
+   "effects": [
+    {
+     "type": "modifyTag",
+     "target": "game",
+     "tagId": "clock",
+     "add": 1
+    }
+   ]
+  },
+  {
+   "id": "t-three",
+   "name": "3:00 AM: the house rewinds",
+   "on": "afterChoice",
+   "priority": 3,
+   "when": {
+    "type": "formula",
+    "formula": "game.clock >= 18 and game.dread < 10"
+   },
+   "effects": [
+    {
+     "type": "addTag",
+     "target": "game",
+     "tagId": "clock",
+     "value": 0
+    },
+    {
+     "type": "modifyTag",
+     "target": "game",
+     "tagId": "loops",
+     "add": 1
+    },
+    {
+     "type": "modifyTag",
+     "target": "game",
+     "tagId": "dread",
+     "add": 1
+    },
+    {
+     "type": "gotoNode",
+     "nodeId": "rewind"
+    }
+   ]
+  },
+  {
+   "id": "t-events",
+   "name": "The house does something",
+   "on": "enterNode",
+   "chance": {
+    "base": 22
+   },
+   "when": {
+    "type": "formula",
+    "formula": "game.clock > 0"
+   },
+   "effects": [
+    {
+     "type": "random",
+     "options": [
+      {
+       "weight": 2,
+       "effects": [
+        {
+         "type": "message",
+         "text": "Somewhere below you, the piano plays one note. Just one."
+        }
+       ]
+      },
+      {
+       "weight": 2,
+       "effects": [
+        {
+         "type": "message",
+         "text": "A telephone rings inside the wall. Nobody has had a phone line here since 1987."
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": 1
+        }
+       ]
+      },
+      {
+       "weight": 2,
+       "effects": [
+        {
+         "type": "message",
+         "text": "Small, wet footprints cross the floor in front of you and stop at the wall."
+        }
+       ]
+      },
+      {
+       "weight": 1,
+       "effects": [
+        {
+         "type": "message",
+         "text": "Every door upstairs slams, one after another, like someone running through the house."
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": 1
+        }
+       ]
+      },
+      {
+       "weight": 1,
+       "effects": [
+        {
+         "type": "message",
+         "text": "The smell of cut grass and pond water, for one breath. Then pressed flowers again."
+        }
+       ]
+      },
+      {
+       "weight": 1,
+       "effects": [
+        {
+         "type": "message",
+         "text": "You hear a woman singing in the next room, softly, and you feel, for a moment, completely safe."
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": -1
+        }
+       ]
+      },
+      {
+       "weight": 1,
+       "effects": [
+        {
+         "type": "message",
+         "text": "Your flashlight flickers and shows, for one frame, someone standing much too close."
+        },
+        {
+         "type": "modifyTag",
+         "target": "game",
+         "tagId": "dread",
+         "add": 1
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "calcs": [
+  {
+   "id": "memories",
+   "name": "Memories found",
+   "formula": "game.memsong + game.memphoto + game.memname",
+   "description": "How many of the three things Eleanor lost the party has found."
+  }
+ ]
+}

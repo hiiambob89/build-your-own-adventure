@@ -85,7 +85,7 @@ export function emit(ctx: EngineContext, event: TriggerEvent, opts: EmitOptions 
     if (f.trigger.chance) {
       const c = computeChance(ctx, f.trigger.chance, scope)
       const roll = ctx.rng.int(1, 100)
-      log(ctx, { kind: 'roll', message: `${f.label}: ${c.total}% — rolled ${roll} — ${roll <= c.total ? 'triggers' : 'nothing happens'}.`, detail: { chance: c.total, roll, breakdown: c.parts } })
+      log(ctx, { kind: 'roll', message: `${f.label}: ${c.total}% — rolled ${roll} — ${roll <= c.total ? 'triggers' : 'nothing happens'}.`, detail: { chance: c.total, roll, breakdown: c.parts, dmOnly: true } })
       if (roll > c.total) continue
     }
     counts[firesKey] = (counts[firesKey] ?? 0) + 1

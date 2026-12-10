@@ -41,7 +41,17 @@ type Props<T> = { adventure: Adventure; value: T; onChange: (v: T) => void }
 const Row = ({ children }: { children: ReactNode }) => <div className="inline">{children}</div>
 
 /** A list of ability ids (classes, items, tags, enemies). */
-export function AbilityList({ adventure, value, onChange, label = 'Combat abilities' }: { adventure: Adventure; value: string[] | undefined; onChange: (v: string[] | undefined) => void; label?: string }) {
+export function AbilityList({
+  adventure,
+  value,
+  onChange,
+  label = 'Combat abilities',
+}: {
+  adventure: Adventure
+  value: string[] | undefined
+  onChange: (v: string[] | undefined) => void
+  label?: string
+}) {
   const list = value ?? []
   const all = adventure.abilities ?? []
   return (
@@ -93,7 +103,19 @@ const opt = <T,>(v: T | '' | undefined | 0) => (v === '' || v === undefined ? un
 // Reusable sub-editors
 // ---------------------------------------------------------------------------
 
-export function StatMapEditor({ adventure, value, onChange, label = 'Stats', placeholderFrom }: { adventure: Adventure; value: Record<string, number>; onChange: (v: Record<string, number>) => void; label?: string; placeholderFrom?: Record<string, number> }) {
+export function StatMapEditor({
+  adventure,
+  value,
+  onChange,
+  label = 'Stats',
+  placeholderFrom,
+}: {
+  adventure: Adventure
+  value: Record<string, number>
+  onChange: (v: Record<string, number>) => void
+  label?: string
+  placeholderFrom?: Record<string, number>
+}) {
   if (!adventure.stats.length) return <p className="hint">Add stats in the Stats tab first.</p>
   return (
     <>
@@ -177,7 +199,17 @@ function ItemStacks({ adventure, value, onChange, label = 'Items' }: { adventure
   )
 }
 
-export function MoneyMap({ adventure, value, onChange, label = 'Money' }: { adventure: Adventure; value: Record<string, number> | undefined; onChange: (v: Record<string, number> | undefined) => void; label?: string }) {
+export function MoneyMap({
+  adventure,
+  value,
+  onChange,
+  label = 'Money',
+}: {
+  adventure: Adventure
+  value: Record<string, number> | undefined
+  onChange: (v: Record<string, number> | undefined) => void
+  label?: string
+}) {
   if (!adventure.currencies?.length) return null
   return (
     <>
@@ -244,7 +276,10 @@ export function ReactionsField({ adventure, value, onChange, ownerLabel }: { adv
               value={(r.match.categories ?? []).join(', ')}
               placeholder="curse, fire, poison…"
               onChange={(v) => {
-                const cats = v.split(',').map((s) => s.trim()).filter(Boolean)
+                const cats = v
+                  .split(',')
+                  .map((s) => s.trim())
+                  .filter(Boolean)
                 set(i, { ...r, match: { ...r.match, categories: cats.length ? cats : undefined } })
               }}
             />
@@ -284,7 +319,14 @@ export function ReactionsField({ adventure, value, onChange, ownerLabel }: { adv
                 onChange={(t) =>
                   set(i, {
                     ...r,
-                    do: t === 'block' ? { type: 'block' } : t === 'modifyAmount' ? { type: 'modifyAmount', multiply: 0.5 } : t === 'redirect' ? { type: 'redirect', target: { type: 'select', pick: 'random', from: 'group' } } : { type: 'effects', effects: [] },
+                    do:
+                      t === 'block'
+                        ? { type: 'block' }
+                        : t === 'modifyAmount'
+                          ? { type: 'modifyAmount', multiply: 0.5 }
+                          : t === 'redirect'
+                            ? { type: 'redirect', target: { type: 'select', pick: 'random', from: 'group' } }
+                            : { type: 'effects', effects: [] },
                   })
                 }
               />
@@ -303,7 +345,11 @@ export function ReactionsField({ adventure, value, onChange, ownerLabel }: { adv
               <span>Used up?</span>
               <Num label="item qty" value={r.consume?.itemQty} min={0} onChange={(n) => set(i, { ...r, consume: n || r.consume?.removeTag ? { ...r.consume, itemQty: n || undefined } : undefined })} />
               <label className="inline" style={{ marginBottom: 0 }}>
-                <input type="checkbox" checked={!!r.consume?.removeTag} onChange={(e) => set(i, { ...r, consume: e.target.checked || r.consume?.itemQty ? { ...r.consume, removeTag: e.target.checked || undefined } : undefined })} />
+                <input
+                  type="checkbox"
+                  checked={!!r.consume?.removeTag}
+                  onChange={(e) => set(i, { ...r, consume: e.target.checked || r.consume?.itemQty ? { ...r.consume, removeTag: e.target.checked || undefined } : undefined })}
+                />
                 <span>remove the tag</span>
               </label>
             </Row>
@@ -352,7 +398,16 @@ export function TagForm({ adventure, value, onChange }: Props<TagDef>) {
   return (
     <>
       <IdName value={value} onChange={onChange} />
-      <Sel label="Kind" value={value.kind} options={[{ value: 'plain', label: 'plain (flag / memory)' }, { value: 'skill', label: 'skill' }, { value: 'status', label: 'status' }]} onChange={(kind) => onChange({ ...value, kind })} />
+      <Sel
+        label="Kind"
+        value={value.kind}
+        options={[
+          { value: 'plain', label: 'plain (flag / memory)' },
+          { value: 'skill', label: 'skill' },
+          { value: 'status', label: 'status' },
+        ]}
+        onChange={(kind) => onChange({ ...value, kind })}
+      />
       <div className="inline" style={{ flexWrap: 'wrap' }}>
         <span>Can be on:</span>
         {SCOPES.map((s) => (
@@ -374,7 +429,15 @@ export function TagForm({ adventure, value, onChange }: Props<TagDef>) {
         <span>has a number (counter / level)</span>
       </label>
       <label className="inline">
-        <input type="checkbox" checked={!!value.decay} onChange={(e) => onChange({ ...value, hasValue: e.target.checked ? true : value.hasValue, decay: e.target.checked ? { on: 'afterChoice', by: 1, removeAtZero: true } : undefined })} />
+        <input type="checkbox" checked={!!value.quiet} onChange={(e) => onChange({ ...value, quiet: e.target.checked || undefined })} />
+        <span>quiet: don't write changes to the log (e.g. a turn counter)</span>
+      </label>
+      <label className="inline">
+        <input
+          type="checkbox"
+          checked={!!value.decay}
+          onChange={(e) => onChange({ ...value, hasValue: e.target.checked ? true : value.hasValue, decay: e.target.checked ? { on: 'afterChoice', by: 1, removeAtZero: true } : undefined })}
+        />
         <span>counts down (e.g. poisoned 3 → 0)</span>
       </label>
       {value.decay && (
@@ -441,12 +504,19 @@ export function ItemForm({ adventure, value, onChange }: Props<ItemDef>) {
           <Pick kind="stat" value={m.statId} onChange={(statId) => onChange({ ...value, passiveModifiers: value.passiveModifiers!.map((x, k) => (k === i ? { ...x, statId } : x)) })} />
           <span>+</span>
           <Num value={m.add} onChange={(add) => onChange({ ...value, passiveModifiers: value.passiveModifiers!.map((x, k) => (k === i ? { ...x, add } : x)) })} />
-          <button className="btn small ghost danger" onClick={() => onChange({ ...value, passiveModifiers: value.passiveModifiers!.filter((_, k) => k !== i).length ? value.passiveModifiers!.filter((_, k) => k !== i) : undefined })}>
+          <button
+            className="btn small ghost danger"
+            onClick={() => onChange({ ...value, passiveModifiers: value.passiveModifiers!.filter((_, k) => k !== i).length ? value.passiveModifiers!.filter((_, k) => k !== i) : undefined })}
+          >
             ✕
           </button>
         </Row>
       ))}
-      <button className="btn small" disabled={!adventure.stats.length} onClick={() => onChange({ ...value, passiveModifiers: [...(value.passiveModifiers ?? []), { statId: adventure.stats[0]?.id ?? '', add: 1 }] })}>
+      <button
+        className="btn small"
+        disabled={!adventure.stats.length}
+        onClick={() => onChange({ ...value, passiveModifiers: [...(value.passiveModifiers ?? []), { statId: adventure.stats[0]?.id ?? '', add: 1 }] })}
+      >
         + bonus
       </button>
       <H>Using it</H>
@@ -463,21 +533,37 @@ export function ItemForm({ adventure, value, onChange }: Props<ItemDef>) {
       {value.readable && (
         <>
           <Area label="Text" value={value.readable.text} onChange={(text) => onChange({ ...value, readable: { ...value.readable!, text } })} />
-          <Pick kind="lore" label="Adds to journal" value={value.readable.loreId} allowEmpty="(nothing)" onChange={(loreId) => onChange({ ...value, readable: { ...value.readable!, loreId: loreId || undefined } })} />
+          <Pick
+            kind="lore"
+            label="Adds to journal"
+            value={value.readable.loreId}
+            allowEmpty="(nothing)"
+            onChange={(loreId) => onChange({ ...value, readable: { ...value.readable!, loreId: loreId || undefined } })}
+          />
         </>
       )}
       {(adventure.currencies?.length ?? 0) > 0 && (
         <>
           <H>Value (shops)</H>
           <Row>
-            <Num value={value.value?.amount} min={0} onChange={(amount) => onChange({ ...value, value: amount ? { currencyId: value.value?.currencyId ?? adventure.currencies![0].id, amount } : undefined })} />
-            <Pick kind="currency" value={value.value?.currencyId ?? adventure.currencies![0].id} onChange={(currencyId) => value.value && onChange({ ...value, value: { ...value.value, currencyId } })} />
+            <Num
+              value={value.value?.amount}
+              min={0}
+              onChange={(amount) => onChange({ ...value, value: amount ? { currencyId: value.value?.currencyId ?? adventure.currencies![0].id, amount } : undefined })}
+            />
+            <Pick
+              kind="currency"
+              value={value.value?.currencyId ?? adventure.currencies![0].id}
+              onChange={(currencyId) => value.value && onChange({ ...value, value: { ...value.value, currencyId } })}
+            />
           </Row>
         </>
       )}
       <H>In a fight</H>
       <OptAmount label="Weapon (Attack uses the best weapon carried)" value={value.damage} onChange={(damage) => onChange({ ...value, damage })} fallback={{ min: 1, max: 4 }} />
-      {value.damage !== undefined && <Pick kind="stat" label="Attacks with" value={value.attackStat} allowEmpty="(default attack stat)" onChange={(attackStat) => onChange({ ...value, attackStat: attackStat || undefined })} />}
+      {value.damage !== undefined && (
+        <Pick kind="stat" label="Attacks with" value={value.attackStat} allowEmpty="(default attack stat)" onChange={(attackStat) => onChange({ ...value, attackStat: attackStat || undefined })} />
+      )}
       <AbilityList adventure={adventure} value={value.abilities} onChange={(abilities) => onChange({ ...value, abilities })} label="Abilities while carried" />
       <TriggersField title="Triggers (self = the holder)" value={value.triggers} onChange={(triggers) => onChange({ ...value, triggers })} ctx={{ adventure, hasSelf: true }} />
       <ReactionsField adventure={adventure} value={value.reactions} onChange={(reactions) => onChange({ ...value, reactions })} ownerLabel="this item" />
@@ -508,7 +594,9 @@ export function EnemyForm({ adventure, value, onChange }: Props<EnemyDef>) {
         onChange={(t) => onChange({ ...value, targeting: t === 'random' ? undefined : t })}
       />
       <AbilityList adventure={adventure} value={value.abilities} onChange={(abilities) => onChange({ ...value, abilities })} />
-      {(value.abilities?.length ?? 0) > 0 && <Num label="% chance per turn to use an ability" value={value.abilityChance ?? 30} min={0} max={100} onChange={(n) => onChange({ ...value, abilityChance: n === 30 ? undefined : n })} />}
+      {(value.abilities?.length ?? 0) > 0 && (
+        <Num label="% chance per turn to use an ability" value={value.abilityChance ?? 30} min={0} max={100} onChange={(n) => onChange({ ...value, abilityChance: n === 30 ? undefined : n })} />
+      )}
       <TriggersField title="Triggers (self = this enemy)" value={value.triggers} onChange={(triggers) => onChange({ ...value, triggers })} ctx={{ adventure, hasSelf: true }} />
       <ReactionsField adventure={adventure} value={value.reactions} onChange={(reactions) => onChange({ ...value, reactions })} ownerLabel="this enemy" />
       <MercyEditor adventure={adventure} value={value} onChange={onChange} />
@@ -537,12 +625,28 @@ function MercyEditor({ adventure, value, onChange }: Props<EnemyDef>) {
           <div className="inline">
             <Txt label="ACT" value={a.name} placeholder="e.g. Compliment" onChange={(name) => setAct(i, { name, id: a.id || slug(name) })} />
             <Num label="Mercy" value={a.mercy} onChange={(mercy) => setAct(i, { mercy })} />
-            <button className="btn small ghost danger" aria-label="Remove ACT" onClick={() => onChange({ ...value, acts: acts.filter((_, k) => k !== i).length ? acts.filter((_, k) => k !== i) : undefined })}>
+            <button
+              className="btn small ghost danger"
+              aria-label="Remove ACT"
+              onClick={() => onChange({ ...value, acts: acts.filter((_, k) => k !== i).length ? acts.filter((_, k) => k !== i) : undefined })}
+            >
               ✕
             </button>
           </div>
           <Txt label="It says" wide value={a.text} placeholder="e.g. The slime wobbles happily." onChange={(text) => setAct(i, { text: text || undefined })} />
-          <EffectsField title="Also (target = this enemy, self = the hero)" value={a.effects} onChange={(effects) => setAct(i, { effects })} ctx={{ adventure, hasSelf: true, bindings: ['self', 'target'] }} />
+          <EffectsField
+            title="Also (target = this enemy, self = the hero)"
+            value={a.effects}
+            onChange={(effects) => setAct(i, { effects })}
+            ctx={{ adventure, hasSelf: true, bindings: ['self', 'target'] }}
+          />
+          <ConditionField
+            title="Only offered when"
+            value={a.when}
+            onChange={(when) => setAct(i, { when })}
+            ctx={{ adventure, hasSelf: true, bindings: ['self', 'target'] }}
+            addLabel="+ Only offer this ACT if… (e.g. the party has the music box)"
+          />
         </div>
       ))}
       <button className="btn small" onClick={() => onChange({ ...value, acts: [...acts, { id: `act${acts.length + 1}`, name: 'Talk', mercy: 50 }] })}>
@@ -559,7 +663,11 @@ function MercyEditor({ adventure, value, onChange }: Props<EnemyDef>) {
     </details>
   )
 }
-const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'act'
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || 'act'
 
 export function AbilityForm({ adventure, value, onChange }: Props<AbilityDef>) {
   const hostile = value.target === 'enemy' || value.target === 'allEnemies'
@@ -599,8 +707,15 @@ export function AbilityForm({ adventure, value, onChange }: Props<AbilityDef>) {
       <LogicContext.Provider value={{ adventure, hasSelf: true, bindings: ['self', 'target'] }}>
         <OptAmount label="Deals damage" value={value.damage} onChange={(damage) => onChange({ ...value, damage })} fallback={{ min: 1, max: 3 }} />
       </LogicContext.Provider>
-      <EffectsField title="Also on each target (target = who it hits, self = the user)" value={value.effects} onChange={(effects) => onChange({ ...value, effects })} ctx={{ adventure, hasSelf: true, bindings: ['self', 'target'] }} />
-      {roll !== 'none' && <EffectsField title="On a miss" value={value.missEffects} onChange={(missEffects) => onChange({ ...value, missEffects })} ctx={{ adventure, hasSelf: true, bindings: ['self', 'target'] }} />}
+      <EffectsField
+        title="Also on each target (target = who it hits, self = the user)"
+        value={value.effects}
+        onChange={(effects) => onChange({ ...value, effects })}
+        ctx={{ adventure, hasSelf: true, bindings: ['self', 'target'] }}
+      />
+      {roll !== 'none' && (
+        <EffectsField title="On a miss" value={value.missEffects} onChange={(missEffects) => onChange({ ...value, missEffects })} ctx={{ adventure, hasSelf: true, bindings: ['self', 'target'] }} />
+      )}
       <Num label="Uses per fight (blank = unlimited)" value={value.usesPerCombat} min={1} onChange={(n) => onChange({ ...value, usesPerCombat: n || undefined })} />
     </>
   )
@@ -633,7 +748,8 @@ export function CalcForm({ adventure, value, onChange }: Props<CalcDef>) {
       <FormulaInput label="Formula" value={value.formula} onChange={(formula) => onChange({ ...value, formula })} />
       <Area label="Notes" value={value.description} placeholder="What it means, e.g. how scary the party looks" onChange={(d) => onChange({ ...value, description: d || undefined })} />
       <p className="hint">
-        It’s worked out wherever it’s used, for whoever is acting there. Calculations can use other calculations (not themselves). Example: <code>acting.STR + acting.DEX * 2</code>, then a check chance of <code>40 + calc.{value.id}</code>.
+        It’s worked out wherever it’s used, for whoever is acting there. Calculations can use other calculations (not themselves). Example: <code>acting.STR + acting.DEX * 2</code>, then a check
+        chance of <code>40 + calc.{value.id}</code>.
       </p>
     </LogicContext.Provider>
   )
@@ -659,7 +775,11 @@ export function ShopForm({ adventure, value, onChange }: Props<ShopDef>) {
             </Row>
             <Row>
               <span>Price</span>
-              <Num value={l.price?.amount} min={0} onChange={(amount) => setL({ price: amount || amount === 0 ? { currencyId: l.price?.currencyId ?? adventure.currencies?.[0]?.id ?? 'gold', amount } : undefined })} />
+              <Num
+                value={l.price?.amount}
+                min={0}
+                onChange={(amount) => setL({ price: amount || amount === 0 ? { currencyId: l.price?.currencyId ?? adventure.currencies?.[0]?.id ?? 'gold', amount } : undefined })}
+              />
               <span className="hint">{l.price ? '' : item?.value ? `(item value ${item.value.amount})` : '(no value set!)'}</span>
             </Row>
             <Num label="Stock (blank = unlimited)" value={l.qty} min={0} onChange={(qty) => setL({ qty: opt<number>(qty) })} />
@@ -679,7 +799,9 @@ export function ShopForm({ adventure, value, onChange }: Props<ShopDef>) {
         <input type="checkbox" checked={value.buybackRate !== undefined} onChange={(e) => onChange({ ...value, buybackRate: e.target.checked ? 0.5 : undefined })} />
         <span>buys items back</span>
       </label>
-      {value.buybackRate !== undefined && <Num label="at (0–1 of value)" value={value.buybackRate} step={0.05} min={0} max={1} onChange={(b) => onChange({ ...value, buybackRate: Math.min(1, Math.max(0, b)) })} />}
+      {value.buybackRate !== undefined && (
+        <Num label="at (0–1 of value)" value={value.buybackRate} step={0.05} min={0} max={1} onChange={(b) => onChange({ ...value, buybackRate: Math.min(1, Math.max(0, b)) })} />
+      )}
     </>
   )
 }
@@ -695,7 +817,14 @@ export function ScatterForm({ adventure, value, onChange }: Props<ScatterRule>) 
         return (
           <div key={i} className="subcard">
             <Row>
-              <Sel value={t.kind} options={[{ value: 'lore', label: 'lore note' }, { value: 'item', label: 'item' }]} onChange={(kind) => setT({ kind, id: '' })} />
+              <Sel
+                value={t.kind}
+                options={[
+                  { value: 'lore', label: 'lore note' },
+                  { value: 'item', label: 'item' },
+                ]}
+                onChange={(kind) => setT({ kind, id: '' })}
+              />
               <Pick kind={t.kind === 'item' ? 'item' : 'lore'} value={t.id} onChange={(id) => setT({ id })} />
               <button className="btn small ghost danger" onClick={() => onChange({ ...value, things: value.things.filter((_, k) => k !== i) })}>
                 ✕
@@ -725,7 +854,14 @@ export function ScatterForm({ adventure, value, onChange }: Props<ScatterRule>) 
           </label>
         ))}
       </div>
-      <Pick kind="tag" label="…or every room tagged" value={value.where.nodeTag} allowEmpty="(none)" filter={(t) => (t as TagDef).scopes?.includes('node')} onChange={(nodeTag) => onChange({ ...value, where: { ...value.where, nodeTag: nodeTag || undefined } })} />
+      <Pick
+        kind="tag"
+        label="…or every room tagged"
+        value={value.where.nodeTag}
+        allowEmpty="(none)"
+        filter={(t) => (t as TagDef).scopes?.includes('node')}
+        onChange={(nodeTag) => onChange({ ...value, where: { ...value.where, nodeTag: nodeTag || undefined } })}
+      />
       <label className="inline">
         <input type="checkbox" checked={value.spread !== false} onChange={(e) => onChange({ ...value, spread: e.target.checked ? undefined : false })} />
         <span>spread out (one per room while rooms remain)</span>

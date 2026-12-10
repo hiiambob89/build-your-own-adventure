@@ -7,6 +7,7 @@ import { CombatPanel } from './components/Combat'
 import { MinigameGame, MinigameWaiting } from '../minigames/MinigamePlayer'
 import { useHost } from '../net/host'
 import { ProposalBanner } from '../net/ProposalBanner'
+import { useMood } from './mood'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Action } from '../schema'
 import { ChoiceList } from './components/Choices'
@@ -58,6 +59,7 @@ export function PlayScreen({ dm }: { dm: boolean }) {
     channel.current?.post(msg)
   }, [adventure, run])
 
+  useMood(adventure?.settings.mood)
   // keyboard: 1–9 take a choice, Space/Enter continues
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -26,7 +26,7 @@ test('home lists the samples and both themes render', async ({ page }) => {
 
 test('play the showcase: choices, rolls, encounter, undo', async ({ page }) => {
   const errors = watchErrors(page)
-  await page.getByRole('button', { name: 'Run as DM' }).first().click()
+  await page.locator('.adv-row', { hasText: 'Sunken Shrine' }).getByRole('button', { name: 'Run as DM', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Village of Fenmoor' })).toBeVisible()
   await page.getByRole('button', { name: 'Take the forest road' }).click()
   await expect(page.getByText(/Random encounter:/).first()).toBeVisible()
@@ -41,7 +41,7 @@ test('play the showcase: choices, rolls, encounter, undo', async ({ page }) => {
 
 test('TV display mirrors the DM window', async ({ page, context }) => {
   const errors = watchErrors(page)
-  await page.getByRole('button', { name: 'Run as DM' }).first().click()
+  await page.locator('.adv-row', { hasText: 'Sunken Shrine' }).getByRole('button', { name: 'Run as DM', exact: true }).click()
   const tv = await context.newPage()
   const tvErrors = watchErrors(tv)
   await tv.goto('/#/display')
@@ -73,7 +73,7 @@ test('editor: new from starter pack, add scenes, find one, play', async ({ page 
 
 test('folders: group scenes, collapse, expand', async ({ page }) => {
   const errors = watchErrors(page)
-  await page.getByRole('button', { name: 'Edit' }).first().click()
+  await page.locator('.adv-row', { hasText: 'Sunken Shrine' }).getByRole('button', { name: 'Edit', exact: true }).click()
   page.once('dialog', (d) => d.accept('Encounters'))
   for (const t of ['Wolf pack', 'Revenge']) {
     await page
@@ -94,7 +94,7 @@ test('folders: group scenes, collapse, expand', async ({ page }) => {
 
 test('DM save slot: save, reload, continue from Home', async ({ page }) => {
   const errors = watchErrors(page)
-  await page.getByRole('button', { name: 'Run as DM' }).first().click()
+  await page.locator('.adv-row', { hasText: 'Sunken Shrine' }).getByRole('button', { name: 'Run as DM', exact: true }).click()
   await page.getByRole('button', { name: 'Take the river road' }).click()
   await expect(page.getByRole('heading', { name: /River road/ })).toBeVisible()
   await page.getByLabel('Save name').fill('Before the bridge')
@@ -128,7 +128,7 @@ test('logic wizard: add an effect on enter, test it, see it in play', async ({ p
 
 test('nested folders: folder inside a folder, collapse the outer one', async ({ page }) => {
   const errors = watchErrors(page)
-  await page.getByRole('button', { name: 'Edit' }).first().click()
+  await page.locator('.adv-row', { hasText: 'Sunken Shrine' }).getByRole('button', { name: 'Edit', exact: true }).click()
   const card = (t: string) =>
     page
       .locator('.react-flow__node')
@@ -153,7 +153,7 @@ test('nested folders: folder inside a folder, collapse the outer one', async ({ 
 
 test('combat: DM forces the goblin chief, heroes fight, the TV shows enemy health', async ({ page, context }) => {
   const errors = watchErrors(page)
-  await page.getByRole('button', { name: 'Run as DM' }).first().click()
+  await page.locator('.adv-row', { hasText: 'Sunken Shrine' }).getByRole('button', { name: 'Run as DM', exact: true }).click()
   await page.getByLabel('Force encounter').selectOption('e-chief')
   const tv = await context.newPage()
   await tv.goto('/#/display')
@@ -179,7 +179,7 @@ test('combat: DM forces the goblin chief, heroes fight, the TV shows enemy healt
 
 test('editor: every library form opens without errors', async ({ page }) => {
   const errors = watchErrors(page)
-  await page.getByRole('button', { name: 'Edit' }).first().click()
+  await page.locator('.adv-row', { hasText: 'Sunken Shrine' }).getByRole('button', { name: 'Edit', exact: true }).click()
   const nav = page.getByRole('navigation', { name: 'Library' })
   for (const tab of ['Stats', 'Tags', 'Classes', 'Characters', 'Abilities', 'Items', 'Enemies', 'Encounter pools', 'Lore', 'Currencies', 'Shops', 'Scatter']) {
     await nav.getByRole('button', { name: new RegExp(`^${tab}`) }).click()
@@ -223,7 +223,7 @@ test('phones: DM hosts, a phone joins, claims a character, proposes a choice, DM
   await dm.goto('/?net=local#/')
   await dm.evaluate(() => localStorage.clear())
   await dm.goto('/?net=local#/')
-  await dm.getByRole('button', { name: 'Run as DM' }).first().click()
+  await dm.locator('.adv-row', { hasText: 'Sunken Shrine' }).getByRole('button', { name: 'Run as DM', exact: true }).click()
   await dm.getByRole('button', { name: /Let players join/ }).click()
   const code = (await dm.locator('.host-code').innerText()).trim()
   expect(code).toMatch(/^[A-Z0-9]{6}$/)
@@ -263,7 +263,7 @@ test('phones: DM hosts, a phone joins, claims a character, proposes a choice, DM
 
 test('share link: make a link in the editor, open it fresh, run it as DM, save a copy', async ({ page, context }) => {
   const errors = watchErrors(page)
-  await page.getByRole('button', { name: 'Edit' }).first().click()
+  await page.locator('.adv-row', { hasText: 'Sunken Shrine' }).getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('button', { name: '🔗 Share' }).click()
   const url = await page.getByRole('dialog', { name: 'Share link' }).getByLabel('Share link').inputValue()
   expect(url).toMatch(/#\/s\/1\./)
@@ -422,7 +422,7 @@ test('phones: a mini-game pops up on the phone of the player who made the choice
 test('relay can be pasted while hosting; restarting keeps the room code', async ({ page }) => {
   const errors = watchErrors(page)
   await page.goto('/?net=local#/')
-  await page.getByRole('button', { name: 'Run as DM' }).first().click()
+  await page.locator('.adv-row', { hasText: 'Sunken Shrine' }).getByRole('button', { name: 'Run as DM', exact: true }).click()
   await page.getByRole('button', { name: /Let players join/ }).click()
   const code = (await page.locator('.host-code').innerText()).trim()
   await page.getByText('Phones can’t connect?').click()
@@ -509,4 +509,110 @@ test('nothing jumps during a fight: the fight panel keeps its place and size thr
   }
   const moved = seen.filter((s) => Math.abs(s.y - start.y) > 2 || Math.abs(s.h - start.h) > 2)
   expect(moved, `fight panel started at y=${start.y} h=${start.h}`).toEqual([])
+})
+
+test('Vesper House in the browser: haunted mood, the shifting hallway, three memories, ACT and SPARE to "Laid to rest"', async ({ page }) => {
+  test.setTimeout(120_000)
+  const errors = watchErrors(page)
+  await page.goto('/')
+  await page.evaluate(() => (localStorage.clear(), localStorage.setItem('cyoa:welcomed', '1')))
+  await page.reload()
+  await page.locator('.adv-row', { hasText: 'Vesper House' }).getByRole('button', { name: 'Run as DM', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-mood', 'haunted')
+  await expect(page.getByRole('heading', { name: 'Linden Row, 11:52 PM' })).toBeVisible()
+  await page.screenshot({ path: 'test-results/vesper-1-porch.png' })
+  await page.getByRole('button', { name: 'Continue' }).click()
+  await page.getByRole('button', { name: 'Go inside' }).click()
+  const heading = () => page.locator('[aria-label="Scene"] h1, [aria-label="Scene"] h2').first().innerText()
+  const game = page.getByLabel('Mini-game')
+  const pass = async () => {
+    await game.getByRole('button', { name: 'Pass', exact: true }).click()
+    await expect(game).toHaveCount(0)
+  }
+  const got = { nursery: false, study: false, bedroom: false, key: false }
+  let shotHall = false
+  for (let step = 0; step < 80; step++) {
+    if (await game.count()) {
+      if (await game.getByLabel('Your answer').count()) {
+        await game.getByLabel('Your answer').fill('Abel')
+        await game.getByRole('button', { name: 'Answer' }).click()
+        await expect(game).toHaveCount(0, { timeout: 3000 })
+      } else await pass()
+      continue
+    }
+    const cont = page.locator('[aria-label="Scene"]').getByRole('button', { name: 'Continue' })
+    if (await cont.count()) {
+      await cont.click()
+      continue
+    }
+    if (await page.getByLabel('Fight').count()) break
+    const h = await heading()
+    const btn = (name: string | RegExp) => page.locator('[aria-label="Choices"], [aria-label="Look around"]').getByRole('button', { name })
+    const click = async (name: string | RegExp) => {
+      await btn(name).first().click()
+      await page.waitForTimeout(120)
+    }
+    if (h === 'The foyer') await click(got.nursery && got.study && got.bedroom && !got.key ? 'The kitchen' : 'Go upstairs')
+    else if (h === 'The kitchen') await click(got.key ? 'Back to the foyer' : 'Go down to the cellar')
+    else if (h === 'The cellar') {
+      if (!got.key) {
+        await click(/Reach into the jar/)
+        got.key = true
+      } else await click('Back up to the kitchen')
+    } else if (h === 'The upstairs hallway') {
+      if (!shotHall) (await page.screenshot({ path: 'test-results/vesper-2-hallway.png' }), (shotHall = true))
+      if (got.nursery && got.study && got.bedroom) await click(got.key ? 'Climb to the attic' : 'Back downstairs')
+      else {
+        const want = !got.nursery ? 'nursery' : !got.study ? 'study' : 'bedroom'
+        if (await btn(`Go back to the ${want}`).count()) await click(`Go back to the ${want}`)
+        else await click('Walk down the hall')
+      }
+    } else if (h === 'The nursery') {
+      if (!got.nursery) {
+        await click('Wind the music box')
+        await pass()
+        got.nursery = true
+      } else await click('Back into the hall')
+    } else if (h === 'The study') {
+      if (!got.study) {
+        await click('Put the photograph back together')
+        await page.screenshot({ path: 'test-results/vesper-3-slide.png' })
+        await pass()
+        got.study = true
+      } else await click('Back into the hall')
+    } else if (h === "Eleanor's bedroom") {
+      if (!got.bedroom) {
+        await click('Look into the mirror')
+        await page.screenshot({ path: 'test-results/vesper-4-mirror.png' })
+        await game.getByLabel('Your answer').fill('Abel')
+        await game.getByRole('button', { name: 'Answer' }).click()
+        await expect(game).toHaveCount(0, { timeout: 3000 })
+        got.bedroom = true
+      } else await click('Back into the hall')
+    } else if (h === 'The red room') await click(/Back into the hall/)
+    else if (h === '3:00 AM') await click('Start again')
+    else await click(/Back/)
+  }
+  const fight = page.getByLabel('Fight')
+  await expect(fight).toBeVisible()
+  await page.screenshot({ path: 'test-results/vesper-5-eleanor.png' })
+  for (const act of ['Hum the lullaby', 'Show her the photograph', 'Say his name']) {
+    if (await game.count()) await pass()
+    const sel = fight.locator('fieldset:not([disabled]) select[aria-label$=": ACT"]').first()
+    await sel.selectOption({ label: act })
+    await page.waitForTimeout(150)
+  }
+  for (let i = 0; i < 6 && !(await page.getByRole('heading', { name: 'Laid to rest' }).count()); i++) {
+    if (await game.count()) {
+      await pass()
+      continue
+    }
+    await fight.locator('fieldset:not([disabled])').getByRole('button', { name: '🕊 Spare' }).first().click()
+    await page.waitForTimeout(150)
+  }
+  await expect(page.getByRole('heading', { name: 'Laid to rest' })).toBeVisible()
+  await page.screenshot({ path: 'test-results/vesper-6-ending.png' })
+  await page.getByRole('link', { name: 'Home' }).click()
+  await expect(page.locator('html')).not.toHaveAttribute('data-mood', 'haunted')
+  expect(errors).toEqual([])
 })

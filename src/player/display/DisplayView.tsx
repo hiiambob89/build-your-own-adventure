@@ -5,6 +5,7 @@
 import { RichText } from '../components/RichText'
 import { DungeonMap } from '../components/DungeonMap'
 import { fxClass, useHpFx } from '../components/useHpFx'
+import { useMood } from '../mood'
 import type { CombatView } from '../../engine'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Adventure, LogEntry, RunState } from '../../schema'
@@ -48,6 +49,7 @@ export function DisplayView() {
   }, [data])
 
   const roll = useRollFlash(data?.run.log)
+  useMood(data?.adventure.settings.mood)
   const lore = useLoreCard(data?.adventure, data?.run.discoveredLore)
   const idle = useIdleCursor()
   const chrome = (
@@ -129,7 +131,7 @@ export function DisplayView() {
         )}
         {view.minigame && (
           <div className="d-prompt">
-            🎮 {view.minigame.playerName}: {view.minigame.prompt}
+            🎮 {view.minigame.prompt}
           </div>
         )}
         {!view.moreBeats && !p && !view.minigame && (

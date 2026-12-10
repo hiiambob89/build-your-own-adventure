@@ -14,6 +14,7 @@ import { EndingCard, Narration, SceneCard } from '../player/components/Scene'
 import { buildView, type PlayView } from '../player/viewModel'
 import { CreateCharacterForm } from '../player/components/CreateCharacter'
 import { forgetJoin, recentlyIn, useClient } from './client'
+import { useMood } from '../player/mood'
 import { PlayerWhispers } from './Whispers'
 import { decodeTurn, normalizeCode } from './transport'
 
@@ -87,6 +88,7 @@ function Phone() {
   const mine = c.mine()
   // the host's game runs in DM mode; a phone must see what players see (no odds, no hidden choices)
   const view = useMemo(() => buildView(adventure, { ...run, mode: 'normal' }), [adventure, run])
+  useMood(adventure.settings.mood)
   const act = (a: Action) => c.act(a)
   const myProposal = c.lobby?.proposals.find((p) => p.clientId === c.clientId)
 
@@ -178,11 +180,23 @@ function PickCharacter({ view }: { view: PlayView }) {
         {view.party.map((p) => {
           const taken = claims[p.id] && claims[p.id] !== c.clientId
           return (
-            <button key={p.id} className="btn choice" disabled={!!taken || p.dead} onClick={() => c.claim(p.id)}>
-              <span>
-                <b>{p.name}</b> {p.className ? `· ${p.className}` : ''}
+            <button key={p.id} className="btn choice pick-char" disabled={!!taken || p.dead} onClick={() => c.claim(p.id)}>
+              <span className="pick-main">
+                <span>
+                  <b>{p.name}</b> {p.className ? `· ${p.className}` : ''}
+                </span>
+                <span className="member-sub">{taken ? `played by ${player(claims[p.id])}` : p.hp ? `HP ${p.hp.current}/${p.hp.max}` : ''}</span>
               </span>
-              <span className="member-sub">{taken ? `played by ${player(claims[p.id])}` : p.hp ? `HP ${p.hp.current}/${p.hp.max}` : ''}</span>
+              {c.adventure?.characters.find((d) => d.id === p.id)?.description && <span className="pick-desc">{c.adventure.characters.find((d) => d.id === p.id)!.description}</span>}
+              {p.stats.length > 0 && (
+                <span className="pick-stats">
+                  {p.stats.map((s) => (
+                    <span key={s.id}>
+                      {s.name} <b>{s.value}</b>
+                    </span>
+                  ))}
+                </span>
+              )}
             </button>
           )
         })}

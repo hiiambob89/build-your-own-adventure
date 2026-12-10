@@ -132,7 +132,7 @@ export function buildGraph(adv: Adventure): Graph {
   for (const p of adv.pools)
     for (const e of p.entries) {
       if (e.resolution !== 'combat' || !e.combat) continue
-      const outs = [e.combat.victory, e.combat.defeat, e.combat.flee?.outcome].filter((o): o is NonNullable<typeof o> => !!o)
+      const outs = [e.combat.victory, e.combat.defeat, e.combat.flee?.outcome, e.combat.pacifist].filter((o): o is NonNullable<typeof o> => !!o)
       fightOuts.set(e.node.id, outs)
       for (const o of outs) {
         if (o.to !== '$stay' && o.to !== '$return') add(e.node.id, o.to)

@@ -301,7 +301,14 @@ export function walkNode(n: StoryNode, path: string, inEncounterNode: boolean, v
     walkEffects(ch.effects, sub(cc, '.effects'), v) // bindings accumulate into outcome effects (same chain)
     const r = ch.resolution
     const outcomes =
-      r.type === 'goto' ? [{ to: r.to, seg: '.resolution' }] : r.type === 'check' ? [{ ...r.success, seg: '.resolution.success' }, { ...r.failure, seg: '.resolution.failure' }] : r.outcomes.map((o, k) => ({ ...o, seg: `.resolution.outcomes[${k}]` }))
+      r.type === 'goto'
+        ? [{ to: r.to, seg: '.resolution' }]
+        : r.type === 'check'
+          ? [
+              { ...r.success, seg: '.resolution.success' },
+              { ...r.failure, seg: '.resolution.failure' },
+            ]
+          : r.outcomes.map((o, k) => ({ ...o, seg: `.resolution.outcomes[${k}]` }))
     if (r.type === 'check') walkChance(r.chance, sub(cc, '.resolution.chance'), v)
     if (r.type === 'weighted') r.outcomes.forEach((o, k) => walkModifiers(o.modifiers, sub(cc, `.resolution.outcomes[${k}]`), v))
     for (const o of outcomes) {
@@ -345,6 +352,7 @@ export function walkAdventure(adv: Adventure, v: Visitor) {
         }
         out(e.combat.victory, 'victory')
         out(e.combat.defeat, 'defeat')
+        if (e.combat.pacifist) out(e.combat.pacifist, 'pacifist')
         if (e.combat.flee) {
           out(e.combat.flee.outcome, 'flee.outcome')
           walkChance(e.combat.flee.chance, { ...ec, path: `${ec.path}.combat.flee.chance` }, v)
@@ -371,6 +379,11 @@ export function walkAdventure(adv: Adventure, v: Visitor) {
     if (en.attackStat) v.ref?.('stat', en.attackStat, ec)
     walkTriggers(en.triggers, ec, v, true)
     walkReactions(en.reactions, ec, v, `Enemy "${en.name}"`)
+    ;(en.acts ?? []).forEach((act, k) => {
+      const ac: WalkCtx = { ...sub(ec, `.acts[${k}]`), where: `${ec.where} ACT "${act.name}"`, bindings: new Set(['self', 'target']) }
+      if (act.when) walkCondition(act.when, sub(ac, '.when'), v)
+      if (act.effects) walkEffects(act.effects, sub(ac, '.effects'), v)
+    })
   })
   adv.tags.forEach((t, i) => {
     for (const a of t.abilities ?? []) v.ref?.('ability', a, root(`tags[${i}]`, `Tag "${t.name}"`))

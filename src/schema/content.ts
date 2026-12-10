@@ -49,6 +49,7 @@ export const TagDef = z.object({
   kind: z.enum(['plain', 'skill', 'status']),
   scopes: z.array(TagScope).min(1),
   hasValue: z.boolean().optional(),
+  quiet: z.boolean().optional(), // changes aren't written to the log (e.g. a turn counter)
   description: optStr,
   system: z.boolean().optional(), // built-in, not deletable
   reactions: z.array(ReactionSchema).optional(),
@@ -196,7 +197,7 @@ export const EnemyDef = z.object({
   abilityChance: z.number().min(0).max(100).optional(), // % chance per turn to use an ability instead of attacking (default 30)
   targeting: z.enum(['random', 'weakest', 'strongest', 'lowestHp']).optional(), // default random
   // Undertale-style: ACT options build mercy; at spareAt (default 100) the enemy can be spared
-  acts: z.array(z.object({ id: Id, name: z.string(), text: optStr, mercy: z.number().int(), effects: z.array(EffectSchema).optional() })).optional(),
+  acts: z.array(z.object({ id: Id, name: z.string(), text: optStr, mercy: z.number().int(), effects: z.array(EffectSchema).optional(), when: ConditionSchema.optional() })).optional(), // when: the ACT only shows up while this is true (e.g. the party holds the music box)
   spareAt: z.number().int().min(0).optional(),
   dodge: z.object({ seconds: z.number().positive().optional(), speed: z.number().positive().optional(), patterns: z.array(z.enum(DODGE_PATTERNS)).optional(), damagePerHit: z.number().int().min(0).optional() }).optional(), // its attacks in 'dodge' fights
   reactions: z.array(ReactionSchema).optional(),
@@ -407,6 +408,7 @@ export const CampaignSettings = z.object({
   defaultChanceMin: z.number(), // default 0
   defaultChanceMax: z.number(), // default 100
   reactionDepthLimit: z.number().int().min(1), // default 10
+  mood: z.enum(['default', 'haunted']).optional(), // look while it's being played (DM screen, phones, TV)
   combat: z
     .object({
       baseHitChance: z.number().optional(), // default 60
