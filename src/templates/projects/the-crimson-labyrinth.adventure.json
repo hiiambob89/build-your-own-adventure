@@ -1,0 +1,1877 @@
+{
+  "schemaVersion": 1,
+  "kind": "adventure",
+  "id": "crimson-labyrinth-v1",
+  "title": "The Crimson Labyrinth",
+  "description": "Spooky Labyrinth (built on YOU WILLDIEAHHHHHH)",
+  "author": "kaden",
+  "createdAt": "2026-12-11T01:22:57.049Z",
+  "updatedAt": "2026-12-11T22:49:06.211Z",
+  "settings": {
+    "inventoryMode": "shared",
+    "partyMode": "allowSplit",
+    "defaultShowOdds": "hidden",
+    "healthEnabled": true,
+    "defaultMaxHp": 10,
+    "deathAtZeroHealth": true,
+    "ghostsEnabled": false,
+    "allowPlayerCharacterCreation": false,
+    "defaultChanceMin": 0,
+    "defaultChanceMax": 100,
+    "reactionDepthLimit": 10,
+    "gameOverNodeId": "game-over"
+  },
+  "stats": [],
+  "tags": [
+    {
+      "id": "dead",
+      "name": "Dead",
+      "kind": "status",
+      "scopes": [
+        "character",
+        "enemy"
+      ],
+      "description": "Cannot act. Applied at 0 HP when death is enabled.",
+      "system": true
+    },
+    {
+      "id": "ghost",
+      "name": "Ghost",
+      "kind": "status",
+      "scopes": [
+        "character"
+      ],
+      "description": "Dead but may take choices marked ghost-allowed.",
+      "system": true
+    },
+    {
+      "id": "allow-split",
+      "name": "Allow split",
+      "kind": "plain",
+      "scopes": [
+        "node"
+      ],
+      "description": "The party may split up at this node.",
+      "system": true
+    },
+    {
+      "id": "tag-abUV",
+      "name": "Dead End Yet?",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "description": "On once the party has seen the Dead End."
+    },
+    {
+      "id": "tag-vvgO",
+      "name": "flip1",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "start": 1,
+      "description": "Which Way? East goes right while this is on, left while off; East flips it."
+    },
+    {
+      "id": "crimson-placed",
+      "name": "Crimson orb made",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "description": "The glass orb was set on the pedestal in the crimson room."
+    },
+    {
+      "id": "blue-placed",
+      "name": "Blue orb made",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "description": "The glass orb was set on the pedestal in the blue room."
+    },
+    {
+      "id": "met-merchant",
+      "name": "Met the merchant",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true
+    },
+    {
+      "id": "trial-passed",
+      "name": "Trial passed",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true
+    },
+    {
+      "id": "merchant-cold",
+      "name": "Merchant won't talk",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "description": "The party lied to him and he saw through it."
+    },
+    {
+      "id": "body-burned",
+      "name": "Body handed over",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "description": "The party gave the stripped man to the merchant. He burned it."
+    },
+    {
+      "id": "man-revived",
+      "name": "Man revived",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "description": "The stripped man was brought back at the altar."
+    },
+    {
+      "id": "spell-merchant",
+      "name": "Merchant's words",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "description": "The merchant's spell: opens the courtyard door and the whistling hole."
+    },
+    {
+      "id": "spell-true",
+      "name": "The stranger's words",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "description": "The revived man's spell: opens the courtyard door and the quiet hole."
+    },
+    {
+      "id": "hole-hard-open",
+      "name": "Whistling hole open",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true
+    },
+    {
+      "id": "hole-easy-open",
+      "name": "Quiet hole open",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true
+    }
+  ],
+  "classes": [],
+  "characters": [
+    {
+      "id": "pc-1",
+      "name": "Rook",
+      "stats": {},
+      "tags": [],
+      "items": []
+    },
+    {
+      "id": "pc-2",
+      "name": "Wren",
+      "stats": {},
+      "tags": [],
+      "items": []
+    },
+    {
+      "id": "pc-3",
+      "name": "Ash",
+      "stats": {},
+      "tags": [],
+      "items": []
+    }
+  ],
+  "items": [
+    {
+      "id": "copper-key",
+      "name": "Copper key",
+      "description": "Small, green at the edges. Warm to the touch.",
+      "tags": []
+    },
+    {
+      "id": "iron-key",
+      "name": "Iron key",
+      "description": "Heavy and plain. It hums faintly near the doors.",
+      "tags": []
+    },
+    {
+      "id": "glass-orb",
+      "name": "Glass orb",
+      "description": "Clear glass, fist-sized, perfectly smooth.",
+      "tags": []
+    },
+    {
+      "id": "crimson-orb",
+      "name": "Crimson orb",
+      "description": "The glass orb, now full of slow crimson smoke.",
+      "tags": []
+    },
+    {
+      "id": "blue-orb",
+      "name": "Blue orb",
+      "description": "The glass orb, now full of slow blue smoke.",
+      "tags": []
+    },
+    {
+      "id": "powder",
+      "name": "Grey-purple powder",
+      "description": "A pouch of fine grey-purple powder. It smells sharp and acidic. The merchant says it will \"help you along\".",
+      "tags": []
+    },
+    {
+      "id": "body",
+      "name": "The stripped man",
+      "description": "A man, stripped bare, cold but not stiff. He looks a lot like the merchant. Heavy.",
+      "tags": []
+    }
+  ],
+  "enemies": [],
+  "nodes": [
+    {
+      "id": "C6iV-ymsov",
+      "type": "start",
+      "title": "The labyrinth gate",
+      "text": "[Draft] A gate of black stone in the hillside. Cold air breathes out of it.",
+      "position": {
+        "x": -27,
+        "y": -408
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-enter",
+          "label": "Step inside",
+          "resolution": {
+            "type": "goto",
+            "to": "yg74xdbtQD"
+          }
+        }
+      ]
+    },
+    {
+      "id": "yg74xdbtQD",
+      "type": "story",
+      "title": "Entrance hall",
+      "text": "[Draft] A long hall. Torch brackets, no torches. Somewhere ahead, water drips.",
+      "position": {
+        "x": -21,
+        "y": -179
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-deeper",
+          "label": "Go deeper",
+          "resolution": {
+            "type": "goto",
+            "to": "fIJbW_AvYh"
+          }
+        },
+        {
+          "id": "c-gate",
+          "label": "Back to the gate",
+          "resolution": {
+            "type": "goto",
+            "to": "C6iV-ymsov"
+          }
+        }
+      ]
+    },
+    {
+      "id": "Xav9aeOEuG",
+      "type": "story",
+      "title": "The altar",
+      "text": "[Draft] A low stone altar under the open sky, worn smooth. A dark stain spreads across the top.",
+      "position": {
+        "x": 200,
+        "y": 1950
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-altar-look",
+          "label": "Examine the altar",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Carvings run around the sides: a figure lying on the altar, and others standing around it with their hands raised. In every carving the standing figures look tired.\n\nThe stain on top is shaped, roughly, like a hand."
+          },
+          "kind": "explore",
+          "commands": [
+            {
+              "id": "t-altar-body",
+              "keywords": [
+                "lay body on altar",
+                "put body on altar",
+                "place body on altar",
+                "body on altar",
+                "lay him on altar",
+                "revive him",
+                "revive body"
+              ],
+              "when": {
+                "type": "hasItem",
+                "target": "actingCharacter",
+                "itemId": "body"
+              },
+              "to": "$stay",
+              "text": "You lay him on the stone. The stain on the altar darkens and spreads under him, and something pulls at all of you, a cold draw from the chest.\n\nHe gasps. His eyes open.",
+              "effects": [
+                {
+                  "type": "removeItem",
+                  "target": "actingCharacter",
+                  "itemId": "body",
+                  "qty": 1
+                },
+                {
+                  "type": "damage",
+                  "target": {
+                    "type": "select",
+                    "pick": "all",
+                    "from": "party"
+                  },
+                  "amount": {
+                    "type": "formula",
+                    "formula": "self.hp / 2"
+                  }
+                },
+                {
+                  "type": "addTag",
+                  "target": "game",
+                  "tagId": "man-revived"
+                },
+                {
+                  "type": "addTag",
+                  "target": "game",
+                  "tagId": "spell-true"
+                },
+                {
+                  "type": "whisper",
+                  "target": "actingCharacter",
+                  "text": "He grabs your collar and pulls you close. His voice is barely there.\n\n\"The words... are these.\" He says them, twice. \"And whatever he gave you, **don't trust him.** He took my clothes. He took my name.\"",
+                  "cover": "The man pulls {whisper.name} close and whispers something only they can hear."
+                }
+              ]
+            },
+            {
+              "id": "t-altar-friend",
+              "keywords": [
+                "lay friend on altar",
+                "put friend on altar",
+                "revive friend",
+                "revive companion",
+                "revive teammate",
+                "lay companion on altar"
+              ],
+              "when": {
+                "type": "hasTag",
+                "target": {
+                  "type": "select",
+                  "pick": "all",
+                  "from": "party",
+                  "includeDead": true
+                },
+                "tagId": "dead",
+                "quantifier": "any"
+              },
+              "to": "$stay",
+              "text": "You lay them on the stone. The stain darkens and spreads, and something pulls at all of you, a cold draw from the chest.",
+              "effects": [
+                {
+                  "type": "damage",
+                  "target": {
+                    "type": "select",
+                    "pick": "all",
+                    "from": "party"
+                  },
+                  "amount": {
+                    "type": "formula",
+                    "formula": "self.hp / 2"
+                  }
+                },
+                {
+                  "type": "revive",
+                  "target": {
+                    "type": "choose",
+                    "by": "actingPlayer",
+                    "from": "party",
+                    "includeDead": true,
+                    "filter": {
+                      "type": "hasTag",
+                      "target": "self",
+                      "tagId": "dead"
+                    },
+                    "prompt": "Who do you lay on the altar?"
+                  },
+                  "hp": {
+                    "type": "formula",
+                    "formula": "self.maxHp / 2"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c-altar-back",
+          "label": "Back to the courtyard",
+          "resolution": {
+            "type": "goto",
+            "to": "courtyard"
+          }
+        }
+      ]
+    },
+    {
+      "id": "x6vLia-lj6",
+      "type": "story",
+      "title": "Long Passage",
+      "text": "[Draft] The passage runs on and on and ends in smooth wall.",
+      "position": {
+        "x": 380,
+        "y": -40
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-long-wall",
+          "label": "Feel along the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Smooth stone, no seams. Whoever built this wanted you to walk all this way for nothing."
+          },
+          "kind": "explore"
+        },
+        {
+          "id": "c-long-back",
+          "label": "Go back",
+          "resolution": {
+            "type": "goto",
+            "to": "fIJbW_AvYh"
+          }
+        }
+      ]
+    },
+    {
+      "id": "7b8kjeMZ4c",
+      "type": "story",
+      "title": "Dead End",
+      "text": "[Draft] The passage stops at a wall. A scrap of paper is pinned to it with a rusty nail.",
+      "position": {
+        "x": -274,
+        "y": 451
+      },
+      "tags": [],
+      "onEnter": [
+        {
+          "type": "addTag",
+          "target": "game",
+          "tagId": "tag-abUV",
+          "value": 1
+        }
+      ],
+      "choices": [
+        {
+          "id": "c-note",
+          "label": "Read the note",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Most of it has rotted away. One line is still clear, written in something dark and red:\n\n**\"Follow what was spilled, not what was promised.\"**\n\nBelow it, a rust-red smear runs down the stone to the floor."
+          },
+          "kind": "explore"
+        },
+        {
+          "id": "SAsNQd5KKi",
+          "label": "Go back",
+          "resolution": {
+            "type": "goto",
+            "to": "fIJbW_AvYh"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fIJbW_AvYh",
+      "type": "story",
+      "title": "Fork in the passage",
+      "text": "",
+      "position": {
+        "x": 27,
+        "y": 172
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "QPjM4BdCaC",
+          "label": "Left",
+          "resolution": {
+            "type": "goto",
+            "to": "x6vLia-lj6"
+          }
+        },
+        {
+          "id": "oDt3qKbb2r",
+          "label": "Go straight",
+          "resolution": {
+            "type": "branch",
+            "routes": [
+              {
+                "to": "7b8kjeMZ4c",
+                "when": {
+                  "type": "not",
+                  "condition": {
+                    "type": "hasTag",
+                    "target": "game",
+                    "tagId": "tag-abUV"
+                  }
+                }
+              }
+            ],
+            "otherwise": {
+              "to": "Qv38nYScni"
+            }
+          }
+        },
+        {
+          "id": "UC-vJqpzL1",
+          "label": "Right",
+          "resolution": {
+            "type": "goto",
+            "to": "PRD-FY72A5"
+          }
+        }
+      ]
+    },
+    {
+      "id": "PRD-FY72A5",
+      "type": "story",
+      "title": "Side Room",
+      "text": "[Draft] A cramped side room, empty except for dust.",
+      "position": {
+        "x": -304,
+        "y": 204
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "_r3XoW_13Y",
+          "label": "Go back",
+          "resolution": {
+            "type": "goto",
+            "to": "fIJbW_AvYh"
+          }
+        }
+      ]
+    },
+    {
+      "id": "Qv38nYScni",
+      "type": "story",
+      "title": "After Dead End",
+      "text": "[Draft] Past where the dead end was, the wall has opened into a new passage.",
+      "position": {
+        "x": 127,
+        "y": 524
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "baQcM3wRHn",
+          "label": "Continue",
+          "resolution": {
+            "type": "goto",
+            "to": "ueR003Ed3M"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ueR003Ed3M",
+      "type": "story",
+      "title": "Which Way?",
+      "text": "[Draft] Three ways out, and a heavy door set into the wall: dark wood, iron bands, an iron lock.",
+      "position": {
+        "x": 134,
+        "y": 721
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "0NCtuvCeUJ",
+          "label": "Go North",
+          "effects": [
+            {
+              "type": "removeTag",
+              "target": "game",
+              "tagId": "tag-abUV"
+            }
+          ],
+          "resolution": {
+            "type": "goto",
+            "to": "fIJbW_AvYh"
+          }
+        },
+        {
+          "id": "rb5FLR4awC",
+          "label": "East",
+          "afterEffects": [
+            {
+              "type": "toggleTag",
+              "target": "game",
+              "tagId": "tag-vvgO"
+            }
+          ],
+          "resolution": {
+            "type": "branch",
+            "routes": [
+              {
+                "to": "vBV27OocXP",
+                "when": {
+                  "type": "tagValue",
+                  "target": "game",
+                  "tagId": "tag-vvgO",
+                  "op": "!=",
+                  "value": 0
+                }
+              }
+            ],
+            "otherwise": {
+              "to": "hqmCtiQqH9"
+            }
+          }
+        },
+        {
+          "id": "CsDeTQVk_4",
+          "label": "West",
+          "resolution": {
+            "type": "branch",
+            "routes": [
+              {
+                "to": "vBV27OocXP",
+                "when": {
+                  "type": "tagValue",
+                  "target": "game",
+                  "tagId": "tag-vvgO",
+                  "op": "==",
+                  "value": 0
+                }
+              }
+            ],
+            "otherwise": {
+              "to": "hqmCtiQqH9"
+            }
+          }
+        },
+        {
+          "id": "c-which-door",
+          "label": "Try the iron-locked door",
+          "resolution": {
+            "type": "branch",
+            "routes": [
+              {
+                "when": {
+                  "type": "hasItem",
+                  "target": "actingCharacter",
+                  "itemId": "iron-key"
+                },
+                "to": "99-mTkCm2a",
+                "text": "The iron key turns, then goes soft and hot in the lock and **melts away** to nothing. The door swings open.",
+                "effects": [
+                  {
+                    "type": "removeItem",
+                    "target": "actingCharacter",
+                    "itemId": "iron-key",
+                    "qty": 1
+                  }
+                ]
+              }
+            ],
+            "otherwise": {
+              "to": "$stay",
+              "text": "It won't budge. The lock is iron, old and heavy."
+            }
+          }
+        },
+        {
+          "id": "c-which-frame",
+          "label": "Look closely at the door frame",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Running a hand along the frame, you find a faint stain of **blue**, worn almost away where hands have touched it."
+          },
+          "kind": "explore",
+          "keywords": [
+            "inspect door",
+            "look at frame",
+            "door frame",
+            "inspect frame"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "vBV27OocXP",
+      "type": "story",
+      "title": "A Path (right)",
+      "text": "[Draft] A path that slopes gently down. Further along, a nook in the wall.",
+      "position": {
+        "x": 449,
+        "y": 1052
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "6dRbvlO9gY",
+          "label": "Inspect",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Scratches on the floor lead toward the nook, as if something was dragged there and left."
+          },
+          "kind": "explore",
+          "keywords": [
+            "inspect"
+          ]
+        },
+        {
+          "id": "AJiuulkn6S",
+          "label": "Go to the nook",
+          "resolution": {
+            "type": "goto",
+            "to": "fuXEU7JRti"
+          }
+        },
+        {
+          "id": "c-right-back",
+          "label": "Go back",
+          "resolution": {
+            "type": "goto",
+            "to": "ueR003Ed3M"
+          }
+        }
+      ]
+    },
+    {
+      "id": "hqmCtiQqH9",
+      "type": "story",
+      "title": "A Path (left)",
+      "text": "[Draft] A narrow path, rubble along one wall. Ahead: a heavy door, dark wood, iron bands, an iron lock. It looks exactly like the one at the crossroads.",
+      "position": {
+        "x": -214,
+        "y": 1021
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-rubble",
+          "label": "Search the rubble",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Under a loose stone, something glints: **a small copper key.**"
+          },
+          "kind": "explore",
+          "once": true,
+          "effects": [
+            {
+              "type": "giveItem",
+              "target": "actingCharacter",
+              "itemId": "copper-key",
+              "qty": 1
+            }
+          ],
+          "keywords": [
+            "search rubble",
+            "search",
+            "loose stone"
+          ]
+        },
+        {
+          "id": "c-left-door",
+          "label": "Try the iron-locked door",
+          "resolution": {
+            "type": "branch",
+            "routes": [
+              {
+                "when": {
+                  "type": "hasItem",
+                  "target": "actingCharacter",
+                  "itemId": "iron-key"
+                },
+                "to": "VEXp5phEcQ",
+                "text": "The iron key turns, then goes soft and hot in the lock and **melts away** to nothing. The door swings open.",
+                "effects": [
+                  {
+                    "type": "removeItem",
+                    "target": "actingCharacter",
+                    "itemId": "iron-key",
+                    "qty": 1
+                  }
+                ]
+              }
+            ],
+            "otherwise": {
+              "to": "$stay",
+              "text": "It won't budge. The lock is iron, old and heavy."
+            }
+          }
+        },
+        {
+          "id": "c-left-frame",
+          "label": "Look closely at the door frame",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Running a hand along the frame, you find a faint stain of **crimson**, worn almost away where hands have touched it."
+          },
+          "kind": "explore",
+          "keywords": [
+            "inspect door",
+            "look at frame",
+            "door frame",
+            "inspect frame"
+          ]
+        },
+        {
+          "id": "c-left-back",
+          "label": "Go back",
+          "resolution": {
+            "type": "goto",
+            "to": "ueR003Ed3M"
+          }
+        }
+      ]
+    },
+    {
+      "id": "99-mTkCm2a",
+      "type": "story",
+      "title": "The blue room",
+      "text": "[Draft] Beyond the door: a round room, a stone pedestal in the middle with a shallow cup on top. An archway on the far side is sealed with a sheet of glass.",
+      "position": {
+        "x": 187,
+        "y": 1335
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-blue-place",
+          "label": "Set the glass orb on the pedestal",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "The orb settles into the cup. Smoke curls up inside it, **blue**, then pours out of the pedestal and fills the room. When it clears, the orb is full of blue smoke and the glass in the archway has gone."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "hasItem",
+            "target": "actingCharacter",
+            "itemId": "glass-orb"
+          },
+          "effects": [
+            {
+              "type": "removeItem",
+              "target": "actingCharacter",
+              "itemId": "glass-orb",
+              "qty": 1
+            },
+            {
+              "type": "giveItem",
+              "target": "actingCharacter",
+              "itemId": "blue-orb",
+              "qty": 1
+            },
+            {
+              "type": "addTag",
+              "target": "game",
+              "tagId": "blue-placed"
+            }
+          ],
+          "keywords": [
+            "place orb",
+            "put orb",
+            "orb on pedestal"
+          ]
+        },
+        {
+          "id": "c-blue-look",
+          "label": "Look around",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "The walls are streaked faintly blue, as if the smoke has filled this room many times before."
+          },
+          "kind": "explore"
+        },
+        {
+          "id": "c-blue-out",
+          "label": "Leave through the archway",
+          "resolution": {
+            "type": "goto",
+            "to": "courtyard"
+          },
+          "enabledIf": {
+            "type": "hasTag",
+            "target": "game",
+            "tagId": "blue-placed"
+          },
+          "lockedText": "Sealed with glass."
+        }
+      ]
+    },
+    {
+      "id": "VEXp5phEcQ",
+      "type": "story",
+      "title": "The crimson room",
+      "text": "[Draft] Beyond the door: a round room, a stone pedestal in the middle with a shallow cup on top. An archway on the far side is sealed with a sheet of glass.",
+      "position": {
+        "x": -244,
+        "y": 1279
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-crimson-place",
+          "label": "Set the glass orb on the pedestal",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "The orb settles into the cup. Smoke curls up inside it, **crimson**, then pours out of the pedestal and fills the room. When it clears, the orb is full of crimson smoke and the glass in the archway has gone."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "hasItem",
+            "target": "actingCharacter",
+            "itemId": "glass-orb"
+          },
+          "effects": [
+            {
+              "type": "removeItem",
+              "target": "actingCharacter",
+              "itemId": "glass-orb",
+              "qty": 1
+            },
+            {
+              "type": "giveItem",
+              "target": "actingCharacter",
+              "itemId": "crimson-orb",
+              "qty": 1
+            },
+            {
+              "type": "addTag",
+              "target": "game",
+              "tagId": "crimson-placed"
+            }
+          ],
+          "keywords": [
+            "place orb",
+            "put orb",
+            "orb on pedestal"
+          ]
+        },
+        {
+          "id": "c-crimson-look",
+          "label": "Look around",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "The walls are streaked faintly crimson, as if the smoke has filled this room many times before."
+          },
+          "kind": "explore"
+        },
+        {
+          "id": "c-crimson-out",
+          "label": "Leave through the archway",
+          "resolution": {
+            "type": "goto",
+            "to": "courtyard"
+          },
+          "enabledIf": {
+            "type": "hasTag",
+            "target": "game",
+            "tagId": "crimson-placed"
+          },
+          "lockedText": "Sealed with glass."
+        }
+      ]
+    },
+    {
+      "id": "fuXEU7JRti",
+      "type": "story",
+      "title": "The copper-locked chest",
+      "text": "[Draft] In the nook sits a small wooden chest with a copper lock. The air around it tastes like a storm.",
+      "position": {
+        "x": 950,
+        "y": 1094
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-chest-force",
+          "label": "Force the chest open",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "**ZAP.** The copper lock spits a white-blue arc straight up your arm. Your teeth ache."
+          },
+          "kind": "explore",
+          "effects": [
+            {
+              "type": "damage",
+              "target": "actingCharacter",
+              "amount": 3
+            }
+          ],
+          "keywords": [
+            "break chest",
+            "force chest",
+            "smash chest",
+            "break lock"
+          ]
+        },
+        {
+          "id": "c-chest-unlock",
+          "label": "Unlock it with the copper key",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "The copper key fits. The lid lifts. Inside, on old cloth: **an iron key** and **a glass orb**."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "hasItem",
+            "target": "actingCharacter",
+            "itemId": "copper-key"
+          },
+          "effects": [
+            {
+              "type": "removeItem",
+              "target": "actingCharacter",
+              "itemId": "copper-key",
+              "qty": 1
+            },
+            {
+              "type": "giveItem",
+              "target": "actingCharacter",
+              "itemId": "iron-key",
+              "qty": 1
+            },
+            {
+              "type": "giveItem",
+              "target": "actingCharacter",
+              "itemId": "glass-orb",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "id": "c-chest-back",
+          "label": "Go back",
+          "resolution": {
+            "type": "goto",
+            "to": "vBV27OocXP"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lQrssSpfX_",
+      "type": "ending",
+      "title": "Onwards and upwards",
+      "text": "[Draft] The two tunnels meet in a cavern lit from somewhere far above. (To be continued: this is where the orb comes into play.)",
+      "position": {
+        "x": 600,
+        "y": 2520
+      },
+      "tags": [],
+      "choices": []
+    },
+    {
+      "id": "courtyard",
+      "type": "story",
+      "title": "The courtyard",
+      "text": "[Draft] Open sky, finally, though it looks wrong somehow. Paths lead off in several directions. On the far wall stands another heavy door, just like the one you came through.",
+      "position": {
+        "x": 0,
+        "y": 1700
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-court-door",
+          "label": "Try the heavy door",
+          "resolution": {
+            "type": "branch",
+            "routes": [
+              {
+                "when": {
+                  "type": "any",
+                  "conditions": [
+                    {
+                      "type": "hasTag",
+                      "target": "game",
+                      "tagId": "spell-merchant"
+                    },
+                    {
+                      "type": "hasTag",
+                      "target": "game",
+                      "tagId": "spell-true"
+                    }
+                  ]
+                },
+                "to": "holes",
+                "text": "You speak the words. The door grinds open."
+              }
+            ],
+            "otherwise": {
+              "to": "$stay",
+              "text": "It won't budge. No lock, no handle you can find. Just old wood and iron."
+            }
+          }
+        },
+        {
+          "id": "c-court-ledges",
+          "label": "Take the path along the broken ledges",
+          "resolution": {
+            "type": "goto",
+            "to": "ledges"
+          }
+        },
+        {
+          "id": "c-court-trial",
+          "label": "Take the path to the sealed door",
+          "resolution": {
+            "type": "goto",
+            "to": "trial"
+          }
+        },
+        {
+          "id": "c-court-altar",
+          "label": "Take the path to the altar",
+          "resolution": {
+            "type": "goto",
+            "to": "Xav9aeOEuG"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ledges",
+      "type": "story",
+      "title": "The broken ledges",
+      "text": "[Draft] The path drops away into a chasm. A line of broken ledges and spikes leads across to the far side, where someone is waiting.",
+      "position": {
+        "x": -520,
+        "y": 1950
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-ledges-cross",
+          "label": "Cross the ledges",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay"
+          },
+          "effects": [
+            {
+              "type": "minigame",
+              "label": "The broken ledges",
+              "prompt": "Get across!",
+              "start": "ready",
+              "game": {
+                "kind": "platform",
+                "level": [
+                  "................................................",
+                  "................................................",
+                  "................................................",
+                  "................................................",
+                  "............................................G...",
+                  ".................##.....................########",
+                  ".S..........##........##.....^.....##...########",
+                  "####...##...##.............#####........########",
+                  "####...##^^^##.............#####........########",
+                  "####...#######.............#####........########"
+                ],
+                "lives": 3,
+                "damagePerFall": 1
+              },
+              "success": [
+                {
+                  "type": "message",
+                  "text": "You make it across."
+                },
+                {
+                  "type": "gotoNode",
+                  "nodeId": "merchant"
+                }
+              ],
+              "failure": [
+                {
+                  "type": "message",
+                  "text": "You scramble back onto the path, bruised."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c-ledges-back",
+          "label": "Back to the courtyard",
+          "resolution": {
+            "type": "goto",
+            "to": "courtyard"
+          }
+        }
+      ]
+    },
+    {
+      "id": "merchant",
+      "type": "story",
+      "title": "The man in merchant's clothes",
+      "text": "[Draft] A man sits on a crate, in a merchant's coat that doesn't quite fit him. He smiles too quickly.",
+      "position": {
+        "x": -520,
+        "y": 2200
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-merch-talk",
+          "label": "Talk to him",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "\"Travellers! Thank the stones. My brother went on ahead, past the trial, and never came back. Bring him to me, alive or... however you find him. Do that, and I'll teach you the words that open the way out of here.\"\n\nHe presses a small pouch into your hands. \"For the road. It helps.\""
+          },
+          "kind": "explore",
+          "once": true,
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "game",
+              "tagId": "met-merchant"
+            },
+            {
+              "type": "giveItem",
+              "target": "actingCharacter",
+              "itemId": "powder",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "id": "c-merch-talk-again",
+          "label": "Talk to him again",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "\"My brother,\" he says. \"Past the trial. Bring him to me.\""
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "hasTag",
+            "target": "game",
+            "tagId": "met-merchant"
+          }
+        },
+        {
+          "id": "c-merch-powder",
+          "label": "Ask about the powder",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Grey-purple, fine as flour. It smells sharp, acidic. \"Throw it on anything that blocks your way,\" he says. \"Trust me.\""
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "hasItem",
+            "target": "actingCharacter",
+            "itemId": "powder"
+          }
+        },
+        {
+          "id": "c-merch-give",
+          "label": "Hand over the body",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "His face goes still. He takes the body without a word, drags it behind the crates, and a moment later you smell burning.\n\nWhen he comes back he is smiling again. \"Thank you. The words you need are these.\" He says them slowly, twice."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "all",
+            "conditions": [
+              {
+                "type": "hasItem",
+                "target": "actingCharacter",
+                "itemId": "body"
+              },
+              {
+                "type": "hasTag",
+                "target": "game",
+                "tagId": "met-merchant"
+              },
+              {
+                "type": "not",
+                "condition": {
+                  "type": "hasTag",
+                  "target": "game",
+                  "tagId": "merchant-cold"
+                }
+              }
+            ]
+          },
+          "effects": [
+            {
+              "type": "removeItem",
+              "target": "actingCharacter",
+              "itemId": "body",
+              "qty": 1
+            },
+            {
+              "type": "addTag",
+              "target": "game",
+              "tagId": "body-burned"
+            },
+            {
+              "type": "addTag",
+              "target": "game",
+              "tagId": "spell-merchant"
+            }
+          ]
+        },
+        {
+          "id": "c-merch-lie",
+          "label": "Tell him his brother is dead",
+          "visibleIf": {
+            "type": "all",
+            "conditions": [
+              {
+                "type": "hasTag",
+                "target": "game",
+                "tagId": "man-revived"
+              },
+              {
+                "type": "hasTag",
+                "target": "game",
+                "tagId": "met-merchant"
+              },
+              {
+                "type": "not",
+                "condition": {
+                  "type": "hasTag",
+                  "target": "game",
+                  "tagId": "spell-merchant"
+                }
+              },
+              {
+                "type": "not",
+                "condition": {
+                  "type": "hasTag",
+                  "target": "game",
+                  "tagId": "merchant-cold"
+                }
+              }
+            ]
+          },
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 50
+            },
+            "label": "Lie to him",
+            "success": {
+              "to": "$stay",
+              "text": "He watches your face for a long moment. Then he nods slowly. \"Then he's at peace. A deal is a deal.\" He tells you the words, twice.",
+              "effects": [
+                {
+                  "type": "addTag",
+                  "target": "game",
+                  "tagId": "spell-merchant"
+                }
+              ]
+            },
+            "failure": {
+              "to": "$stay",
+              "text": "His smile stays exactly where it is, but his eyes go cold. \"Liar.\" He turns his back on you and won't say another word.",
+              "effects": [
+                {
+                  "type": "addTag",
+                  "target": "game",
+                  "tagId": "merchant-cold"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "c-merch-look",
+          "label": "Look at him closely",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "The coat is too long in the arms. The boots are too new. And his face... you feel like you have seen it somewhere."
+          },
+          "kind": "explore"
+        },
+        {
+          "id": "c-merch-back",
+          "label": "Head back to the courtyard",
+          "resolution": {
+            "type": "goto",
+            "to": "courtyard"
+          }
+        }
+      ]
+    },
+    {
+      "id": "trial",
+      "type": "story",
+      "title": "The sealed door",
+      "text": "[Draft] A stone door with a mouth carved into it. As you come close, the mouth speaks.",
+      "position": {
+        "x": -170,
+        "y": 1950
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-trial-answer",
+          "label": "Answer the door",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "game",
+              "tagId": "trial-passed"
+            }
+          },
+          "resolution": {
+            "type": "goto",
+            "to": "$stay"
+          },
+          "effects": [
+            {
+              "type": "minigame",
+              "label": "The door's riddle",
+              "start": "ready",
+              "game": {
+                "kind": "riddle",
+                "question": "The more of me you take, the more of me you leave behind. What am I?",
+                "answers": [
+                  "footsteps",
+                  "steps",
+                  "footprints"
+                ],
+                "attempts": 3,
+                "hint": "Look down as you walk."
+              },
+              "success": [
+                {
+                  "type": "addTag",
+                  "target": "game",
+                  "tagId": "trial-passed"
+                },
+                {
+                  "type": "message",
+                  "text": "The mouth sighs. The door slides aside."
+                },
+                {
+                  "type": "gotoNode",
+                  "nodeId": "stripped-man"
+                }
+              ],
+              "failure": [
+                {
+                  "type": "message",
+                  "text": "The mouth snaps. Stone teeth catch your hand."
+                },
+                {
+                  "type": "damage",
+                  "target": "actingCharacter",
+                  "amount": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c-trial-through",
+          "label": "Go through",
+          "resolution": {
+            "type": "goto",
+            "to": "stripped-man"
+          },
+          "visibleIf": {
+            "type": "hasTag",
+            "target": "game",
+            "tagId": "trial-passed"
+          }
+        },
+        {
+          "id": "c-trial-back",
+          "label": "Back to the courtyard",
+          "resolution": {
+            "type": "goto",
+            "to": "courtyard"
+          }
+        }
+      ]
+    },
+    {
+      "id": "stripped-man",
+      "type": "story",
+      "title": "A stripped man",
+      "text": "[Draft] A small cold room. On the floor lies a man, stripped bare. Same face as the merchant, but thinner, older, real.",
+      "position": {
+        "x": -170,
+        "y": 2200
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-body-look",
+          "label": "Look at him",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "He has the same face as the man in the merchant's clothes. No wounds you can see. His hands are clenched, like he was holding on to something when he died."
+          },
+          "kind": "explore"
+        },
+        {
+          "id": "c-body-take",
+          "label": "Pick up the body",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "He is heavy, but you manage. You carry him between you."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "all",
+            "conditions": [
+              {
+                "type": "not",
+                "condition": {
+                  "type": "hasTag",
+                  "target": "game",
+                  "tagId": "body-burned"
+                }
+              },
+              {
+                "type": "not",
+                "condition": {
+                  "type": "hasTag",
+                  "target": "game",
+                  "tagId": "man-revived"
+                }
+              },
+              {
+                "type": "not",
+                "condition": {
+                  "type": "hasItem",
+                  "target": "actingCharacter",
+                  "itemId": "body"
+                }
+              }
+            ]
+          },
+          "effects": [
+            {
+              "type": "giveItem",
+              "target": "actingCharacter",
+              "itemId": "body",
+              "qty": 1
+            }
+          ]
+        },
+        {
+          "id": "c-body-back",
+          "label": "Back to the courtyard",
+          "resolution": {
+            "type": "goto",
+            "to": "courtyard"
+          }
+        }
+      ]
+    },
+    {
+      "id": "holes",
+      "type": "story",
+      "title": "Two sealed holes",
+      "text": "[Draft] Behind the door, a round chamber. Two holes in the floor, each sealed with a disc of stone carved with words you can't read. There is no handle on this side of the door.",
+      "position": {
+        "x": 560,
+        "y": 1950
+      },
+      "tags": [
+        {
+          "tagId": "allow-split"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c-holes-merchant",
+          "label": "Speak the merchant's words over the left hole",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "The stone disc cracks and falls away into the dark. Air rushes up out of the hole with a long, high **whistle**."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "all",
+            "conditions": [
+              {
+                "type": "hasTag",
+                "target": "game",
+                "tagId": "spell-merchant"
+              },
+              {
+                "type": "not",
+                "condition": {
+                  "type": "hasTag",
+                  "target": "game",
+                  "tagId": "hole-hard-open"
+                }
+              }
+            ]
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "game",
+              "tagId": "hole-hard-open"
+            }
+          ]
+        },
+        {
+          "id": "c-holes-true",
+          "label": "Speak the stranger's words over the right hole",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "The stone disc slides aside without a sound. Below, a quiet dark and the smell of earth."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "all",
+            "conditions": [
+              {
+                "type": "hasTag",
+                "target": "game",
+                "tagId": "spell-true"
+              },
+              {
+                "type": "not",
+                "condition": {
+                  "type": "hasTag",
+                  "target": "game",
+                  "tagId": "hole-easy-open"
+                }
+              }
+            ]
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "game",
+              "tagId": "hole-easy-open"
+            }
+          ]
+        },
+        {
+          "id": "c-holes-hard",
+          "label": "Climb down the whistling hole",
+          "resolution": {
+            "type": "goto",
+            "to": "whistling-tunnel"
+          },
+          "enabledIf": {
+            "type": "hasTag",
+            "target": "game",
+            "tagId": "hole-hard-open"
+          },
+          "lockedText": "Sealed with stone.",
+          "takenBy": "some"
+        },
+        {
+          "id": "c-holes-easy",
+          "label": "Climb down the quiet hole",
+          "resolution": {
+            "type": "goto",
+            "to": "quiet-tunnel"
+          },
+          "enabledIf": {
+            "type": "hasTag",
+            "target": "game",
+            "tagId": "hole-easy-open"
+          },
+          "lockedText": "Sealed with stone.",
+          "takenBy": "some"
+        }
+      ]
+    },
+    {
+      "id": "whistling-tunnel",
+      "type": "story",
+      "title": "The whistling tunnel",
+      "text": "[Draft] The wind never stops down here. It screams past you toward the surface, so loud you have to shout. There is no climbing back up.",
+      "position": {
+        "x": 450,
+        "y": 2250
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-hard-powder",
+          "label": "Use the powder",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You open the pouch. The wind rips the powder out of it and **straight back into your face**. It burns your eyes and throat like acid."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "hasItem",
+            "target": "actingCharacter",
+            "itemId": "powder"
+          },
+          "effects": [
+            {
+              "type": "removeItem",
+              "target": "actingCharacter",
+              "itemId": "powder",
+              "qty": 1
+            },
+            {
+              "type": "damage",
+              "target": "actingCharacter",
+              "amount": 3
+            }
+          ],
+          "keywords": [
+            "use powder",
+            "throw powder",
+            "powder"
+          ]
+        },
+        {
+          "id": "c-hard-push",
+          "label": "Push on into the wind",
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 55
+            },
+            "success": {
+              "to": "lQrssSpfX_",
+              "text": "Head down, step by step, you fight your way through."
+            },
+            "failure": {
+              "to": "$stay",
+              "text": "The wind knocks you off your feet and drags you back over the stones.",
+              "effects": [
+                {
+                  "type": "damage",
+                  "target": "actingCharacter",
+                  "amount": 2
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "quiet-tunnel",
+      "type": "story",
+      "title": "The quiet tunnel",
+      "text": "[Draft] Still air, soft earth underfoot. Roots hang from the ceiling. There is no climbing back up.",
+      "position": {
+        "x": 760,
+        "y": 2250
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-easy-powder",
+          "label": "Use the powder",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "The powder drifts down and settles. Nothing happens, except that the whole tunnel now smells sharp and acidic."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "hasItem",
+            "target": "actingCharacter",
+            "itemId": "powder"
+          },
+          "effects": [
+            {
+              "type": "removeItem",
+              "target": "actingCharacter",
+              "itemId": "powder",
+              "qty": 1
+            }
+          ],
+          "keywords": [
+            "use powder",
+            "throw powder",
+            "powder"
+          ]
+        },
+        {
+          "id": "c-easy-on",
+          "label": "Follow the tunnel",
+          "resolution": {
+            "type": "goto",
+            "to": "lQrssSpfX_"
+          }
+        }
+      ]
+    },
+    {
+      "id": "game-over",
+      "type": "ending",
+      "title": "Lost in the labyrinth",
+      "text": "[Draft] The labyrinth keeps you.",
+      "position": {
+        "x": 950,
+        "y": 2520
+      },
+      "tags": [],
+      "choices": []
+    }
+  ],
+  "pools": []
+}

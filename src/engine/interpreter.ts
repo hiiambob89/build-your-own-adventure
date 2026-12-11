@@ -337,7 +337,15 @@ function pauseForInput(ctx: EngineContext, r: Extract<ReturnType<typeof resolveT
   return 'pause'
 }
 
-export const MINIGAME_TITLES: Record<MinigameSpec['kind'], string> = { dodge: 'Dodge!', timing: 'Timing', memory: 'Memory', slide: 'Slide puzzle', lights: 'Lights out', riddle: 'Riddle' }
+export const MINIGAME_TITLES: Record<MinigameSpec['kind'], string> = {
+  dodge: 'Dodge!',
+  timing: 'Timing',
+  memory: 'Memory',
+  slide: 'Slide puzzle',
+  lights: 'Lights out',
+  riddle: 'Riddle',
+  platform: 'Platformer',
+}
 
 /**
  * Mini-game: first pass resolves who plays and pauses (pendingInput kind 'minigame'); the minigameResult action stores
@@ -352,9 +360,13 @@ function runMinigame(ctx: EngineContext, e: Extract<Effect, { type: 'minigame' }
     const fx: Effect[] = []
     const who = s.characters[r.playerId]?.name ?? 'Someone'
     const label = e.label ?? MINIGAME_TITLES[e.game.kind]
-    log(ctx, { kind: 'effect', message: `${who} · ${label}: ${r.success ? 'success' : 'failed'}${e.game.kind === 'dodge' ? ` (${r.score} hit${r.score === 1 ? '' : 's'})` : ''}.` })
-    if (e.game.kind === 'dodge' && e.game.damagePerHit && r.score > 0 && s.characters[r.playerId]) {
-      let dmg = r.score * e.game.damagePerHit
+    log(ctx, {
+      kind: 'effect',
+      message: `${who} · ${label}: ${r.success ? 'success' : 'failed'}${e.game.kind === 'dodge' ? ` (${r.score} hit${r.score === 1 ? '' : 's'})` : e.game.kind === 'platform' && r.score > 0 ? ` (${r.score} fall${r.score === 1 ? '' : 's'})` : ''}.`,
+    })
+    const perHit = e.game.kind === 'dodge' ? e.game.damagePerHit : e.game.kind === 'platform' ? e.game.damagePerFall : undefined
+    if (perHit && r.score > 0 && s.characters[r.playerId]) {
+      let dmg = r.score * perHit
       if (s.combat?.defending.includes(r.playerId)) dmg = Math.floor(dmg / 2)
       if (dmg > 0) fx.push({ type: 'damage', target: { type: 'character', characterId: r.playerId }, amount: dmg, categories: ['attack'] })
     }
@@ -482,6 +494,20 @@ export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): 
       frame.index++
       teleport(ctx, ids, e.nodeId)
       return 'pushed'
+    }
+    case 'whisper': {
+      const r = resolveTarget(ctx, e.target, scope, { purpose: 'effect', answer: frame.answer, confirmable: true })
+      if (r.kind === 'needsInput') return pauseForInput(ctx, r)
+      delete frame.answer
+      const ids = r.kind === 'characters' ? r.ids : []
+      if (e.as) frame.bindings[e.as] = ids
+      for (const id of ids) {
+        const name = ctx.state.characters[id]?.name ?? 'Someone'
+        const say = renderText(ctx, e.text, { ...scope, bindings: { ...scope.bindings, whisper: [id] } })
+        log(ctx, { kind: 'message', message: say, detail: { whisperTo: id, popup: `For ${name} only` } })
+        log(ctx, { kind: 'message', message: e.cover ? renderText(ctx, e.cover, { ...scope, bindings: { ...scope.bindings, whisper: [id] } }) : `${name} hears something meant only for them.` })
+      }
+      return 'next'
     }
     case 'placeThing': {
       let room = e.nodeId
@@ -613,6 +639,8 @@ export function summarizeEffect(e: Effect, n: NameLookup): string {
       return `remember ${who(e.target)} as ${e.as ?? '?'}`
     case 'message':
       return `say "${e.text.length > 40 ? e.text.slice(0, 40) + '…' : e.text}"`
+    case 'whisper':
+      return `whisper to ${who(e.target)}: "${e.text.length > 30 ? e.text.slice(0, 30) + '…' : e.text}"`
     case 'if': {
       const c = describeCondition(e.when, n)
       return `if ${c.length > 60 ? c.slice(0, 60) + '…' : c} → ${e.then.length} step${e.then.length === 1 ? '' : 's'}${e.else?.length ? `, otherwise ${e.else.length}` : ''}`

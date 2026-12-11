@@ -205,6 +205,13 @@ export function walkEffects(effects: Effect[] | undefined, c: WalkCtx, v: Visito
       case 'message':
         v.text?.(e.text, ec)
         break
+      case 'whisper': {
+        tgt(e.target)
+        const wc = { ...ec, bindings: new Set([...ec.bindings, 'whisper']) } // {whisper.name}: who it's whispered to
+        v.text?.(e.text, wc)
+        if (e.cover) v.text?.(e.cover, wc)
+        break
+      }
       case 'revealLore':
         v.ref?.('lore', e.loreId, ec)
         break

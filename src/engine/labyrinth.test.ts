@@ -1,0 +1,212 @@
+/**
+ * The Crimson Labyrinth (Kaden's adventure, built from tools/generate-crimson-labyrinth.py): every route plays through.
+ * If the adventure is edited later, update the expectations here with it.
+ */
+import { describe, expect, it } from 'vitest'
+import raw from '../templates/projects/the-crimson-labyrinth.adventure.json'
+import { parseLevel, solveLevel } from '../minigames/platform'
+import { buildView, playerLog } from '../player/viewModel'
+import { loadAdventure, type Adventure } from '../schema'
+import { Driver } from './testkit'
+import { validateAdventure } from './validate'
+
+const r = loadAdventure(raw)
+if (!r.ok) throw new Error(JSON.stringify(r.errors.slice(0, 5)))
+const adv = r.data as Adventure
+const title = (d: Driver) => adv.nodes.find((n) => n.id === d.node)?.title
+
+/** Take a visible, enabled choice in the current scene by its label. */
+function pick(d: Driver, label: string) {
+  const v = d.views().find((x) => x.choice.label === label)
+  if (!v)
+    throw new Error(
+      `"${label}" not offered in "${title(d)}". Offered: ${d
+        .views()
+        .map((x) => x.choice.label)
+        .join(' | ')}`,
+    )
+  if (!v.enabled) throw new Error(`"${label}" is locked in "${title(d)}"`)
+  d.act({ type: 'takeChoice', choiceId: v.choice.id })
+  if (d.state.status === 'awaitingInput' && d.state.pendingInput?.kind !== 'minigame') throw new Error(`unexpected input: ${JSON.stringify(d.state.pendingInput)}`)
+}
+function game(d: Driver, success: boolean) {
+  const p = d.state.pendingInput
+  if (p?.kind !== 'minigame') throw new Error(`no mini-game pending in "${title(d)}"`)
+  d.act({ type: 'minigameResult', resumeToken: p.resumeToken, success, score: 0 })
+}
+const at = (d: Driver, t: string) => expect(title(d)).toBe(t)
+const offered = (d: Driver, label: string) => d.views().some((v) => v.choice.label === label)
+const has = (d: Driver, item: string) => (d.state.sharedItems?.[item] ?? 0) > 0 || Object.values(d.state.characters).some((c) => (c.items?.[item] ?? 0) > 0)
+const on = (d: Driver, tag: string) => d.state.gameTags.some((t) => t.tagId === tag && (t.value ?? 1) !== 0)
+
+/** Opening → copper key (left) → chest (right) → back at Which Way? with the iron key and the glass orb. */
+function opening(d: Driver) {
+  ;(pick(d, 'Step inside'), at(d, 'Entrance hall'))
+  ;(pick(d, 'Go deeper'), at(d, 'Fork in the passage'))
+  ;(pick(d, 'Go straight'), at(d, 'Dead End'))
+  pick(d, 'Read the note')
+  expect(d.state.log.at(-1)?.detail?.popup).toBe('Read the note')
+  ;(pick(d, 'Go back'), at(d, 'Fork in the passage'))
+  ;(pick(d, 'Go straight'), at(d, 'After Dead End'))
+  ;(pick(d, 'Continue'), at(d, 'Which Way?'))
+  ;(pick(d, 'Try the iron-locked door'), at(d, 'Which Way?')) // won't budge yet
+  ;(pick(d, 'East'), at(d, 'A Path (right)')) // flip1 starts on: right first
+  ;(pick(d, 'Go to the nook'), at(d, 'The copper-locked chest'))
+  pick(d, 'Force the chest open') // zap
+  expect(offered(d, 'Unlock it with the copper key')).toBe(false)
+  ;(pick(d, 'Go back'), pick(d, 'Go back'), at(d, 'Which Way?'))
+  ;(pick(d, 'East'), at(d, 'A Path (left)')) // flipped: now left
+  pick(d, 'Search the rubble')
+  expect(has(d, 'copper-key')).toBe(true)
+  ;(pick(d, 'Go back'), pick(d, 'East'), at(d, 'A Path (right)'))
+  ;(pick(d, 'Go to the nook'), pick(d, 'Unlock it with the copper key'))
+  expect(has(d, 'iron-key') && has(d, 'glass-orb') && !has(d, 'copper-key')).toBe(true)
+  ;(pick(d, 'Go back'), pick(d, 'Go back'), at(d, 'Which Way?'))
+}
+function trialAndBody(d: Driver) {
+  ;(pick(d, 'Take the path to the sealed door'), at(d, 'The sealed door'))
+  ;(pick(d, 'Answer the door'), game(d, false)) // wrong: bitten, still here
+  at(d, 'The sealed door')
+  ;(pick(d, 'Answer the door'), game(d, true))
+  at(d, 'A stripped man')
+  pick(d, 'Pick up the body')
+  expect(has(d, 'body')).toBe(true)
+  ;(pick(d, 'Back to the courtyard'), at(d, 'The courtyard'))
+}
+function crossLedges(d: Driver) {
+  ;(pick(d, 'Take the path along the broken ledges'), at(d, 'The broken ledges'))
+  ;(pick(d, 'Cross the ledges'), game(d, false))
+  at(d, 'The broken ledges')
+  ;(pick(d, 'Cross the ledges'), game(d, true))
+  at(d, "The man in merchant's clothes")
+}
+
+describe('The Crimson Labyrinth', () => {
+  it('loads without repairs and has no problems', () => {
+    expect(r.ok && r.repaired).toBeFalsy()
+    expect(validateAdventure(adv).map((p) => `${p.severity}: ${p.message}`)).toEqual([])
+  })
+
+  it('the ledges level can be beaten', () => {
+    const g = adv.nodes.find((n) => n.title === 'The broken ledges')!.choices[0].effects![0] as { game: { level: string[] } }
+    expect(solveLevel(parseLevel(g.game.level))).toBeDefined()
+  })
+
+  it('crimson door → revive the man (whisper, half HP) → quiet hole → the end', () => {
+    const d = new Driver(adv, 3)
+    opening(d)
+    pick(d, 'Look closely at the door frame')
+    expect(d.state.log.at(-1)?.message).toContain('blue')
+    ;(pick(d, 'East'), at(d, 'A Path (left)'))
+    pick(d, 'Look closely at the door frame')
+    expect(d.state.log.at(-1)?.message).toContain('crimson')
+    ;(pick(d, 'Try the iron-locked door'), at(d, 'The crimson room'))
+    expect(has(d, 'iron-key')).toBe(false) // melted
+    expect(d.views().find((v) => v.choice.label === 'Leave through the archway')?.enabled).toBe(false)
+    pick(d, 'Set the glass orb on the pedestal')
+    expect(has(d, 'crimson-orb')).toBe(true)
+    ;(pick(d, 'Leave through the archway'), at(d, 'The courtyard'))
+    ;(pick(d, 'Try the heavy door'), at(d, 'The courtyard')) // won't budge yet
+    trialAndBody(d)
+    ;(pick(d, 'Take the path to the altar'), at(d, 'The altar'))
+    pick(d, 'Examine the altar')
+    const before = Object.values(d.state.characters).map((c) => c.hp!.current)
+    d.act({ type: 'tryCommand', text: 'lay the body on the altar' })
+    Object.values(d.state.characters).forEach((c, i) => expect(c.hp!.current).toBe(before[i] - Math.trunc(before[i] / 2)))
+    expect(on(d, 'man-revived') && on(d, 'spell-true')).toBe(true)
+    // the whisper: the acting player sees it; another player and the TV don't
+    const actor = d.state.currentActorIds[0]
+    const other = Object.keys(d.state.characters).find((id) => id !== actor)!
+    const seen = (viewer: string[]) =>
+      playerLog(buildView(adv, d.state, viewer).recent)
+        .map((l) => l.text)
+        .join('\n')
+    expect(seen([actor])).toContain("don't trust him")
+    expect(seen([other])).not.toContain("don't trust him")
+    expect(seen([other])).toContain('whispers something only they can hear')
+    expect(seen([])).not.toContain("don't trust him")
+    pick(d, 'Back to the courtyard')
+    ;(pick(d, 'Try the heavy door'), at(d, 'Two sealed holes'))
+    expect(d.views().some((v) => v.choice.label.startsWith("Speak the merchant's"))).toBe(false)
+    pick(d, "Speak the stranger's words over the right hole")
+    ;(pick(d, 'Climb down the quiet hole'), at(d, 'The quiet tunnel'))
+    ;(pick(d, 'Follow the tunnel'), at(d, 'Onwards and upwards'))
+    expect(d.state.status).toBe('ended')
+  })
+
+  it('blue door → hand the body to the merchant → whistling hole; the powder blows back', () => {
+    const d = new Driver(adv, 5)
+    opening(d)
+    ;(pick(d, 'Try the iron-locked door'), at(d, 'The blue room'))
+    pick(d, 'Set the glass orb on the pedestal')
+    expect(has(d, 'blue-orb')).toBe(true)
+    ;(pick(d, 'Leave through the archway'), at(d, 'The courtyard'))
+    crossLedges(d)
+    expect(offered(d, 'Hand over the body')).toBe(false)
+    pick(d, 'Talk to him')
+    expect(has(d, 'powder')).toBe(true)
+    pick(d, 'Ask about the powder')
+    pick(d, 'Head back to the courtyard')
+    trialAndBody(d)
+    crossLedges(d)
+    pick(d, 'Hand over the body')
+    expect(on(d, 'body-burned') && on(d, 'spell-merchant') && !has(d, 'body')).toBe(true)
+    pick(d, 'Head back to the courtyard')
+    // the body is gone for good
+    ;(pick(d, 'Take the path to the sealed door'), pick(d, 'Go through'), at(d, 'A stripped man'))
+    expect(offered(d, 'Pick up the body')).toBe(false)
+    pick(d, 'Back to the courtyard')
+    ;(pick(d, 'Try the heavy door'), at(d, 'Two sealed holes'))
+    pick(d, "Speak the merchant's words over the left hole")
+    ;(pick(d, 'Climb down the whistling hole'), at(d, 'The whistling tunnel'))
+    const actor = d.state.currentActorIds[0] ?? 'pc-1'
+    const h0 = d.char(actor).hp!.current
+    pick(d, 'Use the powder')
+    expect(d.char(actor).hp!.current).toBe(h0 - 3)
+    for (let i = 0; i < 20 && title(d) === 'The whistling tunnel' && d.state.status === 'playing'; i++) pick(d, 'Push on into the wind')
+    expect(['Onwards and upwards', 'Lost in the labyrinth']).toContain(title(d))
+  })
+
+  it('revive the man, then lie to the merchant: both holes open and the party can split', () => {
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+      const d = new Driver(adv, seed)
+      opening(d)
+      ;(pick(d, 'Try the iron-locked door'), pick(d, 'Set the glass orb on the pedestal'), pick(d, 'Leave through the archway'))
+      crossLedges(d)
+      ;(pick(d, 'Talk to him'), pick(d, 'Head back to the courtyard'))
+      trialAndBody(d)
+      pick(d, 'Take the path to the altar')
+      d.act({ type: 'tryCommand', text: 'put the body on the altar' })
+      expect(on(d, 'spell-true')).toBe(true)
+      pick(d, 'Back to the courtyard')
+      crossLedges(d)
+      expect(offered(d, 'Hand over the body')).toBe(false)
+      pick(d, 'Tell him his brother is dead')
+      if (!on(d, 'spell-merchant')) {
+        expect(on(d, 'merchant-cold')).toBe(true) // caught: he won't deal again
+        expect(offered(d, 'Tell him his brother is dead')).toBe(false)
+        continue
+      }
+      ;(pick(d, 'Head back to the courtyard'), pick(d, 'Try the heavy door'), at(d, 'Two sealed holes'))
+      ;(pick(d, "Speak the merchant's words over the left hole"), pick(d, "Speak the stranger's words over the right hole"))
+      d.act({ type: 'splitParty', characterIds: ['pc-1'] })
+      expect(d.state.groups.length).toBe(2)
+      return
+    }
+    throw new Error('no seed believed the lie')
+  })
+
+  it('reviving a fallen companion at the altar costs everyone half their HP', () => {
+    const d = new Driver(adv, 2, 'dm')
+    d.act({ type: 'dmJump', groupId: d.state.groups[0].id, nodeId: 'Xav9aeOEuG', runOnEnter: false }, 'dm')
+    d.state.characters['pc-3'].hp!.current = 0
+    d.state.characters['pc-3'].tags.push({ tagId: 'dead' })
+    d.act({ type: 'tryCommand', text: 'revive our friend', actorIds: ['pc-1'] })
+    const p = d.state.pendingInput
+    if (p?.kind === 'chooseTarget') d.act({ type: 'provideInput', resumeToken: p.resumeToken, characterIds: ['pc-3'] })
+    expect(d.state.characters['pc-3'].tags.some((t) => t.tagId === 'dead')).toBe(false)
+    expect(d.char('pc-1').hp!.current).toBe(5)
+    expect(d.lastLogs(6)).toContain('Rook: “revive our friend”')
+    expect(d.lastLogs(6).join('\n')).not.toContain('Examine the altar')
+  })
+})

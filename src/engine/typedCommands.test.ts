@@ -59,7 +59,7 @@ describe('typed command groups: different words, different results', () => {
   it('each group runs its own result; a condition decides whether it works', () => {
     const d = new Driver(pianoAdventure(), 1)
     d.act({ type: 'tryCommand', text: 'play piano' })
-    expect(d.state.log.find((l) => l.message === 'A waltz plays itself out.')?.detail?.popup).toBe('Piano')
+    expect(d.state.log.find((l) => l.message === 'A waltz plays itself out.')?.detail?.popup).toBe('Play piano') // titled by what was typed for, not the choice label
     d.act({ type: 'tryCommand', text: 'look under the piano' })
     expect(d.lastLogs(1)[0]).toMatch(/nothing happens/) // lamp not lit
     expect(d.state.sharedItems.key ?? 0).toBe(0)

@@ -88,7 +88,7 @@ function Phone() {
   const run = c.run!
   const mine = c.mine()
   // the host's game runs in DM mode; a phone must see what players see (no odds, no hidden choices)
-  const view = useMemo(() => buildView(adventure, { ...run, mode: 'normal' }), [adventure, run])
+  const view = useMemo(() => buildView(adventure, { ...run, mode: 'normal' }, mine), [adventure, run, mine])
   useMood(adventure.settings.mood)
   const act = (a: Action) => c.act(a)
   const myProposal = c.lobby?.proposals.find((p) => p.clientId === c.clientId)

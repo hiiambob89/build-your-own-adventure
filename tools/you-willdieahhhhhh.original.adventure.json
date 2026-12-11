@@ -1,0 +1,453 @@
+{
+  "schemaVersion": 1,
+  "kind": "adventure",
+  "id": "7VFIuSR0X2",
+  "title": "YOU WILLDIEAHHHHHH",
+  "description": "Spooky Labyrinth",
+  "author": "kaden",
+  "createdAt": "2026-12-11T01:22:57.049Z",
+  "updatedAt": "2026-12-11T22:49:06.211Z",
+  "settings": {
+    "inventoryMode": "shared",
+    "partyMode": "together",
+    "defaultShowOdds": "hidden",
+    "healthEnabled": true,
+    "defaultMaxHp": 10,
+    "deathAtZeroHealth": true,
+    "ghostsEnabled": false,
+    "allowPlayerCharacterCreation": false,
+    "defaultChanceMin": 0,
+    "defaultChanceMax": 100,
+    "reactionDepthLimit": 10
+  },
+  "stats": [],
+  "tags": [
+    {
+      "id": "dead",
+      "name": "Dead",
+      "kind": "status",
+      "scopes": [
+        "character",
+        "enemy"
+      ],
+      "description": "Cannot act. Applied at 0 HP when death is enabled.",
+      "system": true
+    },
+    {
+      "id": "ghost",
+      "name": "Ghost",
+      "kind": "status",
+      "scopes": [
+        "character"
+      ],
+      "description": "Dead but may take choices marked ghost-allowed.",
+      "system": true
+    },
+    {
+      "id": "allow-split",
+      "name": "Allow split",
+      "kind": "plain",
+      "scopes": [
+        "node"
+      ],
+      "description": "The party may split up at this node.",
+      "system": true
+    },
+    {
+      "id": "tag-abUV",
+      "name": "Dead End Yet?",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true
+    },
+    {
+      "id": "tag-vvgO",
+      "name": "flip1",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "hasValue": true,
+      "quiet": true,
+      "start": 0
+    }
+  ],
+  "classes": [],
+  "characters": [],
+  "items": [],
+  "enemies": [],
+  "nodes": [
+    {
+      "id": "C6iV-ymsov",
+      "type": "start",
+      "title": "Start",
+      "text": "",
+      "position": {
+        "x": -27,
+        "y": -408
+      },
+      "tags": [],
+      "choices": []
+    },
+    {
+      "id": "yg74xdbtQD",
+      "type": "story",
+      "title": "New scene",
+      "text": "",
+      "position": {
+        "x": -21,
+        "y": -179
+      },
+      "tags": [],
+      "choices": []
+    },
+    {
+      "id": "Xav9aeOEuG",
+      "type": "story",
+      "title": "Altar Room",
+      "text": "",
+      "position": {
+        "x": 815,
+        "y": -86
+      },
+      "tags": [],
+      "choices": []
+    },
+    {
+      "id": "x6vLia-lj6",
+      "type": "story",
+      "title": "Long Passage",
+      "text": "",
+      "position": {
+        "x": 17,
+        "y": -28
+      },
+      "tags": [],
+      "choices": []
+    },
+    {
+      "id": "7b8kjeMZ4c",
+      "type": "story",
+      "title": "Dead End",
+      "text": "",
+      "position": {
+        "x": -274,
+        "y": 451
+      },
+      "tags": [],
+      "onEnter": [
+        {
+          "type": "addTag",
+          "target": "game",
+          "tagId": "tag-abUV",
+          "value": 1
+        }
+      ],
+      "choices": [
+        {
+          "id": "SAsNQd5KKi",
+          "label": "Go back",
+          "resolution": {
+            "type": "goto",
+            "to": "fIJbW_AvYh"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fIJbW_AvYh",
+      "type": "story",
+      "title": "Fork in the passage",
+      "text": "",
+      "position": {
+        "x": 27,
+        "y": 172
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "QPjM4BdCaC",
+          "label": "Left",
+          "resolution": {
+            "type": "goto",
+            "to": "x6vLia-lj6"
+          }
+        },
+        {
+          "id": "oDt3qKbb2r",
+          "label": "Go straight",
+          "resolution": {
+            "type": "branch",
+            "routes": [
+              {
+                "to": "7b8kjeMZ4c",
+                "when": {
+                  "type": "not",
+                  "condition": {
+                    "type": "hasTag",
+                    "target": "game",
+                    "tagId": "tag-abUV"
+                  }
+                }
+              }
+            ],
+            "otherwise": {
+              "to": "Qv38nYScni"
+            }
+          }
+        },
+        {
+          "id": "UC-vJqpzL1",
+          "label": "Right",
+          "resolution": {
+            "type": "goto",
+            "to": "PRD-FY72A5"
+          }
+        }
+      ]
+    },
+    {
+      "id": "PRD-FY72A5",
+      "type": "story",
+      "title": "Side Room",
+      "text": "",
+      "position": {
+        "x": -304,
+        "y": 204
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "_r3XoW_13Y",
+          "label": "Go back",
+          "resolution": {
+            "type": "goto",
+            "to": "fIJbW_AvYh"
+          }
+        }
+      ]
+    },
+    {
+      "id": "Qv38nYScni",
+      "type": "story",
+      "title": "After Dead End",
+      "text": "",
+      "position": {
+        "x": 127,
+        "y": 524
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "baQcM3wRHn",
+          "label": "Continue",
+          "resolution": {
+            "type": "goto",
+            "to": "ueR003Ed3M"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ueR003Ed3M",
+      "type": "story",
+      "title": "Which Way?",
+      "text": "need to force player to go right first...",
+      "position": {
+        "x": 134,
+        "y": 721
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "0NCtuvCeUJ",
+          "label": "Go North",
+          "effects": [
+            {
+              "type": "removeTag",
+              "target": "game",
+              "tagId": "tag-abUV"
+            }
+          ],
+          "resolution": {
+            "type": "goto",
+            "to": "fIJbW_AvYh"
+          }
+        },
+        {
+          "id": "rb5FLR4awC",
+          "label": "East",
+          "afterEffects": [
+            {
+              "type": "toggleTag",
+              "target": "game",
+              "tagId": "tag-vvgO"
+            }
+          ],
+          "resolution": {
+            "type": "branch",
+            "routes": [
+              {
+                "to": "vBV27OocXP",
+                "when": {
+                  "type": "tagValue",
+                  "target": "game",
+                  "tagId": "tag-vvgO",
+                  "op": "!=",
+                  "value": 0
+                }
+              }
+            ],
+            "otherwise": {
+              "to": "hqmCtiQqH9"
+            }
+          }
+        },
+        {
+          "id": "CsDeTQVk_4",
+          "label": "West",
+          "resolution": {
+            "type": "branch",
+            "routes": [
+              {
+                "to": "vBV27OocXP",
+                "when": {
+                  "type": "tagValue",
+                  "target": "game",
+                  "tagId": "tag-vvgO",
+                  "op": "==",
+                  "value": 0
+                }
+              }
+            ],
+            "otherwise": {
+              "to": "hqmCtiQqH9"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "vBV27OocXP",
+      "type": "story",
+      "title": "A Path (right)",
+      "text": "inspect ",
+      "position": {
+        "x": 449,
+        "y": 1052
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "6dRbvlO9gY",
+          "label": "New choice",
+          "effects": [
+            {
+              "type": "message",
+              "text": ""
+            }
+          ],
+          "resolution": {
+            "type": "goto",
+            "to": "$stay"
+          },
+          "keywords": [
+            "inspect"
+          ]
+        },
+        {
+          "id": "AJiuulkn6S",
+          "label": "New choice",
+          "resolution": {
+            "type": "branch",
+            "routes": [
+              {
+                "to": "fuXEU7JRti",
+                "when": {
+                  "type": "tagValue",
+                  "target": "game",
+                  "tagId": "tag-vvgO",
+                  "op": "==",
+                  "value": 0
+                }
+              }
+            ],
+            "otherwise": {
+              "to": "fuXEU7JRti"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "hqmCtiQqH9",
+      "type": "story",
+      "title": "A Path (left)",
+      "text": "inspect",
+      "position": {
+        "x": -214,
+        "y": 1021
+      },
+      "tags": [],
+      "choices": []
+    },
+    {
+      "id": "99-mTkCm2a",
+      "type": "story",
+      "title": "Locked Door room",
+      "text": "red orb",
+      "position": {
+        "x": 187,
+        "y": 1335
+      },
+      "tags": [],
+      "choices": []
+    },
+    {
+      "id": "VEXp5phEcQ",
+      "type": "story",
+      "title": "Locked door room (evil)",
+      "text": "crimson orb",
+      "position": {
+        "x": -244,
+        "y": 1279
+      },
+      "tags": [],
+      "choices": []
+    },
+    {
+      "id": "fuXEU7JRti",
+      "type": "story",
+      "title": "New scene",
+      "text": "copper lock\nneed copper key, if hit it then you get zapped",
+      "position": {
+        "x": 950,
+        "y": 1094
+      },
+      "tags": [],
+      "choices": []
+    },
+    {
+      "id": "lQrssSpfX_",
+      "type": "story",
+      "title": "onwards and upwards",
+      "text": "",
+      "position": {
+        "x": -48,
+        "y": 1585
+      },
+      "tags": [],
+      "choices": []
+    }
+  ],
+  "pools": [],
+  "editor": {
+    "viewport": {
+      "x": 391,
+      "y": -321,
+      "zoom": 0.6
+    }
+  }
+}

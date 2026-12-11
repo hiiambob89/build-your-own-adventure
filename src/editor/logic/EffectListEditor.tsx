@@ -38,6 +38,7 @@ const MENU: { group: string; items: { type: EType; label: string }[] }[] = [
     group: 'Story',
     items: [
       { type: 'message', label: 'Say something (narration)' },
+      { type: 'whisper', label: 'Whisper to one player' },
       { type: 'revealLore', label: 'Reveal lore' },
       { type: 'gotoNode', label: 'Go to a scene' },
       { type: 'triggerEncounter', label: 'Start an encounter' },
@@ -89,6 +90,8 @@ function defaultEffect(t: EType, firsts: { item: string; tag: string; stat: stri
       return { type: 'transferItem', from: tgt, to: { type: 'select', pick: 'random', from: 'group' }, itemId: firsts.item, qty: 1 }
     case 'message':
       return { type: 'message', text: '' }
+    case 'whisper':
+      return { type: 'whisper', target: tgt, text: '' }
     case 'revealLore':
       return { type: 'revealLore', loreId: firsts.lore }
     case 'gotoNode':
@@ -380,6 +383,18 @@ export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e
           <span>Text (players see this)</span>
           <textarea value={e.text} onChange={(ev) => set({ text: ev.target.value })} placeholder="e.g. A stone clips {victim.name}." />
         </label>
+      )
+    case 'whisper':
+      return (
+        <>
+          <TargetPicker value={e.target} onChange={(target) => set({ target })} />
+          <label className="field">
+            <span>Whisper (only their player sees this)</span>
+            <textarea value={e.text} onChange={(ev) => set({ text: ev.target.value })} placeholder="e.g. The real word is ‘ashes’. Don't trust him." />
+          </label>
+          <Txt label="Everyone else sees" value={e.cover} placeholder="(default: {name} hears something meant only for them.)" wide onChange={(v) => set({ cover: v || undefined })} />
+          {asField}
+        </>
       )
     case 'revealLore':
       return (

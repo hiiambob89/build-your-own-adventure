@@ -95,7 +95,8 @@ export function describeOverride(o: RunState['pendingOverride']): string | undef
   }
 }
 
-export function buildView(adv: Adventure, run: RunState): PlayView {
+/** viewer: the characters this screen plays ('all' = the DM's / a shared screen). Whispers to others are left out. */
+export function buildView(adv: Adventure, run: RunState, viewer: string[] | 'all' = 'all'): PlayView {
   const group = run.groups.find((g) => g.id === run.activeGroupId) ?? run.groups[0]
   const node = findNode(adv, group.nodeId) ?? { id: group.nodeId, type: 'story', title: '???', text: 'This scene no longer exists.', position: { x: 0, y: 0 }, tags: [], choices: [] }
   const beat = group.beat ?? 0
@@ -137,7 +138,9 @@ export function buildView(adv: Adventure, run: RunState): PlayView {
     actions: views.filter((v) => v.kind === 'action'),
     explore: views.filter((v) => v.kind === 'explore'),
     placements: run.status === 'playing' ? placementsHere(adv, run) : [],
-    recent: run.log.filter((l) => l.seq >= (run.turnStartSeq ?? 0) && !(l.kind === 'message' && slides.includes(l.message))),
+    recent: run.log.filter(
+      (l) => l.seq >= (run.turnStartSeq ?? 0) && !(l.kind === 'message' && slides.includes(l.message)) && (!l.detail?.whisperTo || viewer === 'all' || viewer.includes(l.detail.whisperTo)),
+    ),
     party,
     groups: run.groups.map((g) => ({
       id: g.id,
@@ -185,7 +188,8 @@ export function playerLog(entries: LogEntry[], dm = false): { text: string; kind
     if (dm) {
       // the DM's narration skips bookkeeping rolls (rule chances, which random option came up); the DM log keeps them.
       // The random-encounter check stays: the DM wants to know a fight was close.
-      if (!(l.detail?.dmOnly && l.kind === 'roll' && l.detail.outcome !== 'success' && l.detail.outcome !== 'failure')) out.push({ text: l.message, kind: l.kind })
+      if (!(l.detail?.dmOnly && l.kind === 'roll' && l.detail.outcome !== 'success' && l.detail.outcome !== 'failure'))
+        out.push({ text: l.detail?.whisperTo ? `🤫 ${l.detail.popup ?? 'Whisper'}: ${l.message}` : l.message, kind: l.kind })
       continue
     }
     if (l.detail?.dmOnly) continue
@@ -197,7 +201,7 @@ export function playerLog(entries: LogEntry[], dm = false): { text: string; kind
       }
       continue
     }
-    out.push({ text: l.message, kind: l.kind })
+    out.push({ text: l.detail?.whisperTo ? `🤫 ${l.detail.popup ?? 'Whisper'}: ${l.message}` : l.message, kind: l.kind })
   }
   return out
 }

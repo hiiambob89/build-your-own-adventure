@@ -163,6 +163,9 @@ export type WeightedEffects = { weight: number; modifiers?: Modifier[]; effects:
  *   memory  — repeat a flashed sequence; success when the whole sequence is repeated
  *   slide   — sliding-tile puzzle; lights — lights out; success when solved within the time limit
  *   riddle  — type the answer (any of `answers`, case/space-insensitive) within `attempts`
+ *   platform — a little platformer: run and jump to the flag. `level` rows of tiles: '#' ground, '^' spikes, 'S' start,
+ *             'G' goal, anything else air. score = falls; failure after `lives` falls (default 3) or when time runs out;
+ *             damagePerFall hurts the player per fall
  */
 export type MinigameSpec =
   | { kind: 'dodge'; seconds?: number; speed?: number; patterns?: DodgePattern[]; damagePerHit?: number; allowedHits?: number }
@@ -171,12 +174,13 @@ export type MinigameSpec =
   | { kind: 'slide'; size?: number; seconds?: number }
   | { kind: 'lights'; size?: number; seconds?: number }
   | { kind: 'riddle'; question: string; answers: string[]; attempts?: number; hint?: string }
+  | { kind: 'platform'; level?: string[]; lives?: number; seconds?: number; damagePerFall?: number }
 export const DODGE_PATTERNS = ['rain', 'sweep', 'sides', 'aimed', 'spiral'] as const
 export type DodgePattern = (typeof DODGE_PATTERNS)[number]
 /** When a mini-game begins: right away; when the player taps Start (time to read first); or when the DM starts it. */
 export const MINIGAME_STARTS = ['now', 'ready', 'dm'] as const
 export type MinigameStart = (typeof MINIGAME_STARTS)[number]
-export const MINIGAME_KINDS = ['dodge', 'timing', 'memory', 'slide', 'lights', 'riddle'] as const
+export const MINIGAME_KINDS = ['dodge', 'timing', 'memory', 'slide', 'lights', 'riddle', 'platform'] as const
 
 export type Effect = EffectBase &
   (
@@ -194,6 +198,7 @@ export type Effect = EffectBase &
     | { type: 'transferItem'; from: Target; to: Target; itemId: string; qty: Amount }
     | { type: 'bind'; target: Target } // just resolves a target and binds it via `as`
     | { type: 'message'; text: string } // narration shown to players and logged
+    | { type: 'whisper'; target: Target; text: string; cover?: string; as?: string } // only the target's player sees `text`; everyone else sees `cover`
     | { type: 'revealLore'; loreId: string; show?: boolean } // add to the journal; show = display the text now (default true)
     | { type: 'giveMoney'; target: Target; currencyId: string; amount: Amount }
     | { type: 'takeMoney'; target: Target; currencyId: string; amount: Amount } // never below 0; shared purse when inventory is shared
@@ -401,6 +406,7 @@ export const MinigameSpecSchema: z.ZodType<MinigameSpec> = z.discriminatedUnion(
   z.object({ kind: z.literal('slide'), size: z.number().int().min(2).max(5).optional(), seconds: pos }),
   z.object({ kind: z.literal('lights'), size: z.number().int().min(3).max(6).optional(), seconds: pos }),
   z.object({ kind: z.literal('riddle'), question: z.string(), answers: z.array(z.string()).min(1), attempts: posInt, hint: optStr }),
+  z.object({ kind: z.literal('platform'), level: z.array(z.string()).max(40).optional(), lives: posInt, seconds: pos, damagePerFall: z.number().int().min(0).optional() }),
 ])
 
 export const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
@@ -419,6 +425,7 @@ export const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
     z.object({ ...effectBase, type: z.literal('transferItem'), from: TargetSchema, to: TargetSchema, itemId: Id, qty: AmountSchema }),
     z.object({ ...effectBase, type: z.literal('bind'), target: TargetSchema }),
     z.object({ ...effectBase, type: z.literal('message'), text: z.string() }),
+    z.object({ ...effectBase, type: z.literal('whisper'), target: TargetSchema, text: z.string(), cover: optStr }), // private text for the target's player
     z.object({ ...effectBase, type: z.literal('revealLore'), loreId: Id, show: z.boolean().optional() }),
     z.object({ ...effectBase, type: z.literal('teleport'), target: TargetSchema, nodeId: Id }),
     z.object({ ...effectBase, type: z.literal('giveMoney'), target: TargetSchema, currencyId: Id, amount: AmountSchema }),

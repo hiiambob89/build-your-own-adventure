@@ -120,6 +120,7 @@ export const LogEntry = z.object({
       say: z.string().optional(), // how to word the outcome to players (e.g. 'nothing this time')
       dmOnly: z.boolean().optional(), // bookkeeping the players don't need to see (world flags, encounter checks, round counters)
       targets: z.array(z.string()).optional(),
+      whisperTo: z.string().optional(), // only this character's player (and the DM) sees it
       popup: z.string().optional(), // show this message as a pop-up card titled with this (an inspect choice that stays here)
     })
     .optional(),

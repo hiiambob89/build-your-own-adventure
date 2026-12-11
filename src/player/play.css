@@ -1616,3 +1616,31 @@ fieldset.combat-actions.inactive {
   font-family: var(--ui-font, inherit);
   letter-spacing: 0.02em;
 }
+
+/* platformer */
+.mg-platform {
+  display: grid;
+  gap: 8px;
+}
+.platform-canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2 / 1;
+  border-radius: 8px;
+  image-rendering: auto;
+  touch-action: none;
+}
+.platform-pad {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.platform-pad .btn {
+  min-width: 64px;
+  min-height: 48px;
+  font-size: 1.1em;
+  touch-action: none;
+}

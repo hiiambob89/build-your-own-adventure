@@ -2,9 +2,18 @@
 import { useState } from 'react'
 import type { MinigameSpec } from '../schema'
 import { Dodge } from './Dodge'
+import { Platform } from './Platform'
 import { Lights, Memory, Riddle, Slide, Timing } from './Puzzles'
 
-export const GAME_TITLES: Record<MinigameSpec['kind'], string> = { dodge: 'Dodge!', timing: 'Timing', memory: 'Memory', slide: 'Slide puzzle', lights: 'Lights out', riddle: 'Riddle' }
+export const GAME_TITLES: Record<MinigameSpec['kind'], string> = {
+  dodge: 'Dodge!',
+  timing: 'Timing',
+  memory: 'Memory',
+  slide: 'Slide puzzle',
+  lights: 'Lights out',
+  riddle: 'Riddle',
+  platform: 'Platformer',
+}
 
 export interface MinigameProps {
   prompt: string
@@ -73,7 +82,7 @@ function MinigameRunning({ mg, dm, onResult }: { mg: MinigameProps; dm?: boolean
         {result ? (
           <div className={`mg-result ${result.success ? 'ok' : 'bad'}`}>
             {result.success ? 'Success!' : 'Failed'}
-            {g.kind === 'dodge' ? ` · ${result.score} hit${result.score === 1 ? '' : 's'}` : ''}
+            {g.kind === 'dodge' ? ` · ${result.score} hit${result.score === 1 ? '' : 's'}` : g.kind === 'platform' && result.score ? ` · ${result.score} fall${result.score === 1 ? '' : 's'}` : ''}
           </div>
         ) : g.kind === 'dodge' ? (
           <Dodge seed={mg.seed} seconds={g.seconds} speed={g.speed} patterns={g.patterns} allowedHits={g.allowedHits} onDone={done} />
@@ -85,6 +94,8 @@ function MinigameRunning({ mg, dm, onResult }: { mg: MinigameProps; dm?: boolean
           <Slide seed={mg.seed} size={g.size} seconds={g.seconds} onDone={done} />
         ) : g.kind === 'lights' ? (
           <Lights seed={mg.seed} size={g.size} seconds={g.seconds} onDone={done} />
+        ) : g.kind === 'platform' ? (
+          <Platform level={g.level} lives={g.lives} seconds={g.seconds} onDone={done} />
         ) : (
           <Riddle question={g.question} answers={g.answers} attempts={g.attempts} hint={g.hint} onDone={done} />
         )}

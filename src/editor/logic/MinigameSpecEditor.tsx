@@ -1,6 +1,8 @@
 /** Editor for a mini-game's settings (kind + per-kind knobs). */
 import { DODGE_PATTERNS, MINIGAME_KINDS, type DodgePattern, type MinigameSpec } from '../../schema'
+import { useState } from 'react'
 import { Num, Sel, Txt } from './common'
+import { LevelBuilder } from './LevelBuilder'
 
 export const KIND_LABELS: Record<MinigameSpec['kind'], string> = {
   dodge: 'Dodge (Undertale-style bullets)',
@@ -9,6 +11,7 @@ export const KIND_LABELS: Record<MinigameSpec['kind'], string> = {
   slide: 'Slide puzzle',
   lights: 'Lights out',
   riddle: 'Riddle / password',
+  platform: 'Platformer (run and jump)',
 }
 
 export function defaultSpec(kind: MinigameSpec['kind']): MinigameSpec {
@@ -25,6 +28,8 @@ export function defaultSpec(kind: MinigameSpec['kind']): MinigameSpec {
       return { kind, size: 4, seconds: 120 }
     case 'riddle':
       return { kind, question: 'What has keys but opens no locks?', answers: ['piano', 'a piano'], attempts: 3 }
+    case 'platform':
+      return { kind, lives: 3, damagePerFall: 1 }
   }
 }
 
@@ -90,20 +95,7 @@ export function MinigameSpecEditor({ value: g, onChange, fixedKind }: { value: M
             Question
             <textarea rows={2} value={g.question} onChange={(e) => set({ question: e.target.value })} />
           </label>
-          <Txt
-            label="Accepted answers"
-            wide
-            value={g.answers.join(', ')}
-            placeholder="comma separated"
-            onChange={(v) =>
-              set({
-                answers: v
-                  .split(',')
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-              })
-            }
-          />
+          <AnswersField value={g.answers} onChange={(answers) => set({ answers })} />
           <div className="inline">
             <Num label="Attempts" min={1} max={20} value={g.attempts} onChange={(attempts) => set({ attempts })} />
             <Txt label="Hint" value={g.hint} placeholder="(optional)" onChange={(hint) => set({ hint: hint || undefined })} />
@@ -111,6 +103,37 @@ export function MinigameSpecEditor({ value: g, onChange, fixedKind }: { value: M
           <div className="hint">Answers ignore case, punctuation and a leading “a/an/the”.</div>
         </>
       )}
+      {g.kind === 'platform' && (
+        <>
+          <div className="inline" style={{ flexWrap: 'wrap' }}>
+            <Num label="Lives" min={1} max={20} value={g.lives} onChange={(lives) => set({ lives: lives || undefined })} />
+            <Num label="Damage per fall" min={0} value={g.damagePerFall} onChange={(damagePerFall) => set({ damagePerFall })} />
+            <Num label="Time limit (s, 0 = none)" min={0} value={g.seconds ?? 0} onChange={(seconds) => set({ seconds: seconds || undefined })} />
+          </div>
+          <LevelBuilder value={g.level} onChange={(level) => set({ level })} />
+        </>
+      )}
     </>
+  )
+}
+
+/** Comma-separated answers; keeps what you type (commas included) and saves the list. */
+function AnswersField({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const [draft, setDraft] = useState(value.join(', '))
+  return (
+    <Txt
+      label="Accepted answers"
+      wide
+      value={draft}
+      placeholder="comma separated"
+      onChange={(v) => {
+        setDraft(v)
+        const list = v
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean)
+        if (list.length) onChange(list)
+      }}
+    />
   )
 }

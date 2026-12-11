@@ -157,7 +157,7 @@ export function availableChoices(ctx: EngineContext): ChoiceView[] {
 
 /** Validate actors, then queue [choice effects, __resolveChoice, afterChoice triggers]. */
 /** viaCommand: the choice was found by typing, so a secret one may be taken. */
-export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: string[], viaCommand = false, commandId?: string): void {
+export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: string[], viaCommand = false, commandId?: string, typed?: string): void {
   const s = ctx.state
   const node = ctx.idx.nodes.get(activeGroup(ctx).nodeId)
   const choice = node?.choices.find((c) => c.id === choiceId)
@@ -200,7 +200,8 @@ export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: stri
   const gateOk = evaluate(ctx, choice.enabledIf, scope)
   const display = gateDisplayOf(ctx, choice)
   const who = actors.map((a) => s.characters[a]?.name ?? a).join(', ')
-  log(ctx, { kind: 'move', message: `${who ? who + ': ' : ''}${choice.label}` })
+  // a typed command group: show what they typed, not the label of the choice it hangs off
+  log(ctx, { kind: 'move', message: `${who ? who + ': ' : ''}${commandId && typed ? `“${typed}”` : choice.label}` })
   const label = `Choice: ${choice.label}`
   if (!gateOk && !dm) {
     if (display !== 'tryAndFail') {
@@ -254,7 +255,9 @@ export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecF
   else if (r.type === 'check') outcome = rollChance(ctx, r.chance, scope, choice.label) ? r.success : r.failure
   else if (r.type === 'branch') outcome = r.routes.find((x) => evaluate(ctx, x.when, scope)) ?? r.otherwise
   else outcome = r.outcomes[pickWeighted(ctx, r.outcomes, scope, choice.label)]
-  if (outcome.text) log(ctx, { kind: 'message', message: renderText(ctx, outcome.text, scope), ...(outcome.to === '$stay' ? { detail: { popup: choice.label } } : {}) })
+  // pop-up title: the choice, or for a typed command group what it does ("Lay body on altar")
+  const popupTitle = cmd?.keywords[0] ? cmd.keywords[0][0].toUpperCase() + cmd.keywords[0].slice(1) : choice.label
+  if (outcome.text) log(ctx, { kind: 'message', message: renderText(ctx, outcome.text, scope), ...(outcome.to === '$stay' ? { detail: { popup: popupTitle } } : {}) })
   let encounterPoolId: string | undefined
   let forceEntryId: string | undefined
   if (choice.encounterRoll && !cmd) {
@@ -295,7 +298,7 @@ export function tryCommand(ctx: EngineContext, text: string, actorIds?: string[]
     const key = `${node.id}:${choice.id}`
     if (!(s.foundSecrets ?? []).includes(key)) s.foundSecrets = [...(s.foundSecrets ?? []), key]
   }
-  takeChoice(ctx, choice.id, actorIds, true, cmd?.id)
+  takeChoice(ctx, choice.id, actorIds, true, cmd?.id, said)
 }
 
 /** Can this choice be taken by typing right now? (right slide, not used up, its own visibility condition passes) */

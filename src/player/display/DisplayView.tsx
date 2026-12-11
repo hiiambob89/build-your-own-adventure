@@ -46,7 +46,7 @@ export function DisplayView() {
     if (!data) return undefined
     // the display always renders as a player (no DM-only odds)
     const run = { ...data.run, mode: 'normal' as const }
-    return buildView(data.adventure, run)
+    return buildView(data.adventure, run, [])
   }, [data])
 
   const roll = useRollFlash(data?.run.log)

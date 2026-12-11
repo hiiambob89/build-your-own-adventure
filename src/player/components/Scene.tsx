@@ -87,19 +87,19 @@ export function latestPopup(recent: LogEntry[]): LogEntry | undefined {
   return undefined
 }
 
-/** A card with what they found and a Back button. Each screen closes its own. */
+/** Cards with what they found (and whispers) and a Back button, one after another. Each screen closes its own. */
 function InspectPopup({ recent }: { recent: LogEntry[] }) {
-  const entry = latestPopup(recent)
   const [closed, setClosed] = useState(-1)
+  const entry = recent.find((l) => l.detail?.popup && l.seq > closed)
   const back = useRef<HTMLButtonElement>(null)
-  const open = !!entry && entry.seq > closed
+  const open = !!entry
   useEffect(() => {
-    if (!open) return
+    if (!entry) return
     back.current?.focus()
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setClosed(entry.seq)
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, entry])
+  }, [entry])
   if (!open) return null
   return createPortal(
     <div className="mg-overlay inspect-overlay" onClick={(e) => e.target === e.currentTarget && setClosed(entry.seq)}>

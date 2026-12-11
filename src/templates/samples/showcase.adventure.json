@@ -1458,6 +1458,12 @@
                   "type": "heal",
                   "target": "actingCharacter",
                   "amount": 1
+                },
+                {
+                  "type": "whisper",
+                  "target": "actingCharacter",
+                  "text": "A voice under the water: the relic is not what the hermit says.",
+                  "cover": "{whisper.name} goes very still for a moment."
                 }
               ]
             }
