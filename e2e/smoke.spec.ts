@@ -706,7 +706,7 @@ test('a choice that can lead to several places branches on the map, one labelled
   await expect(flow.locator('.fork-node')).toHaveCount(3)
   const labels = flow.locator('.react-flow__edge-textwrapper')
   await expect(labels.filter({ hasText: /^otherwise$/ })).toHaveCount(2)
-  await expect(labels.filter({ hasText: /Dead End Yet\?/ })).toHaveCount(1)
+  await expect(labels.filter({ hasText: /Dead End Yet\? is off/ })).toHaveCount(1)
   await expect(labels.filter({ hasText: 'first time' })).toHaveCount(1)
   await expect(labels.filter({ hasText: '✓' })).toHaveCount(1)
   await expect(labels.filter({ hasText: '✗' })).toHaveCount(1)
@@ -754,7 +754,7 @@ test('tags: on/off or number, a starting value, and a choice that flips one afte
   // its condition reads "is on / is off" for an on/off tag
   await page.locator('.react-flow__node-story', { hasText: 'Fork in the passage' }).click()
   await page.getByLabel('Properties').getByText('Listen at the wall', { exact: true }).click()
-  await expect(page.getByLabel('On or off').first()).toHaveValue('off')
+  await expect(page.getByLabel('Compare').first()).toHaveValue('off')
   expect(errors).toEqual([])
 })
 
@@ -832,4 +832,13 @@ test('typed commands: one choice, different words do different things', async ({
   await expect(page.getByRole('dialog', { name: 'Piano' })).toContainText('A small key, taped underneath.')
   await page.screenshot({ path: 'test-results/typed-commands-play.png' })
   expect(errors).toEqual([])
+})
+
+test('a page left open after a deploy offers to reload', async ({ page }) => {
+  await page.route('**/version.json*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ id: 'newer-build' }) }))
+  await page.reload()
+  const notice = page.getByRole('status').filter({ hasText: 'A new version is out.' })
+  await expect(notice).toBeVisible()
+  await notice.getByRole('button', { name: 'Later' }).click()
+  await expect(notice).toHaveCount(0)
 })

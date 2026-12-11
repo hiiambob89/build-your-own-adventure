@@ -83,6 +83,36 @@ function OpVal({ op, value, onOp, onValue, suffix }: { op: Cmp; value: number; o
   )
 }
 
+/** A tag check: "is on / is off" for any tag (on = has it, or its number isn't 0), plus number comparisons for number tags. */
+function TagCompare({ onOff, op, value, onChange }: { onOff: boolean; op: Cmp; value: number; onChange: (op: Cmp, value: number) => void }) {
+  const mode = op === '==' && value === 0 ? 'off' : (op === '!=' && value === 0) || (onOff && ((op === '==' && value === 1) || (op === '>=' && value === 1) || op === '>')) ? 'on' : op
+  const isOnOff = mode === 'on' || mode === 'off'
+  return (
+    <>
+      <select
+        aria-label="Compare"
+        value={onOff && !isOnOff ? 'on' : mode}
+        onChange={(e) => {
+          const m = e.target.value
+          if (m === 'on') onChange('!=', 0)
+          else if (m === 'off') onChange('==', 0)
+          else onChange(m as Cmp, isOnOff ? 1 : value)
+        }}
+      >
+        <option value="on">is on</option>
+        <option value="off">is off</option>
+        {!onOff &&
+          OPS.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+      </select>
+      {!onOff && !isOnOff && <Num value={value} onChange={(v) => onChange(op, v)} />}
+    </>
+  )
+}
+
 export function ConditionEditor({ value, onChange, selfHint }: { value: Condition; onChange: (c: Condition) => void; selfHint?: boolean }) {
   const ctx = useLogic()
   const inner = selfHint ? { ...ctx, hasSelf: true } : ctx
@@ -117,18 +147,7 @@ export function ConditionEditor({ value, onChange, selfHint }: { value: Conditio
         {c.type === 'tagValue' && (
           <div className="inline">
             <Pick kind="tag" value={c.tagId} onChange={(tagId) => onChange({ ...c, tagId })} />
-            {isOnOffTag(c.tagId) ? (
-              <select
-                aria-label="On or off"
-                value={(c.op === '==' && c.value === 0) || (c.op === '<' && c.value === 1) || (c.op === '<=' && c.value === 0) ? 'off' : 'on'}
-                onChange={(e) => onChange({ ...c, op: '==', value: e.target.value === 'on' ? 1 : 0 })}
-              >
-                <option value="on">is on</option>
-                <option value="off">is off</option>
-              </select>
-            ) : (
-              <OpVal op={c.op} value={c.value} onOp={(op) => onChange({ ...c, op })} onValue={(v) => onChange({ ...c, value: v })} />
-            )}
+            <TagCompare onOff={isOnOffTag(c.tagId)} op={c.op} value={c.value} onChange={(op, v) => onChange({ ...c, op, value: v })} />
           </div>
         )}
         {c.type === 'stat' && (

@@ -320,6 +320,8 @@ Milestones:
 - [x] **KW-02** Typed command groups (`commands` on a choice): each has its own trigger words, an optional condition, and its own result (scene, pop-up text, effects). The map draws a branch per group that leaves; the DM sees them as a ⌨ badge.
 - [x] **TG-02** Tag type On/off vs Number in the editor; on/off tags start on/off and read "is on / is off" in conditions. New effect `toggleTag` ("Flip a tag": on ↔ off, a number 0 ↔ 1).
 - [x] **CH-01** Choice `afterEffects` ("After the result (before arriving)"): runs once the destination is decided, whichever way it went.
+- [x] **TG-03** Tag checks offer "is on / is off" for every tag (on = has it or its number isn't 0); on/off tags show only those; map labels read "is on/off". "Add a tag" only shows a value for number tags.
+- [x] **UP-01** "A new version is out — Reload" notice: the build writes version.json; open pages check it every 90 s and when the tab comes back.
 
 ## Later (not planned in detail; ask Kaden before starting)
 

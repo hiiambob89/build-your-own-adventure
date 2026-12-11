@@ -253,6 +253,7 @@ const CATS_HINT = 'Categories let items/tags react, e.g. curse, fire, poison'
 
 /** Form for one block. */
 export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e: Effect) => void }) {
+  const lctx = useLogic()
   const set = (patch: Partial<Effect>) => onChange({ ...e, ...patch } as Effect)
   const asField = <Txt label="Remember as" value={e.as} placeholder="(optional name, e.g. victim)" onChange={(v) => set({ as: v.trim() ? v.trim().replace(/\s+/g, '-') : undefined })} />
   const cats = (
@@ -312,7 +313,7 @@ export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e
         <>
           <Pick kind="tag" label="Tag" value={e.tagId} onChange={(tagId) => set({ tagId })} />
           <TargetPicker value={e.target} onChange={(target) => set({ target })} holders />
-          {e.type === 'addTag' && <Num label="Value (optional)" value={e.value} onChange={(v) => set({ value: v || undefined })} />}
+          {e.type === 'addTag' && !!lctx.adventure.tags.find((t) => t.id === e.tagId)?.hasValue && <Num label="Value" value={e.value} onChange={(v) => set({ value: v ?? undefined })} />}
           {asField}
           {cats}
         </>

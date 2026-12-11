@@ -46,7 +46,7 @@ describe('choice branches (canvas) match where the engine really goes', () => {
     const adv = forkAdventure()
     const bs = choiceBranches(adv.nodes[0].choices[0], namesFor(adv))
     expect(bs.map((b) => [b.to, b.label])).toEqual([
-      ['dead', expect.stringMatching(/^if .*Dead End Yet\? (=|==) 0$/)],
+      ['dead', expect.stringMatching(/^if .*Dead End Yet\? is off$/)],
       ['after', 'otherwise'],
     ])
   })

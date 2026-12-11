@@ -8,6 +8,7 @@
  *   #/join/CODE a phone joining a hosted game (src/net)
  *   #/s/<data>  a share link (src/share)
  */
+import { UpdateNotice } from './app/UpdateNotice'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Home } from './app/Home'
 import { JoinScreen } from './net/JoinScreen'
@@ -88,6 +89,7 @@ export default function App() {
           {storageError}
         </div>
       )}
+      <UpdateNotice />
       <ErrorBoundary key={route} where={route}>
         {route === 'home' && <Home />}
         {route === 'play' && <PlayScreen dm={false} />}

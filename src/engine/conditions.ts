@@ -27,13 +27,7 @@ export function compare(a: number, op: Cmp, b: number): boolean {
 type Leaf = Extract<Condition, { target: Target }>
 
 /** Evaluate a per-character predicate over a target, with any/all quantifier. Holders allowed for tag conditions. */
-function quantified(
-  ctx: EngineContext,
-  cond: Leaf,
-  scope: Scope,
-  test: (holder: TagHolder) => boolean,
-  statHint?: string,
-): boolean {
+function quantified(ctx: EngineContext, cond: Leaf, scope: Scope, test: (holder: TagHolder) => boolean, statHint?: string): boolean {
   const r = resolveTarget(ctx, cond.target, scope, { purpose: 'condition', statHint })
   let holders: TagHolder[]
   if (r.kind === 'characters') holders = r.ids.map((id) => ({ scope: 'character', id }))
@@ -170,8 +164,7 @@ export function describeTarget(t: Target, names: NameLookup): string {
       const from = t.from === 'party' ? 'party member' : t.from === 'encounter' ? 'character in the encounter' : 'group member'
       const n = t.count === undefined ? 1 : typeof t.count === 'number' ? t.count : `${t.count.min}–${t.count.max}`
       const pl = n === 1 ? '' : 's'
-      const byName =
-        t.by?.type === 'stat' ? names('stat', t.by.statId) : t.by?.type === 'hp' ? 'HP' : t.by?.type === 'hpPercent' ? 'HP %' : t.by?.type ?? ''
+      const byName = t.by?.type === 'stat' ? names('stat', t.by.statId) : t.by?.type === 'hp' ? 'HP' : t.by?.type === 'hpPercent' ? 'HP %' : (t.by?.type ?? '')
       switch (t.pick) {
         case 'all':
           return `every ${from}`
@@ -213,6 +206,7 @@ export function describeCondition(cond: Condition, names: NameLookup): string {
     case 'hasTag':
       return `${tgt(cond.target)} has ${names('tag', cond.tagId)}${cond.minValue !== undefined ? ` ${cond.minValue}+` : ''}`
     case 'tagValue':
+      if (cond.value === 0 && (cond.op === '==' || cond.op === '!=')) return `${tgt(cond.target)}'s ${names('tag', cond.tagId)} is ${cond.op === '==' ? 'off' : 'on'}`
       return `${tgt(cond.target)}'s ${names('tag', cond.tagId)} ${OP_WORDS[cond.op]} ${cond.value}`
     case 'stat':
       return `${tgt(cond.target)}'s ${names('stat', cond.statId)} ${OP_WORDS[cond.op]} ${cond.value}`
@@ -225,11 +219,9 @@ export function describeCondition(cond: Condition, names: NameLookup): string {
     case 'actorCount':
       return `number of actors ${OP_WORDS[cond.op]} ${cond.value}`
     case 'actorsInclude': {
-      const parts = [
-        cond.characterId && names('character', cond.characterId),
-        cond.classId && `a ${names('class', cond.classId)}`,
-        cond.tagId && `someone with ${names('tag', cond.tagId)}`,
-      ].filter(Boolean)
+      const parts = [cond.characterId && names('character', cond.characterId), cond.classId && `a ${names('class', cond.classId)}`, cond.tagId && `someone with ${names('tag', cond.tagId)}`].filter(
+        Boolean,
+      )
       return `actors include ${parts.join(', ')}`
     }
     case 'formula':
