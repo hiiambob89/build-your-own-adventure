@@ -1,6 +1,7 @@
 /**
  * What the player sees at a node, and taking a choice.
  */
+import { matchCommand } from './commands'
 import type { Adventure, Choice, ExecFrame, Outcome, RunState } from '../schema'
 import { describeCondition, evaluate, type NameLookup } from './conditions'
 import { indexAdventure, log, type EngineContext } from './context'
@@ -18,6 +19,7 @@ export interface ChoiceView {
   kind: 'action' | 'explore'
   /** DM view only: players can't see this choice right now */
   hiddenFromPlayers?: boolean
+  secret?: boolean // DM view: found only by typing
   enabled: boolean
   lockedReason?: string // only when locked AND gateDisplay is showReason ("Locked" for hideReason)
   odds?: { chance: number; breakdown: { label: string; add: number }[] }
@@ -111,12 +113,13 @@ export function availableChoices(ctx: EngineContext): ChoiceView[] {
   for (const choice of node.choices) {
     if ((choice.fromBeat ?? lastBeat) > beat) continue
     if (choice.once && used.has(`${node.id}:${choice.id}`)) continue
-    const visible = evaluate(ctx, choice.visibleIf, scope)
+    const secretHidden = !!choice.secret && !(choice.staysFound && (ctx.state.foundSecrets ?? []).includes(`${node.id}:${choice.id}`))
+    const visible = evaluate(ctx, choice.visibleIf, scope) && !secretHidden
     if (!visible && !dm) continue
     const allowed = allowedActors(ctx, choice)
     const saved = ctx.state.currentActorIds
     ctx.state.currentActorIds = defaultActors(ctx, choice, allowed)
-  const gateOk = evaluate(ctx, choice.enabledIf, scope)
+    const gateOk = evaluate(ctx, choice.enabledIf, scope)
     ctx.state.currentActorIds = saved
     const display = gateDisplayOf(ctx, choice)
     if (!gateOk && display === 'hidden' && !dm) continue
@@ -135,13 +138,25 @@ export function availableChoices(ctx: EngineContext): ChoiceView[] {
       odds = { chance: c.total, breakdown: c.parts }
     }
     const { min, max } = actorBounds(choice, allowed.length)
-    out.push({ choice, kind: choiceKind(choice), hiddenFromPlayers: hiddenFromPlayers || undefined, enabled: enabled || (dm && actorsOk), lockedReason, odds, allowedActorIds: allowed, minActors: min, maxActors: max })
+    out.push({
+      choice,
+      kind: choiceKind(choice),
+      hiddenFromPlayers: hiddenFromPlayers || undefined,
+      secret: (dm && secretHidden) || undefined,
+      enabled: enabled || (dm && actorsOk),
+      lockedReason,
+      odds,
+      allowedActorIds: allowed,
+      minActors: min,
+      maxActors: max,
+    })
   }
   return out
 }
 
 /** Validate actors, then queue [choice effects, __resolveChoice, afterChoice triggers]. */
-export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: string[]): void {
+/** viaCommand: the choice was found by typing, so a secret one may be taken. */
+export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: string[], viaCommand = false): void {
   const s = ctx.state
   const node = ctx.idx.nodes.get(activeGroup(ctx).nodeId)
   const choice = node?.choices.find((c) => c.id === choiceId)
@@ -165,9 +180,7 @@ export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: stri
     const countBad = actors.length < min || actors.length > max
     if (bad.length || countBad || actors.length === 0) {
       if (!dm) {
-        const why = bad.length
-          ? `${bad.map((b) => s.characters[b]?.name ?? b).join(', ')} can't do that.`
-          : `This needs ${min === max ? min : `${min}–${max}`} character${max === 1 ? '' : 's'}.`
+        const why = bad.length ? `${bad.map((b) => s.characters[b]?.name ?? b).join(', ')} can't do that.` : `This needs ${min === max ? min : `${min}–${max}`} character${max === 1 ? '' : 's'}.`
         log(ctx, { kind: 'system', message: why })
         return
       }
@@ -177,7 +190,8 @@ export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: stri
   s.currentActorIds = actors
   if (actors[0]) s.lastActorId = actors[0]
   const scope = { bindings: {} }
-  if (!evaluate(ctx, choice.visibleIf, scope) && !dm) {
+  const secretLocked = choice.secret && !viaCommand && !(choice.staysFound && (s.foundSecrets ?? []).includes(`${node.id}:${choice.id}`))
+  if ((!evaluate(ctx, choice.visibleIf, scope) || secretLocked) && !dm) {
     log(ctx, { kind: 'system', message: "That choice isn't available here." })
     return
   }
@@ -246,7 +260,35 @@ export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecF
     }
     if (hit) encounterPoolId = choice.encounterRoll.poolId
   }
-  return pushAfter(ctx, frame, [
-    childFrame(frame, [...(outcome.effects ?? []), { type: '__enterNode', target: outcome.to, encounterPoolId, forceEntryId }]),
-  ])
+  return pushAfter(ctx, frame, [childFrame(frame, [...(outcome.effects ?? []), { type: '__enterNode', target: outcome.to, encounterPoolId, forceEntryId }])])
+}
+
+/** A typed command: take the scene choice it matches (finding secrets), or say nothing happens. */
+export function tryCommand(ctx: EngineContext, text: string, actorIds?: string[]): void {
+  const s = ctx.state
+  const node = ctx.idx.nodes.get(activeGroup(ctx).nodeId)
+  const said = text.trim().slice(0, 200)
+  if (!node || !said) return
+  const id = matchCommand(said, node.choices)
+  const choice = node.choices.find((c) => c.id === id)
+  const avail = choice && availableToTry(ctx, node.id, choice)
+  if (!choice || !avail) {
+    log(ctx, { kind: 'message', message: `“${said}”: nothing happens.` })
+    return
+  }
+  log(ctx, { kind: 'system', message: `“${said}”`, detail: { dmOnly: true } })
+  if (choice.secret && choice.staysFound) {
+    const key = `${node.id}:${choice.id}`
+    if (!(s.foundSecrets ?? []).includes(key)) s.foundSecrets = [...(s.foundSecrets ?? []), key]
+  }
+  takeChoice(ctx, choice.id, actorIds, true)
+}
+
+/** Can this choice be taken by typing right now? (right slide, not used up, its own visibility condition passes) */
+function availableToTry(ctx: EngineContext, nodeId: string, choice: Choice): boolean {
+  const node = ctx.idx.nodes.get(nodeId)!
+  const beat = activeGroup(ctx).beat ?? 0
+  if ((choice.fromBeat ?? node.beats?.length ?? 0) > beat) return false
+  if (choice.once && (ctx.state.usedChoices ?? []).includes(`${nodeId}:${choice.id}`)) return false
+  return evaluate(ctx, choice.visibleIf, { bindings: {} })
 }

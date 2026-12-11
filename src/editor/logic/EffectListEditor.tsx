@@ -113,7 +113,7 @@ function defaultEffect(t: EType, firsts: { item: string; tag: string; stat: stri
     case 'bind':
       return { type: 'bind', target: { type: 'select', pick: 'random', from: 'group' }, as: 'someone' }
     case 'minigame':
-      return { type: 'minigame', game: { kind: 'timing', speed: 1, zone: 18, tries: 3, needed: 2 }, success: [], failure: [] }
+      return { type: 'minigame', game: { kind: 'timing', speed: 1, zone: 18, tries: 3, needed: 2 }, success: [], failure: [], start: 'ready' }
     default:
       return { type: 'message', text: '' }
   }
@@ -510,6 +510,16 @@ export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e
           <Txt label="Prompt" value={e.label} placeholder="e.g. Pick the lock!" onChange={(label) => set({ label: label || undefined })} />
           <TargetPicker value={e.player ?? 'actingCharacter'} onChange={(player) => set({ player })} label="Who plays" />
           <MinigameSpecEditor value={e.game} onChange={(game) => set({ game })} />
+          <Sel
+            label="Starts"
+            value={e.start ?? 'now'}
+            options={[
+              { value: 'now', label: 'Right away' },
+              { value: 'ready', label: 'When the player taps Start (time to read first)' },
+              { value: 'dm', label: 'When the DM starts it' },
+            ]}
+            onChange={(start) => set({ start: start === 'now' ? undefined : start })}
+          />
           <div className="branch-label">✓ On success</div>
           <div className="branch">
             <EffectListEditor value={e.success} onChange={(success) => set({ success: success ?? [] })} />

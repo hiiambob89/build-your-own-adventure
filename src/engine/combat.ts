@@ -358,6 +358,7 @@ export function enemyTurn(ctx: EngineContext, enemyId: string, frame: ExecFrame)
         label: `${name(ctx, enemyId)} attacks ${name(ctx, t)}`,
         success: [],
         failure: [],
+        start: 'ready', // the player sees the attack coming and taps Start when ready
       },
     ]
     return pushAfter(ctx, frame, [childFrame(frame, fx, { selfId: enemyId, sourceIds: [enemyId], label: `Combat: ${name(ctx, enemyId)}` })])

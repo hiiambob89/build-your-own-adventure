@@ -3,6 +3,7 @@
  * Phones send requests; the host checks them (permissions.ts), applies them through the normal reducer
  * (or queues a proposal for the DM), then broadcasts the new state to everyone.
  */
+import { findCommandTarget } from '../engine/commands'
 import { create } from 'zustand'
 import type { Action } from '../schema'
 import { usePlayer } from '../player/store'
@@ -53,8 +54,14 @@ export const useHost = create<HostState>((set, get) => {
     broadcast()
   }
   const clientOf = (peerId: string) => get().peers[peerId]
-  const peersOf = (clientId: string) => Object.entries(get().peers).filter(([, c]) => c === clientId).map(([p]) => p)
-  const mine = (clientId: string) => Object.entries(get().lobby.claims).filter(([, c]) => c === clientId).map(([ch]) => ch)
+  const peersOf = (clientId: string) =>
+    Object.entries(get().peers)
+      .filter(([, c]) => c === clientId)
+      .map(([p]) => p)
+  const mine = (clientId: string) =>
+    Object.entries(get().lobby.claims)
+      .filter(([, c]) => c === clientId)
+      .map(([ch]) => ch)
   const nameOf = (id: string) => usePlayer.getState().run?.characters[id]?.name ?? id
   const choiceLabel = (id: string) => {
     const adv = usePlayer.getState().adventure
@@ -71,7 +78,9 @@ export const useHost = create<HostState>((set, get) => {
       set({ peers: { ...get().peers, [from]: clientId } })
       setLobby((l) => ({
         ...l,
-        players: l.players.some((p) => p.clientId === clientId) ? l.players.map((p) => (p.clientId === clientId ? { ...p, name: name || p.name, online: true } : p)) : [...l.players, { clientId, name: name || 'Player', online: true }],
+        players: l.players.some((p) => p.clientId === clientId)
+          ? l.players.map((p) => (p.clientId === clientId ? { ...p, name: name || p.name, online: true } : p))
+          : [...l.players, { clientId, name: name || 'Player', online: true }],
       }))
       send({ t: 'welcome', d: { adventure, run: trimRun(run), lobby: get().lobby, you: clientId } }, from)
       return
@@ -97,7 +106,11 @@ export const useHost = create<HostState>((set, get) => {
       }
       case 'create': {
         if (!adventure.settings.allowPlayerCharacterCreation) return
-        const slug = String(msg.d.name ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 16) || 'hero'
+        const slug =
+          String(msg.d.name ?? '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .slice(0, 16) || 'hero'
         let id = `pc-${slug}-${clientId.slice(0, 4)}`
         for (let n = 2; usePlayer.getState().run?.characters[id]; n++) id = `pc-${slug}-${clientId.slice(0, 4)}-${n}`
         apply({ type: 'addCharacter', id, name: String(msg.d.name ?? ''), classId: msg.d.classId, bonus: msg.d.bonus })
@@ -105,7 +118,9 @@ export const useHost = create<HostState>((set, get) => {
         return
       }
       case 'note': {
-        const text = String(msg.d.text ?? '').slice(0, 1000).trim()
+        const text = String(msg.d.text ?? '')
+          .slice(0, 1000)
+          .trim()
         if (!text) return
         set({ whispers: [...get().whispers, { id: `w${++pid}`, from: clientId, to: 'dm', text, at: Date.now() }].slice(-200), unread: get().unread + 1 })
         return
@@ -118,7 +133,17 @@ export const useHost = create<HostState>((set, get) => {
         const v = checkClientAction(run, mine(clientId), action, get().lobby.approval)
         if (!v.ok) return send({ t: 'result', d: { nonce, status: 'rejected', reason: v.reason } }, from)
         if (v.propose) {
-          const p: Proposal = { id: `p${++pid}`, clientId, action, label: describeAction(action, nameOf, choiceLabel) }
+          const target = (text: string) => {
+            const st = usePlayer.getState()
+            return st.adventure && st.run ? findCommandTarget(st.adventure, st.run, text)?.label : undefined
+          }
+          const p: Proposal = {
+            id: `p${++pid}`,
+            clientId,
+            action,
+            label: describeAction(action, nameOf, choiceLabel, target),
+            freeform: (action.type === 'tryCommand' && !target(action.text)) || undefined,
+          }
           setLobby((l) => ({ ...l, proposals: [...l.proposals.filter((x) => x.clientId !== clientId), p] }))
           return send({ t: 'result', d: { nonce, status: 'proposed' } }, from)
         }
@@ -158,7 +183,8 @@ export const useHost = create<HostState>((set, get) => {
       unsubPlayer = usePlayer.subscribe((s, prev) => {
         if (s.run !== prev.run) {
           // a proposal for a choice that's no longer available is stale after the scene changes
-          if (s.run && prev.run && s.run.groups.map((g) => g.nodeId).join() !== prev.run.groups.map((g) => g.nodeId).join() && get().lobby.proposals.length) set({ lobby: { ...get().lobby, proposals: [] } })
+          if (s.run && prev.run && s.run.groups.map((g) => g.nodeId).join() !== prev.run.groups.map((g) => g.nodeId).join() && get().lobby.proposals.length)
+            set({ lobby: { ...get().lobby, proposals: [] } })
           broadcast()
         }
       })

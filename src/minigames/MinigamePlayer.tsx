@@ -12,9 +12,46 @@ export interface MinigameProps {
   game: MinigameSpec
   seed: number
   resumeToken: string
+  start?: 'now' | 'ready' | 'dm'
+  started?: boolean
 }
 
-export function MinigameGame({ mg, dm, onResult }: { mg: MinigameProps; dm?: boolean; onResult: (success: boolean, score: number) => void }) {
+/**
+ * The game for this screen. With start 'ready' or 'dm' it first waits in a small bar at the bottom (so the scene
+ * can be read): the player taps Start ('ready'), or the DM does ('dm'; with no DM running the game, it works like 'ready').
+ * hasDm: a DM is running this game (so 'dm' really waits for them). onStart: this screen can start it for everyone.
+ */
+export function MinigameGame({ mg, dm, hasDm, onStart, onResult }: { mg: MinigameProps; dm?: boolean; hasDm?: boolean; onStart?: () => void; onResult: (success: boolean, score: number) => void }) {
+  const waitsForDm = mg.start === 'dm' && hasDm && !mg.started
+  const [ready, setReady] = useState(false)
+  if ((mg.start === 'ready' || mg.start === 'dm') && !mg.started && !ready)
+    return (
+      <div className="mg-prestart" role="region" aria-label="Mini-game coming up">
+        <span className="grow">
+          🎮 <b>{mg.prompt}</b>
+          {waitsForDm && !dm ? <span className="member-sub"> · waiting for the DM to start it</span> : null}
+        </span>
+        {(!waitsForDm || dm) && (
+          <button className="btn primary" onClick={() => (waitsForDm || (mg.start === 'dm' && onStart) ? onStart?.() : setReady(true))}>
+            {waitsForDm ? 'Start it' : 'Start'}
+          </button>
+        )}
+        {dm && (
+          <>
+            <button className="btn small ghost" onClick={() => onResult(true, 0)}>
+              Pass
+            </button>
+            <button className="btn small ghost" onClick={() => onResult(false, mg.game.kind === 'dodge' ? 1 : 0)}>
+              Fail
+            </button>
+          </>
+        )}
+      </div>
+    )
+  return <MinigameRunning mg={mg} dm={dm} onResult={onResult} />
+}
+
+function MinigameRunning({ mg, dm, onResult }: { mg: MinigameProps; dm?: boolean; onResult: (success: boolean, score: number) => void }) {
   const [result, setResult] = useState<{ success: boolean; score: number }>()
   const done = (success: boolean, score: number) => {
     if (result) return
@@ -68,14 +105,18 @@ export function MinigameGame({ mg, dm, onResult }: { mg: MinigameProps; dm?: boo
 }
 
 /** Somebody else's device is playing. The DM can decide instead. */
-export function MinigameWaiting({ mg, dm, where, onResult }: { mg: MinigameProps; dm: boolean; where: string; onResult: (success: boolean, score: number) => void }) {
+export function MinigameWaiting({ mg, dm, where, onResult, onStart }: { mg: MinigameProps; dm: boolean; where: string; onResult: (success: boolean, score: number) => void; onStart?: () => void }) {
   const [hits, setHits] = useState(1)
+  const waiting = mg.start === 'dm' && !mg.started
   return (
     <div className="card minigame waiting floating" aria-label="Mini-game in progress">
       <h3>🎮 {mg.prompt}</h3>
-      <p className="member-sub">
-        {mg.playerName} is playing {GAME_TITLES[mg.game.kind]} {where}…
-      </p>
+      <p className="member-sub">{waiting ? `Ready on ${mg.playerName}'s phone. It starts when you say so.` : `${mg.playerName} is playing ${GAME_TITLES[mg.game.kind]} ${where}…`}</p>
+      {dm && waiting && onStart && (
+        <button className="btn primary" onClick={onStart}>
+          Start it
+        </button>
+      )}
       {dm && (
         <div className="inline">
           <span className="member-sub">DM:</span>

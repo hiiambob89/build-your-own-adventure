@@ -1,17 +1,7 @@
 /** Authored content: definitions, nodes, choices, encounters, campaign settings. */
 import { z } from 'zod'
 import { Id, ItemStack, NodeRef, TagInstance } from './common'
-import {
-  DODGE_PATTERNS,
-  AmountSchema,
-  ChanceSchema,
-  ConditionSchema,
-  EffectSchema,
-  ModifierSchema,
-  ReactionSchema,
-  TagDecaySchema,
-  TriggerSchema,
-} from './logic'
+import { DODGE_PATTERNS, AmountSchema, ChanceSchema, ConditionSchema, EffectSchema, ModifierSchema, ReactionSchema, TagDecaySchema, TriggerSchema } from './logic'
 
 const optStr = z.string().optional()
 const statMap = z.record(z.string(), z.number())
@@ -59,14 +49,7 @@ export const TagDef = z.object({
 })
 export type TagDef = z.infer<typeof TagDef>
 
-export const StatDef = z.object({
-  id: Id,
-  name: z.string(),
-  default: z.number(),
-  min: z.number().optional(),
-  max: z.number().optional(),
-  description: optStr,
-})
+export const StatDef = z.object({ id: Id, name: z.string(), default: z.number(), min: z.number().optional(), max: z.number().optional(), description: optStr })
 export type StatDef = z.infer<typeof StatDef>
 
 export const ClassDef = z.object({
@@ -160,7 +143,6 @@ export const ScatterRule = z.object({
 })
 export type ScatterRule = z.infer<typeof ScatterRule>
 
-
 /**
  * A merchant. Put `shopId` on a node to open it there. Prices default to ItemDef.value.
  * Final price = round(base × priceMultiplier × (100 + Σ priceModifiers) / 100), min 0.
@@ -199,7 +181,14 @@ export const EnemyDef = z.object({
   // Undertale-style: ACT options build mercy; at spareAt (default 100) the enemy can be spared
   acts: z.array(z.object({ id: Id, name: z.string(), text: optStr, mercy: z.number().int(), effects: z.array(EffectSchema).optional(), when: ConditionSchema.optional() })).optional(), // when: the ACT only shows up while this is true (e.g. the party holds the music box)
   spareAt: z.number().int().min(0).optional(),
-  dodge: z.object({ seconds: z.number().positive().optional(), speed: z.number().positive().optional(), patterns: z.array(z.enum(DODGE_PATTERNS)).optional(), damagePerHit: z.number().int().min(0).optional() }).optional(), // its attacks in 'dodge' fights
+  dodge: z
+    .object({
+      seconds: z.number().positive().optional(),
+      speed: z.number().positive().optional(),
+      patterns: z.array(z.enum(DODGE_PATTERNS)).optional(),
+      damagePerHit: z.number().int().min(0).optional(),
+    })
+    .optional(), // its attacks in 'dodge' fights
   reactions: z.array(ReactionSchema).optional(),
   triggers: z.array(TriggerSchema).optional(),
 })
@@ -216,11 +205,7 @@ export const Outcome = z.object({
 })
 export type Outcome = z.infer<typeof Outcome>
 
-export const WeightedOutcome = Outcome.extend({
-  weight: z.number().min(0),
-  modifiers: z.array(ModifierSchema).optional(),
-  label: optStr,
-})
+export const WeightedOutcome = Outcome.extend({ weight: z.number().min(0), modifiers: z.array(ModifierSchema).optional(), label: optStr })
 export type WeightedOutcome = z.infer<typeof WeightedOutcome>
 
 export const Resolution = z.discriminatedUnion('type', [
@@ -230,10 +215,7 @@ export const Resolution = z.discriminatedUnion('type', [
 ])
 export type Resolution = z.infer<typeof Resolution>
 
-export const TakenBy = z.union([
-  z.enum(['one', 'group', 'some']),
-  z.object({ min: z.number().int().min(1), max: z.number().int().min(1) }),
-])
+export const TakenBy = z.union([z.enum(['one', 'group', 'some']), z.object({ min: z.number().int().min(1), max: z.number().int().min(1) })])
 export type TakenBy = z.infer<typeof TakenBy>
 
 export const Choice = z.object({
@@ -268,6 +250,10 @@ export const Choice = z.object({
   resolution: Resolution,
   encounterRoll: z.object({ poolId: Id, chance: ChanceSchema }).optional(),
   showOdds: z.enum(['shown', 'hidden']).optional(), // overrides campaign default
+  /** Secret: players never see it (the DM does). Players find it by typing one of its trigger words ("play piano"). */
+  secret: z.boolean().optional(),
+  keywords: z.array(z.string()).optional(), // trigger words / phrases for typed commands; work on any choice
+  staysFound: z.boolean().optional(), // a secret, once found by typing, shows as a normal choice from then on
 })
 export type Choice = z.infer<typeof Choice>
 
@@ -381,12 +367,7 @@ export const EncounterEntry = z.object({
 })
 export type EncounterEntry = z.infer<typeof EncounterEntry>
 
-export const EncounterPool = z.object({
-  id: Id,
-  name: z.string(),
-  description: optStr,
-  entries: z.array(EncounterEntry),
-})
+export const EncounterPool = z.object({ id: Id, name: z.string(), description: optStr, entries: z.array(EncounterEntry) })
 export type EncounterPool = z.infer<typeof EncounterPool>
 
 // ---------------------------------------------------------------------------

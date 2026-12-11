@@ -8,9 +8,10 @@ interface Props {
   disabled: boolean
   onChoose: (choiceId: string, actorIds?: string[]) => void
   onTake: (placementId: string) => void
+  onCommand?: (text: string) => void // typed commands ("play piano"); only passed when the adventure has trigger words
 }
 
-function ChoiceButton({ v, n, view, dm, disabled, onChoose }: { v: ChoiceView; n?: number } & Omit<Props, 'onTake'>) {
+function ChoiceButton({ v, n, view, dm, disabled, onChoose }: { v: ChoiceView; n?: number } & Omit<Props, 'onTake' | 'onCommand'>) {
   const multi = v.maxActors > 1 || v.minActors > 1
   const [picking, setPicking] = useState(false)
   const pool = dm ? view.party.filter((c) => c.groupId === view.groups.find((g) => g.active)?.id).map((c) => c.id) : v.allowedActorIds
@@ -26,9 +27,17 @@ function ChoiceButton({ v, n, view, dm, disabled, onChoose }: { v: ChoiceView; n
   return (
     <div>
       <button className="btn choice" onClick={click} disabled={disabled || !v.enabled} title={v.lockedReason}>
-        {n !== undefined && n < 9 && <kbd className="key-hint" aria-hidden="true">{n + 1}</kbd>}
+        {n !== undefined && n < 9 && (
+          <kbd className="key-hint" aria-hidden="true">
+            {n + 1}
+          </kbd>
+        )}
         <span>{v.choice.label}</span>
-        {v.hiddenFromPlayers && <span className="dm-lock">👁 hidden from players</span>}
+        {v.secret ? (
+          <span className="dm-lock">🤫 secret{v.choice.keywords?.length ? `: “${v.choice.keywords[0]}”` : ''}</span>
+        ) : (
+          v.hiddenFromPlayers && <span className="dm-lock">👁 hidden from players</span>
+        )}
         {v.lockedReason && !v.enabled && <span className="locked">🔒 {v.lockedReason}</span>}
         {v.lockedReason && v.enabled && dm && <span className="dm-lock">🔒 {v.lockedReason} (DM can bypass)</span>}
         {v.odds && v.enabled && <span className={`odds ${v.odds.chance >= 66 ? 'good' : v.odds.chance >= 34 ? 'mid' : 'bad'}`}>{v.odds.chance}%</span>}
@@ -38,11 +47,7 @@ function ChoiceButton({ v, n, view, dm, disabled, onChoose }: { v: ChoiceView; n
           <span>Who? ({v.minActors === v.maxActors ? v.minActors : `${v.minActors}–${v.maxActors}`})</span>
           {pool.map((id) => (
             <label key={id}>
-              <input
-                type="checkbox"
-                checked={sel.includes(id)}
-                onChange={(e) => setSel(e.target.checked ? [...sel, id] : sel.filter((x) => x !== id))}
-              />
+              <input type="checkbox" checked={sel.includes(id)} onChange={(e) => setSel(e.target.checked ? [...sel, id] : sel.filter((x) => x !== id))} />
               {name(id)}
             </label>
           ))}
@@ -81,7 +86,43 @@ export function ChoiceList(props: Props) {
         </section>
       )}
       <LookAround {...props} />
+      {props.onCommand && <CommandBox onCommand={props.onCommand} disabled={props.disabled} />}
     </>
+  )
+}
+
+/** "Try something…": typed commands for things that aren't on the list. */
+function CommandBox({ onCommand, disabled }: { onCommand: (text: string) => void; disabled: boolean }) {
+  const [text, setText] = useState('')
+  const send = () => {
+    const t = text.trim()
+    if (!t || disabled) return
+    onCommand(t)
+    setText('')
+  }
+  return (
+    <section className="card command-box" aria-label="Typed commands">
+      <form
+        className="inline"
+        onSubmit={(e) => {
+          e.preventDefault()
+          send()
+        }}
+      >
+        <input
+          aria-label="Try something"
+          placeholder="Try something… (e.g. look under the bed)"
+          value={text}
+          maxLength={200}
+          onChange={(e) => setText(e.target.value)}
+          disabled={disabled}
+          autoComplete="off"
+        />
+        <button className="btn" type="submit" disabled={disabled || !text.trim()}>
+          Try
+        </button>
+      </form>
+    </section>
   )
 }
 

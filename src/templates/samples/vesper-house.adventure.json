@@ -3,7 +3,7 @@
  "kind": "adventure",
  "id": "sample-vesper-house",
  "title": "Vesper House",
- "description": "A haunted house, not a dungeon: one night, a house that rewinds at 3:00 AM, a Polaroid that shows what's really there, and a grieving ghost you can lay to rest or drive out. Dread and the clock are felt, never shown.",
+ "description": "A haunted house, not a dungeon: type to search for secrets, one night, a house that rewinds at 3:00 AM, a Polaroid that shows what's really there, and a grieving ghost you can lay to rest or drive out. Dread and the clock are felt, never shown.",
  "settings": {
   "inventoryMode": "shared",
   "partyMode": "together",
@@ -586,6 +586,42 @@
       "op": ">=",
       "value": 1
      }
+    },
+    {
+     "id": "s-clock",
+     "label": "Wind the grandfather clock back",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "secret": true,
+     "keywords": [
+      "wind clock",
+      "clock back",
+      "turn clock",
+      "move hands",
+      "set clock"
+     ],
+     "effects": [
+      {
+       "type": "message",
+       "text": "The hands fight you, then give, with a sound like a held breath let out. Somewhere upstairs a woman says \"Thank you.\" You've bought some time."
+      },
+      {
+       "type": "modifyTag",
+       "target": "game",
+       "tagId": "clock",
+       "add": -4
+      },
+      {
+       "type": "modifyTag",
+       "target": "game",
+       "tagId": "dread",
+       "add": 1
+      }
+     ]
     }
    ]
   },
@@ -729,6 +765,34 @@
      ]
     },
     {
+     "id": "s-portrait",
+     "label": "Look behind the portrait",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "secret": true,
+     "keywords": [
+      "behind portrait",
+      "lift portrait",
+      "move portrait",
+      "behind painting",
+      "take portrait"
+     ],
+     "effects": [
+      {
+       "type": "message",
+       "text": "Taped to the back of the frame: a child's drawing of a sailboat on a pond, and a woman waving from a window. Under it, in crayon: ABEL, AGE 7."
+      },
+      {
+       "type": "revealLore",
+       "loreId": "drawing"
+      }
+     ]
+    },
+    {
      "id": "c-parlor-back",
      "label": "Back to the foyer",
      "resolution": {
@@ -865,7 +929,8 @@
          "tagId": "dread",
          "add": 2
         }
-       ]
+       ],
+       "start": "dm"
       }
      ]
     }
@@ -991,6 +1056,39 @@
        ]
       }
      }
+    },
+    {
+     "id": "s-radio",
+     "label": "Listen closely to the radio",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "secret": true,
+     "keywords": [
+      "listen radio",
+      "listen",
+      "radio closer",
+      "hear radio"
+     ],
+     "effects": [
+      {
+       "type": "message",
+       "text": "Under the weather report, another voice, faint, like a different station bleeding through: \"…a boy, seven, at the pond on Linden Row… the mother was inside, on the telephone…\""
+      },
+      {
+       "type": "revealLore",
+       "loreId": "broadcast"
+      },
+      {
+       "type": "modifyTag",
+       "target": "game",
+       "tagId": "dread",
+       "add": 1
+      }
+     ]
     },
     {
      "id": "c-kitchen-back",
@@ -1125,6 +1223,34 @@
      },
      "kind": "explore",
      "once": true
+    },
+    {
+     "id": "s-chute",
+     "label": "Reach into the coal chute",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "secret": true,
+     "keywords": [
+      "coal chute",
+      "chute",
+      "coal"
+     ],
+     "effects": [
+      {
+       "type": "message",
+       "text": "Soot, a dead mouse, and wedged at the back, a sealed box of Polaroid film."
+      },
+      {
+       "type": "giveMoney",
+       "target": "allInGroup",
+       "currencyId": "film",
+       "amount": 2
+      }
+     ]
     },
     {
      "id": "c-cellar-up",
@@ -1277,6 +1403,28 @@
      "lockedText": "The attic door is locked."
     },
     {
+     "id": "s-count",
+     "label": "Count the doors",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "secret": true,
+     "keywords": [
+      "count doors",
+      "count",
+      "how many doors"
+     ],
+     "effects": [
+      {
+       "type": "message",
+       "text": "You count them out loud. {= 3 + visits.hallway}. You count again. {= 4 + visits.hallway}. You stop counting."
+      }
+     ]
+    },
+    {
      "id": "c-hall-down",
      "label": "Back downstairs",
      "resolution": {
@@ -1423,6 +1571,35 @@
        "target": "game",
        "tagId": "dread",
        "add": 1
+      }
+     ]
+    },
+    {
+     "id": "s-crib",
+     "label": "Look under the crib",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "secret": true,
+     "keywords": [
+      "under crib",
+      "look crib",
+      "under bed",
+      "search crib"
+     ],
+     "effects": [
+      {
+       "type": "message",
+       "text": "A tin soldier, and a note in a child's careful letters: MAMA DONT BE SAD. You fold it into your pocket. You feel steadier."
+      },
+      {
+       "type": "modifyTag",
+       "target": "game",
+       "tagId": "dread",
+       "add": -2
       }
      ]
     },
@@ -1581,6 +1758,11 @@
       "to": "$stay"
      },
      "kind": "explore",
+     "keywords": [
+      "mirror",
+      "say abel",
+      "abel"
+     ],
      "visibleIf": {
       "type": "not",
       "condition": {
@@ -1647,6 +1829,35 @@
       {
        "type": "message",
        "text": "Why did you do that? Your hand did it. Somebody hums approvingly."
+      },
+      {
+       "type": "modifyTag",
+       "target": "game",
+       "tagId": "dread",
+       "add": 1
+      }
+     ]
+    },
+    {
+     "id": "s-wardrobe",
+     "label": "Open the wardrobe",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "kind": "explore",
+     "once": true,
+     "secret": true,
+     "keywords": [
+      "wardrobe",
+      "closet",
+      "open wardrobe",
+      "armoire"
+     ],
+     "effects": [
+      {
+       "type": "message",
+       "text": "Her dresses, and at the end of the rail a little blue coat, child-sized. It's damp. It smells like pond water."
       },
       {
        "type": "modifyTag",
@@ -1965,6 +2176,18 @@
    "title": "The fourth chair",
    "text": "Turned to the wall since 1962. Someone has been setting a place there every night, with a glass of milk.",
    "category": "Notes"
+  },
+  {
+   "id": "drawing",
+   "title": "Abel's drawing",
+   "text": "A sailboat on a pond, a woman waving from a window. In crayon: ABEL, AGE 7.",
+   "category": "Notes"
+  },
+  {
+   "id": "broadcast",
+   "title": "The other station",
+   "text": "\"…a boy, seven, at the pond on Linden Row… the mother was inside, on the telephone…\"",
+   "category": "Recordings"
   },
   {
    "id": "blueprints",

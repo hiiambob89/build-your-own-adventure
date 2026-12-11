@@ -192,4 +192,18 @@ describe('Vesper House', () => {
     expect(end).toBe('end-loop')
     expect(g(d, 'loops')?.value).toBe(3)
   })
+  it('secrets: typing finds them (winding the clock back buys time); players never see them listed', () => {
+    const d = new Driver(adv(), 1)
+    d.act({ type: 'advanceBeat' })
+    take(d, 'c-in')
+    take(d, 'c-parlor')
+    take(d, 'c-parlor-back')
+    expect(d.views().map((v) => v.choice.id)).not.toContain('s-clock')
+    const before = g(d, 'clock')?.value ?? 0
+    d.act({ type: 'tryCommand', text: 'Wind the clock back' })
+    expect(d.state.log.some((l) => /bought some time/.test(l.message))).toBe(true)
+    expect(g(d, 'clock')?.value).toBeLessThan(before)
+    d.act({ type: 'tryCommand', text: 'wind clock' })
+    expect(d.lastLogs(1)[0]).toMatch(/nothing happens/) // once only
+  })
 })

@@ -30,31 +30,10 @@ import { Cmp, Id, Range } from './common'
  * - game: world/game scope (tags only)
  * - currentNode: the active group's current node (tags only)
  */
-export const TARGET_SHORTHANDS = [
-  'actingCharacter',
-  'actors',
-  'initiator',
-  'initiators',
-  'self',
-  'effectSource',
-  'anyInGroup',
-  'allInGroup',
-  'bestInGroup',
-  'game',
-  'currentNode',
-] as const
+export const TARGET_SHORTHANDS = ['actingCharacter', 'actors', 'initiator', 'initiators', 'self', 'effectSource', 'anyInGroup', 'allInGroup', 'bestInGroup', 'game', 'currentNode'] as const
 export type TargetShorthand = (typeof TARGET_SHORTHANDS)[number]
 
-export type SelectPick =
-  | 'all'
-  | 'random'
-  | 'first'
-  | 'best'
-  | 'worst'
-  | 'firstDied'
-  | 'lastDied'
-  | 'firstJoined'
-  | 'lastActed'
+export type SelectPick = 'all' | 'random' | 'first' | 'best' | 'worst' | 'firstDied' | 'lastDied' | 'firstJoined' | 'lastActed'
 
 export type SelectBy =
   | { type: 'stat'; statId: string }
@@ -194,6 +173,9 @@ export type MinigameSpec =
   | { kind: 'riddle'; question: string; answers: string[]; attempts?: number; hint?: string }
 export const DODGE_PATTERNS = ['rain', 'sweep', 'sides', 'aimed', 'spiral'] as const
 export type DodgePattern = (typeof DODGE_PATTERNS)[number]
+/** When a mini-game begins: right away; when the player taps Start (time to read first); or when the DM starts it. */
+export const MINIGAME_STARTS = ['now', 'ready', 'dm'] as const
+export type MinigameStart = (typeof MINIGAME_STARTS)[number]
 export const MINIGAME_KINDS = ['dodge', 'timing', 'memory', 'slide', 'lights', 'riddle'] as const
 
 export type Effect = EffectBase &
@@ -219,20 +201,11 @@ export type Effect = EffectBase &
     // move characters to a room; a subset of a group splits off into its own group there
     | { type: 'teleport'; target: Target; nodeId: string }
     // put an item or lore entry into a room (fixed, or random from nodeIds / nodeTag); `from` takes the item from a character first
-    | {
-        type: 'placeThing'
-        kind: 'item' | 'lore'
-        thingId: string
-        qty?: number
-        label?: string
-        nodeId?: string
-        where?: { nodeIds?: string[]; nodeTag?: string }
-        from?: Target
-      }
+    | { type: 'placeThing'; kind: 'item' | 'lore'; thingId: string; qty?: number; label?: string; nodeId?: string; where?: { nodeIds?: string[]; nodeTag?: string }; from?: Target }
     | { type: 'if'; when: Condition; then: Effect[]; else?: Effect[] }
     | { type: 'random'; options: WeightedEffects[] }
     | { type: 'roll'; chance: Chance; success: Effect[]; failure?: Effect[]; label?: string; words?: [string, string] } // words: say these instead of success/failure
-    | { type: 'minigame'; game: MinigameSpec; player?: Target; label?: string; success: Effect[]; failure?: Effect[] }
+    | { type: 'minigame'; game: MinigameSpec; player?: Target; label?: string; success: Effect[]; failure?: Effect[]; start?: MinigameStart } // start: when the game begins (default 'now')
     | { type: 'gotoNode'; nodeId: string; group?: 'active' | 'all' } // applied after the chain finishes; last one wins
     | { type: 'triggerEncounter'; poolId?: string; entryId?: string }
     | { type: 'endGame'; endingNodeId?: string }
@@ -260,17 +233,7 @@ export type EffectType = Effect['type']
  * - encounterStart / encounterEnd: an encounter is inserted / returns
  * - characterDied / characterRevived: subject = that character
  */
-export const TRIGGER_EVENTS = [
-  'gameStart',
-  'beforeChoice',
-  'afterChoice',
-  'enterNode',
-  'leaveNode',
-  'encounterStart',
-  'encounterEnd',
-  'characterDied',
-  'characterRevived',
-] as const
+export const TRIGGER_EVENTS = ['gameStart', 'beforeChoice', 'afterChoice', 'enterNode', 'leaveNode', 'encounterStart', 'encounterEnd', 'characterDied', 'characterRevived'] as const
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[number]
 
 /**
@@ -382,28 +345,13 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
     z.object({ type: z.literal('stat'), target: TargetSchema, statId: Id, op: Cmp, value: num, quantifier: quant }),
     z.object({ type: z.literal('hasItem'), target: TargetSchema, itemId: Id, minQty: num.optional(), quantifier: quant }),
     z.object({ type: z.literal('isClass'), target: TargetSchema, classId: Id, quantifier: quant }),
-    z.object({
-      type: z.literal('health'),
-      target: TargetSchema,
-      op: Cmp,
-      value: num,
-      percent: z.boolean().optional(),
-      quantifier: quant,
-    }),
+    z.object({ type: z.literal('health'), target: TargetSchema, op: Cmp, value: num, percent: z.boolean().optional(), quantifier: quant }),
     z.object({ type: z.literal('actorCount'), op: Cmp, value: num }),
     z.object({ type: z.literal('actorsInclude'), characterId: optStr, classId: optStr, tagId: optStr }),
     z.object({ type: z.literal('formula'), formula: z.string() }),
     z.object({ type: z.literal('knowsLore'), loreId: Id }),
     z.object({ type: z.literal('hasMoney'), target: TargetSchema, currencyId: Id, min: num, quantifier: quant }),
-    z.object({
-      type: z.literal('itemTagCount'),
-      target: TargetSchema,
-      tagId: Id,
-      op: Cmp,
-      value: num,
-      mode: z.enum(['sum', 'each']).optional(),
-      quantifier: quant,
-    }),
+    z.object({ type: z.literal('itemTagCount'), target: TargetSchema, tagId: Id, op: Cmp, value: num, mode: z.enum(['sum', 'each']).optional(), quantifier: quant }),
     z.object({ type: z.literal('loreCount'), category: optStr, op: Cmp, value: num }),
   ]),
 )
@@ -411,12 +359,7 @@ export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
 export const AmountSchema: z.ZodType<Amount> = z.lazy(() =>
   z.union([
     num,
-    z.object({
-      type: z.literal('percentOf'),
-      of: z.enum(['currentHp', 'maxHp']),
-      value: num,
-      round: z.enum(['down', 'up', 'nearest']).optional(),
-    }),
+    z.object({ type: z.literal('percentOf'), of: z.enum(['currentHp', 'maxHp']), value: num, round: z.enum(['down', 'up', 'nearest']).optional() }),
     z.object({ type: z.literal('stat'), target: TargetSchema, statId: Id, multiplier: num.optional() }),
     z.object({ type: z.literal('formula'), formula: z.string() }),
     Range,
@@ -427,15 +370,7 @@ const aggregate = z.enum(['sum', 'avg', 'max', 'min'])
 
 export const ModifierSchema: z.ZodType<Modifier> = z.lazy(() =>
   z.discriminatedUnion('type', [
-    z.object({
-      type: z.literal('perStatPoint'),
-      target: TargetSchema,
-      statId: Id,
-      perPoint: num,
-      above: num.optional(),
-      aggregate: aggregate.optional(),
-      label: optStr,
-    }),
+    z.object({ type: z.literal('perStatPoint'), target: TargetSchema, statId: Id, perPoint: num, above: num.optional(), aggregate: aggregate.optional(), label: optStr }),
     z.object({ type: z.literal('ifCondition'), when: ConditionSchema, add: num, label: optStr }),
     z.object({ type: z.literal('formula'), formula: z.string(), label: optStr }),
   ]),
@@ -443,35 +378,23 @@ export const ModifierSchema: z.ZodType<Modifier> = z.lazy(() =>
 
 const FormulaRef = z.object({ type: z.literal('formula'), formula: z.string() })
 
-export const ChanceSchema: z.ZodType<Chance> = z.lazy(() =>
-  z.object({
-    base: z.union([num, FormulaRef]),
-    modifiers: z.array(ModifierSchema).optional(),
-    min: num.optional(),
-    max: num.optional(),
-  }),
-)
+export const ChanceSchema: z.ZodType<Chance> = z.lazy(() => z.object({ base: z.union([num, FormulaRef]), modifiers: z.array(ModifierSchema).optional(), min: num.optional(), max: num.optional() }))
 
-const effectBase = {
-  id: optStr,
-  categories: z.array(z.string()).optional(),
-  as: optStr,
-  note: optStr,
-}
+const effectBase = { id: optStr, categories: z.array(z.string()).optional(), as: optStr, note: optStr }
 
-const WeightedEffectsSchema: z.ZodType<WeightedEffects> = z.lazy(() =>
-  z.object({
-    weight: num,
-    modifiers: z.array(ModifierSchema).optional(),
-    effects: z.array(EffectSchema),
-    label: optStr,
-  }),
-)
+const WeightedEffectsSchema: z.ZodType<WeightedEffects> = z.lazy(() => z.object({ weight: num, modifiers: z.array(ModifierSchema).optional(), effects: z.array(EffectSchema), label: optStr }))
 
 const pos = z.number().positive().optional()
 const posInt = z.number().int().positive().optional()
 export const MinigameSpecSchema: z.ZodType<MinigameSpec> = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('dodge'), seconds: pos, speed: pos, patterns: z.array(z.enum(DODGE_PATTERNS)).optional(), damagePerHit: z.number().int().min(0).optional(), allowedHits: z.number().int().min(0).optional() }),
+  z.object({
+    kind: z.literal('dodge'),
+    seconds: pos,
+    speed: pos,
+    patterns: z.array(z.enum(DODGE_PATTERNS)).optional(),
+    damagePerHit: z.number().int().min(0).optional(),
+    allowedHits: z.number().int().min(0).optional(),
+  }),
   z.object({ kind: z.literal('timing'), speed: pos, zone: z.number().min(2).max(90).optional(), tries: posInt, needed: posInt }),
   z.object({ kind: z.literal('memory'), length: z.number().int().min(2).max(20).optional() }),
   z.object({ kind: z.literal('slide'), size: z.number().int().min(2).max(5).optional(), seconds: pos }),
@@ -491,14 +414,7 @@ export const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
     z.object({ ...effectBase, type: z.literal('revive'), target: TargetSchema, hp: AmountSchema }),
     z.object({ ...effectBase, type: z.literal('giveItem'), target: TargetSchema, itemId: Id, qty: AmountSchema }),
     z.object({ ...effectBase, type: z.literal('removeItem'), target: TargetSchema, itemId: Id, qty: AmountSchema }),
-    z.object({
-      ...effectBase,
-      type: z.literal('transferItem'),
-      from: TargetSchema,
-      to: TargetSchema,
-      itemId: Id,
-      qty: AmountSchema,
-    }),
+    z.object({ ...effectBase, type: z.literal('transferItem'), from: TargetSchema, to: TargetSchema, itemId: Id, qty: AmountSchema }),
     z.object({ ...effectBase, type: z.literal('bind'), target: TargetSchema }),
     z.object({ ...effectBase, type: z.literal('message'), text: z.string() }),
     z.object({ ...effectBase, type: z.literal('revealLore'), loreId: Id, show: z.boolean().optional() }),
@@ -517,13 +433,7 @@ export const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
       where: z.object({ nodeIds: z.array(Id).optional(), nodeTag: optStr }).optional(),
       from: TargetSchema.optional(),
     }),
-    z.object({
-      ...effectBase,
-      type: z.literal('if'),
-      when: ConditionSchema,
-      then: z.array(EffectSchema),
-      else: z.array(EffectSchema).optional(),
-    }),
+    z.object({ ...effectBase, type: z.literal('if'), when: ConditionSchema, then: z.array(EffectSchema), else: z.array(EffectSchema).optional() }),
     z.object({ ...effectBase, type: z.literal('random'), options: z.array(WeightedEffectsSchema).min(1) }),
     z.object({
       ...effectBase,
@@ -534,7 +444,16 @@ export const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
       label: optStr,
       words: z.tuple([z.string(), z.string()]).optional(),
     }),
-    z.object({ ...effectBase, type: z.literal('minigame'), game: MinigameSpecSchema, player: TargetSchema.optional(), label: optStr, success: z.array(EffectSchema), failure: z.array(EffectSchema).optional() }),
+    z.object({
+      ...effectBase,
+      type: z.literal('minigame'),
+      game: MinigameSpecSchema,
+      player: TargetSchema.optional(),
+      label: optStr,
+      success: z.array(EffectSchema),
+      failure: z.array(EffectSchema).optional(),
+      start: z.enum(MINIGAME_STARTS).optional(),
+    }),
     z.object({ ...effectBase, type: z.literal('gotoNode'), nodeId: Id, group: z.enum(['active', 'all']).optional() }),
     z.object({ ...effectBase, type: z.literal('triggerEncounter'), poolId: optStr, entryId: optStr }),
     z.object({ ...effectBase, type: z.literal('endGame'), endingNodeId: optStr }),
@@ -551,10 +470,7 @@ export const ReactionSchema: z.ZodType<Reaction> = z.lazy(() =>
     id: Id,
     name: z.string(),
     on: z.enum(['targeted', 'beforeEffect', 'afterEffect']),
-    match: z.object({
-      categories: z.array(z.string()).optional(),
-      effectTypes: z.array(z.string() as z.ZodType<EffectType>).optional(),
-    }),
+    match: z.object({ categories: z.array(z.string()).optional(), effectTypes: z.array(z.string() as z.ZodType<EffectType>).optional() }),
     when: ConditionSchema.optional(),
     chance: ChanceSchema.optional(),
     do: z.discriminatedUnion('type', [
@@ -582,8 +498,4 @@ export const TriggerSchema: z.ZodType<Trigger> = z.lazy(() =>
   }),
 )
 
-export const TagDecaySchema: z.ZodType<TagDecay> = z.object({
-  on: z.enum(TRIGGER_EVENTS),
-  by: z.number(),
-  removeAtZero: z.boolean().optional(),
-})
+export const TagDecaySchema: z.ZodType<TagDecay> = z.object({ on: z.enum(TRIGGER_EVENTS), by: z.number(), removeAtZero: z.boolean().optional() })

@@ -17,6 +17,9 @@ export function checkClientAction(run: RunState, mine: string[], action: Action,
       if (!action.actorIds?.length) return no('Say who does it.')
       if (!action.actorIds.every(own)) return no('You can only act for your own character.')
       return { ok: true, propose: approval }
+    case 'tryCommand':
+      if (action.actorIds?.length && !action.actorIds.every(own)) return no('You can only act for your own character.')
+      return { ok: true, propose: approval }
     case 'takePlacement':
       return { ok: true, propose: approval }
     case 'combatAct':
@@ -50,10 +53,15 @@ export function checkClientAction(run: RunState, mine: string[], action: Action,
 }
 
 /** Short label for the DM's approval list. */
-export function describeAction(action: Action, name: (id: string) => string, choiceLabel: (id: string) => string): string {
+export function describeAction(action: Action, name: (id: string) => string, choiceLabel: (id: string) => string, commandTarget?: (text: string) => string | undefined): string {
   switch (action.type) {
     case 'takeChoice':
       return `${(action.actorIds ?? []).map(name).join(', ')}: ${choiceLabel(action.choiceId)}`
+    case 'tryCommand': {
+      const who = (action.actorIds ?? []).map(name).join(', ')
+      const hit = commandTarget?.(action.text)
+      return `${who ? `${who}: ` : ''}“${action.text}” ${hit ? `→ ${hit}` : '(no match)'}`
+    }
     case 'takePlacement':
       return 'Take something here'
     default:

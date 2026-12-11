@@ -11,6 +11,7 @@ export interface Proposal {
   clientId: string
   label: string // "Wren: Pick the lock"
   action: Action
+  freeform?: boolean // a typed command that matched nothing: the DM can answer it or wave it off
 }
 export interface Whisper {
   id: string

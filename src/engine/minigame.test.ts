@@ -49,7 +49,12 @@ describe('mini-games', () => {
   })
 
   it('dodge: damage per hit to the player, then the branch', () => {
-    const dodge: Effect = { type: 'minigame', game: { kind: 'dodge', damagePerHit: 2, allowedHits: 1 }, success: [{ type: 'message', text: 'Barely a scratch.' }], failure: [{ type: 'message', text: 'Ouch.' }] }
+    const dodge: Effect = {
+      type: 'minigame',
+      game: { kind: 'dodge', damagePerHit: 2, allowedHits: 1 },
+      success: [{ type: 'message', text: 'Barely a scratch.' }],
+      failure: [{ type: 'message', text: 'Ouch.' }],
+    }
     const d = new Driver(withGameChoice(dodge), 1)
     d.act({ type: 'setActingCharacter', characterId: 'mira' })
     const id = d.state.currentActorIds[0]
@@ -71,5 +76,35 @@ describe('mini-games', () => {
     expect(checkClientAction(d.state, [p.playerId], action, true)).toEqual({ ok: true, propose: false })
     const other = Object.keys(d.state.characters).find((c) => c !== p.playerId)!
     expect(checkClientAction(d.state, [other], action, true)).toMatchObject({ ok: false })
+  })
+
+  it('start timing: "dm" waits until the DM starts it (phones can\'t), "ready" is recorded for the screen', () => {
+    const d = new Driver(withGameChoice({ ...lock, start: 'dm' }), 1, 'dm')
+    d.choose('Try the lock')
+    const p = d.state.pendingInput
+    if (p?.kind !== 'minigame') throw new Error()
+    expect(p.start).toBe('dm')
+    expect(p.started).toBeUndefined()
+    expect(checkClientAction(d.state, [p.playerId], { type: 'minigameStart', resumeToken: p.resumeToken }, true).ok).toBe(false)
+    d.act({ type: 'minigameStart', resumeToken: 'stale' })
+    expect((d.state.pendingInput as { started?: boolean }).started).toBeUndefined()
+    d.act({ type: 'minigameStart', resumeToken: p.resumeToken })
+    expect((d.state.pendingInput as { started?: boolean }).started).toBe(true)
+    d.act({ type: 'minigameResult', resumeToken: p.resumeToken, success: true, score: 1 })
+    expect(d.state.status).toBe('playing')
+    const r = new Driver(withGameChoice({ ...lock, start: 'ready' }), 1)
+    r.choose('Try the lock')
+    expect(r.state.pendingInput).toMatchObject({ kind: 'minigame', start: 'ready' })
+  })
+
+  it('a DM tool used while a game is in progress keeps the same game (same puzzle, same token)', () => {
+    const d = new Driver(withGameChoice(lock), 1, 'dm')
+    d.choose('Try the lock')
+    const p = d.state.pendingInput
+    if (p?.kind !== 'minigame') throw new Error()
+    d.act({ type: 'dmSetConfirmTargets', on: true }, 'dm')
+    expect(d.state.pendingInput).toMatchObject({ resumeToken: p.resumeToken, seed: p.seed })
+    d.act({ type: 'minigameResult', resumeToken: p.resumeToken, success: true, score: 1 })
+    expect(d.lastLogs(3).join('\n')).toMatch(/Click! It opens\./)
   })
 })

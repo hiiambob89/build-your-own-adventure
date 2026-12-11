@@ -3,6 +3,7 @@
  * Pure function of the Adventure; no RunState. Checks are STRUCTURAL: gates and odds are ignored
  * (a locked path counts as a path).
  */
+import { commandWords } from './commands'
 import { INTERNAL_EFFECT_TYPES, type Adventure, type Effect, type StoryNode } from '../schema'
 import { checkFormula } from './formula'
 import { walkAdventure, walkEffects, type RefKind, type WalkCtx } from './walk'
@@ -37,6 +38,7 @@ export type ProblemCode =
   | 'unusedPool'
   | 'duplicateId'
   | 'calcLoop'
+  | 'deadTrigger'
 
 export interface Problem {
   severity: 'error' | 'warning'
@@ -51,25 +53,26 @@ const CHAR_ROOTS = new Set(['acting', 'initiator', 'self', 'source'])
 
 /** Every node: main nodes + encounter entry nodes. */
 function allNodes(adv: Adventure): { node: StoryNode; entry?: { poolId: string; entryId: string } }[] {
-  return [
-    ...adv.nodes.map((node) => ({ node })),
-    ...adv.pools.flatMap((p) => p.entries.map((e) => ({ node: e.node, entry: { poolId: p.id, entryId: e.id } }))),
-  ]
+  return [...adv.nodes.map((node) => ({ node })), ...adv.pools.flatMap((p) => p.entries.map((e) => ({ node: e.node, entry: { poolId: p.id, entryId: e.id } })))]
 }
 
 /** Node ids reachable by story-moving effects in a chain (gotoNode / endGame / teleport) + pools triggered. */
 function chainExits(effects: Effect[] | undefined): { nodes: string[]; pools: string[]; entries: string[] } {
   const out = { nodes: [] as string[], pools: [] as string[], entries: [] as string[] }
-  walkEffects(effects, { path: '', inEncounterNode: false, bindings: new Set(), where: '' }, {
-    effect(e) {
-      if (e.type === 'gotoNode' || e.type === 'teleport') out.nodes.push(e.nodeId)
-      if (e.type === 'endGame' && e.endingNodeId) out.nodes.push(e.endingNodeId)
-      if (e.type === 'triggerEncounter') {
-        if (e.poolId) out.pools.push(e.poolId)
-        if (e.entryId) out.entries.push(e.entryId)
-      }
+  walkEffects(
+    effects,
+    { path: '', inEncounterNode: false, bindings: new Set(), where: '' },
+    {
+      effect(e) {
+        if (e.type === 'gotoNode' || e.type === 'teleport') out.nodes.push(e.nodeId)
+        if (e.type === 'endGame' && e.endingNodeId) out.nodes.push(e.endingNodeId)
+        if (e.type === 'triggerEncounter') {
+          if (e.poolId) out.pools.push(e.poolId)
+          if (e.entryId) out.entries.push(e.entryId)
+        }
+      },
     },
-  })
+  )
   return out
 }
 
@@ -142,11 +145,13 @@ export function buildGraph(adv: Adventure): Graph {
   // '$return' from an encounter node → every place its pool can return to
   for (const { node, entry } of all) {
     if (!entry) continue
-    const usesReturn = (fightOuts.get(node.id) ?? []).some((o) => o.to === '$return') || node.choices.some((ch) => {
-      const r = ch.resolution
-      const outs = r.type === 'goto' ? [{ to: r.to }] : r.type === 'check' ? [r.success, r.failure] : r.outcomes
-      return outs.some((o) => o.to === '$return') || ch.gateFailOutcome?.to === '$return'
-    })
+    const usesReturn =
+      (fightOuts.get(node.id) ?? []).some((o) => o.to === '$return') ||
+      node.choices.some((ch) => {
+        const r = ch.resolution
+        const outs = r.type === 'goto' ? [{ to: r.to }] : r.type === 'check' ? [r.success, r.failure] : r.outcomes
+        return outs.some((o) => o.to === '$return') || ch.gateFailOutcome?.to === '$return'
+      })
     if (usesReturn) for (const t of returnTargets.get(entryPool.get(node.id)!) ?? []) add(node.id, t)
   }
   const globalTargets = new Set<string>()
@@ -226,7 +231,12 @@ export function validateAdventure(adv: Adventure): Problem[] {
 
   // ---- inline images (data URLs) make storage and share links heavy
   const imageBytes = (JSON.stringify(adv).match(/data:image\/[a-z]+;base64,[A-Za-z0-9+/=]+/g) ?? []).reduce((n, s) => n + s.length, 0)
-  if (imageBytes > 400_000) push({ severity: 'warning', code: 'heavyImages', message: `Pictures inside this adventure add up to about ${Math.round(imageBytes / 1024)} KB. Browser storage is limited and share links get very long; consider linking to online images instead.` })
+  if (imageBytes > 400_000)
+    push({
+      severity: 'warning',
+      code: 'heavyImages',
+      message: `Pictures inside this adventure add up to about ${Math.round(imageBytes / 1024)} KB. Browser storage is limited and share links get very long; consider linking to online images instead.`,
+    })
 
   // ---- dungeons
   for (const node of adv.nodes) {
@@ -234,7 +244,8 @@ export function validateAdventure(adv: Adventure): Problem[] {
     if (!dg) continue
     if (dg.roomsPerFloor.max < dg.roomsPerFloor.min) push({ severity: 'error', code: 'dungeonConfig', message: `"${node.title}" dungeon: most rooms is less than fewest rooms.`, nodeId: node.id })
     if (!dg.enemies.length && !dg.boss) push({ severity: 'warning', code: 'dungeonConfig', message: `"${node.title}" dungeon has no enemies, so it has no fights.`, nodeId: node.id })
-    if (!adv.settings.healthEnabled && (dg.enemies.length || dg.boss)) push({ severity: 'warning', code: 'combatNoHealth', message: `"${node.title}" dungeon has fights, but health is off in Settings.`, nodeId: node.id })
+    if (!adv.settings.healthEnabled && (dg.enemies.length || dg.boss))
+      push({ severity: 'warning', code: 'combatNoHealth', message: `"${node.title}" dungeon has fights, but health is off in Settings.`, nodeId: node.id })
   }
 
   // ---- combat encounters
@@ -244,7 +255,8 @@ export function validateAdventure(adv: Adventure): Problem[] {
       const nodeId = e.node.id
       if (!e.combat) push({ severity: 'warning', code: 'combatNoSpec', message: `Encounter "${e.name}" is set to combat but has no fight outcomes; the DM picks the result from its choices.`, nodeId })
       else {
-        if (!adv.settings.healthEnabled) push({ severity: 'warning', code: 'combatNoHealth', message: `Encounter "${e.name}" is a fight, but health is off in Settings, so nobody can be hurt.`, nodeId })
+        if (!adv.settings.healthEnabled)
+          push({ severity: 'warning', code: 'combatNoHealth', message: `Encounter "${e.name}" is a fight, but health is off in Settings, so nobody can be hurt.`, nodeId })
         if (!(e.enemies ?? []).length) push({ severity: 'warning', code: 'combatNoEnemies', message: `Encounter "${e.name}" is a fight with no enemies; it ends in victory at once.`, nodeId })
       }
     }
@@ -315,13 +327,7 @@ export function validateAdventure(adv: Adventure): Problem[] {
     if (comp.length < 2 && !selfLoop) continue
     if (comp.some(isEnding)) continue
     const leaves = comp.some((n) => [...(g.edges.get(n) ?? [])].some((m) => !set.has(m)))
-    if (!leaves && comp.some((n) => reach.has(n)))
-      push({
-        severity: 'error',
-        code: 'trappedLoop',
-        message: `These scenes loop with no way out: ${comp.map(title).join(', ')}.`,
-        nodeId: comp[0],
-      })
+    if (!leaves && comp.some((n) => reach.has(n))) push({ severity: 'error', code: 'trappedLoop', message: `These scenes loop with no way out: ${comp.map(title).join(', ')}.`, nodeId: comp[0] })
   }
 
   // ---- references, formulas, logic quality
@@ -359,16 +365,13 @@ export function validateAdventure(adv: Adventure): Problem[] {
       if (!known[kind].has(id)) push({ severity: 'error', code: 'brokenRef', message: `${c.where}: unknown ${kind} "${id}".`, ...loc(c) })
     },
     nodeTarget(to, c) {
-      if (to === '$return' && !c.inEncounterNode)
-        push({ severity: 'error', code: 'returnOutsideEncounter', message: `${c.where}: "Return to the path" only works inside an encounter.`, ...loc(c) })
-      else if (to !== '$return' && to !== '$stay' && !known.node.has(to))
-        push({ severity: 'error', code: 'brokenRef', message: `${c.where}: leads to a missing scene "${to}".`, ...loc(c) })
+      if (to === '$return' && !c.inEncounterNode) push({ severity: 'error', code: 'returnOutsideEncounter', message: `${c.where}: "Return to the path" only works inside an encounter.`, ...loc(c) })
+      else if (to !== '$return' && to !== '$stay' && !known.node.has(to)) push({ severity: 'error', code: 'brokenRef', message: `${c.where}: leads to a missing scene "${to}".`, ...loc(c) })
     },
     effect(e, c) {
       if ((INTERNAL_EFFECT_TYPES as readonly string[]).includes(e.type))
         push({ severity: 'error', code: 'internalEffect', message: `${c.where}: internal effect "${e.type}" can't be authored.`, ...loc(c) })
-      if (e.type === 'if' && e.then.length === 0 && !(e.else?.length))
-        push({ severity: 'warning', code: 'emptyBranch', message: `${c.where}: an "if" block does nothing.`, ...loc(c) })
+      if (e.type === 'if' && e.then.length === 0 && !e.else?.length) push({ severity: 'warning', code: 'emptyBranch', message: `${c.where}: an "if" block does nothing.`, ...loc(c) })
       if (e.type === 'random' && e.options.every((o) => o.weight <= 0 && !o.modifiers?.length))
         push({ severity: 'warning', code: 'zeroWeights', message: `${c.where}: every random option has zero weight.`, ...loc(c) })
       if (!health && (e.type === 'damage' || e.type === 'heal' || e.type === 'revive'))
@@ -376,7 +379,13 @@ export function validateAdventure(adv: Adventure): Problem[] {
       if ((e.type === 'addTag' || e.type === 'removeTag' || e.type === 'modifyTag') && tagDefs.has(e.tagId)) {
         const t = e.target
         const scope =
-          t === 'game' ? 'game' : t === 'currentNode' || (typeof t === 'object' && t.type === 'node') ? 'node' : typeof t === 'object' && (t.type === 'encounterEntry' || t.type === 'pool') ? 'encounter' : 'character'
+          t === 'game'
+            ? 'game'
+            : t === 'currentNode' || (typeof t === 'object' && t.type === 'node')
+              ? 'node'
+              : typeof t === 'object' && (t.type === 'encounterEntry' || t.type === 'pool')
+                ? 'encounter'
+                : 'character'
         if (!tagDefs.get(e.tagId)!.scopes.includes(scope))
           push({ severity: 'warning', code: 'tagScope', message: `${c.where}: tag "${tagDefs.get(e.tagId)!.name}" isn't meant for ${scope}s.`, ...loc(c) })
       }
@@ -400,8 +409,7 @@ export function validateAdventure(adv: Adventure): Problem[] {
       if (min > max) push({ severity: 'warning', code: 'badChanceRange', message: `${c.where}: odds minimum ${min}% is above maximum ${max}%.`, ...loc(c) })
     },
     formula(src, c) {
-      for (const p of checkFormula(src, formulaNames(c)))
-        push({ severity: 'error', code: 'badFormula', message: `${c.where}: formula "${src}": ${p.message} (at ${p.pos}).`, ...loc(c) })
+      for (const p of checkFormula(src, formulaNames(c))) push({ severity: 'error', code: 'badFormula', message: `${c.where}: formula "${src}": ${p.message} (at ${p.pos}).`, ...loc(c) })
     },
     text(src, c) {
       const opens = (src.match(/\{if\s+[^{}]+\}/g) ?? []).length
@@ -411,13 +419,11 @@ export function validateAdventure(adv: Adventure): Problem[] {
         const body = m[1].trim()
         if (body === 'else' || body === 'end') continue
         if (body.startsWith('if ')) {
-          for (const p of checkFormula(body.slice(3).trim(), formulaNames(c)))
-            push({ severity: 'warning', code: 'badPlaceholder', message: `${c.where}: {${body}}: ${p.message}.`, ...loc(c) })
+          for (const p of checkFormula(body.slice(3).trim(), formulaNames(c))) push({ severity: 'warning', code: 'badPlaceholder', message: `${c.where}: {${body}}: ${p.message}.`, ...loc(c) })
           continue
         }
         if (body.startsWith('=')) {
-          for (const p of checkFormula(body.slice(1).trim(), formulaNames(c)))
-            push({ severity: 'warning', code: 'badPlaceholder', message: `${c.where}: {${body}}: ${p.message}.`, ...loc(c) })
+          for (const p of checkFormula(body.slice(1).trim(), formulaNames(c))) push({ severity: 'warning', code: 'badPlaceholder', message: `${c.where}: {${body}}: ${p.message}.`, ...loc(c) })
           continue
         }
         const [root, field] = body.split('.')
@@ -453,6 +459,19 @@ export function validateAdventure(adv: Adventure): Problem[] {
   }
 
   const rank = (p: Problem) => (p.severity === 'error' ? 0 : 1)
+  // ---- typed commands: a trigger phrase made only of ignored words ("the", "at"…) can never match
+  for (const { node } of allNodes(adv))
+    for (const c of node.choices)
+      for (const k of c.keywords ?? [])
+        if (!commandWords(k).length)
+          push({
+            severity: 'warning',
+            code: 'deadTrigger',
+            message: `Choice "${c.label}" in "${node.title}": trigger “${k}” has no words that count, so it never matches.`,
+            nodeId: node.id,
+            choiceId: c.id,
+          })
+
   // ---- calculations: each formula checks out, and none uses itself (directly or through others)
   const calcs = adv.calcs ?? []
   for (const calc of calcs)

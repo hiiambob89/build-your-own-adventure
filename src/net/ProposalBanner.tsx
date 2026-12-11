@@ -41,12 +41,25 @@ export function ProposalBanner() {
           <span className="grow">
             📱 <b>{players.find((x) => x.clientId === p.clientId)?.name ?? 'A player'}</b> asks: <b>{p.label}</b>
           </span>
-          <button className="btn primary" onClick={() => approve(p.id)}>
-            ✓ Approve
-          </button>
-          <button className="btn ghost" onClick={() => reject(p.id)}>
-            ✕ Reject
-          </button>
+          {p.freeform ? (
+            <>
+              <button className="btn primary" onClick={() => approve(p.id)} title="Tell them nothing happens">
+                Nothing happens
+              </button>
+              <button className="btn ghost" onClick={() => reject(p.id)} title="Clear it (answer them yourself, out loud or with a message)">
+                ✕ Dismiss
+              </button>
+            </>
+          ) : (
+            <>
+              <button className="btn primary" onClick={() => approve(p.id)}>
+                ✓ Approve
+              </button>
+              <button className="btn ghost" onClick={() => reject(p.id)}>
+                ✕ Reject
+              </button>
+            </>
+          )}
         </div>
       ))}
     </div>

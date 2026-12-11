@@ -11,7 +11,7 @@ import { combatAct, endHeroTurn } from './combat'
 import { buildCharacter } from './createRun'
 import type { Action, Adventure, RunState, StatePatch } from '../schema'
 import { indexAdventure, log, type EngineContext } from './context'
-import { takeChoice } from './choices'
+import { takeChoice, tryCommand } from './choices'
 import { runStack } from './interpreter'
 import { advanceBeat, afterSettle, enterNode } from './lifecycle'
 import { readItem, takePlacement } from './lore'
@@ -51,7 +51,7 @@ export function applyAction(adventure: Adventure, state: RunState, action: Actio
     log(ctx, { kind: 'system', message: 'The adventure is over.' })
     return done()
   }
-  if (draft.status === 'awaitingInput' && action.type !== 'provideInput' && action.type !== 'minigameResult' && !dmAction) {
+  if (draft.status === 'awaitingInput' && action.type !== 'provideInput' && action.type !== 'minigameResult' && action.type !== 'minigameStart' && !dmAction) {
     log(ctx, { kind: 'system', message: `Waiting: ${draft.pendingInput?.prompt ?? 'input needed'}` })
     return done()
   }
@@ -77,6 +77,14 @@ export function applyAction(adventure: Adventure, state: RunState, action: Actio
       break
     case 'takeChoice':
       takeChoice(ctx, action.choiceId, action.actorIds)
+      break
+    case 'minigameStart': {
+      const p = draft.pendingInput
+      if (p?.kind === 'minigame' && p.resumeToken === action.resumeToken && !p.started) p.started = true
+      return done() // nothing resumes: the game is still waiting for its result
+    }
+    case 'tryCommand':
+      tryCommand(ctx, action.text, action.actorIds)
       break
     case 'useItem':
       useItem(ctx, action.characterId, action.itemId)
@@ -124,7 +132,8 @@ export function applyAction(adventure: Adventure, state: RunState, action: Actio
       top.gameResult = { success: action.success, score: Math.round(action.score), playerId: p.playerId }
       draft.pendingInput = undefined
       draft.status = 'playing'
-      if (isDm && actor === 'dm') log(ctx, { kind: 'override', message: `DM: ${action.success ? 'pass' : 'fail'}${p.game.kind === 'dodge' ? ` (${Math.round(action.score)} hit${action.score === 1 ? '' : 's'})` : ''}.` })
+      if (isDm && actor === 'dm')
+        log(ctx, { kind: 'override', message: `DM: ${action.success ? 'pass' : 'fail'}${p.game.kind === 'dodge' ? ` (${Math.round(action.score)} hit${action.score === 1 ? '' : 's'})` : ''}.` })
       break
     }
     case 'combatAct': {
@@ -254,7 +263,15 @@ function addCharacter(ctx: EngineContext, a: Extract<Action, { type: 'addCharact
   if (bonus.some(([k]) => !adv.stats.some((st) => st.id === k))) return 'Unknown stat.'
   const spent = bonus.reduce((n, [, v]) => n + v, 0)
   if (!isDm && spent > budget) return `You can only spend ${budget} bonus point${budget === 1 ? '' : 's'}.`
-  let id = a.id && /^[A-Za-z0-9_-]{1,40}$/.test(a.id) ? a.id : `pc-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 20) || 'hero'}`
+  let id =
+    a.id && /^[A-Za-z0-9_-]{1,40}$/.test(a.id)
+      ? a.id
+      : `pc-${
+          name
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .slice(0, 20) || 'hero'
+        }`
   if (s.characters[id]) {
     let n = 2
     while (s.characters[`${id}-${n}`]) n++
@@ -269,7 +286,13 @@ function addCharacter(ctx: EngineContext, a: Extract<Action, { type: 'addCharact
   }
   const sharedItems = s.sharedItems
   const sharedMoney = (s.sharedMoney ??= {})
-  const joinOrder = Math.max(-1, ...Object.values(s.characters).filter((c) => !c.enemy).map((c) => c.joinOrder)) + 1
+  const joinOrder =
+    Math.max(
+      -1,
+      ...Object.values(s.characters)
+        .filter((c) => !c.enemy)
+        .map((c) => c.joinOrder),
+    ) + 1
   s.characters[id] = buildCharacter(adv, { id, name, classId: a.classId, stats, tags: [], items: [] }, joinOrder, sharedItems, sharedMoney)
   if (!Object.keys(sharedMoney).length) delete s.sharedMoney
   const group = s.groups.find((g) => g.id === s.activeGroupId) ?? s.groups[0]

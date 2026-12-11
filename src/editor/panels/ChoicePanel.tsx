@@ -213,6 +213,38 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
         <ConditionField title="Who may do it" value={choice.actorFilter} onChange={(v) => set({ actorFilter: v })} ctx={{ ...ctx, hasSelf: true }} addLabel="+ Only characters who… (use “self”)" />
       </Section>
 
+      <Section
+        title="Secret / typed"
+        collapsible
+        defaultOpen={!!(choice.secret || choice.keywords?.length)}
+        badge={choice.secret ? 'secret' : choice.keywords?.length ? `${choice.keywords.length} trigger word${choice.keywords.length === 1 ? '' : 's'}` : undefined}
+      >
+        <CheckField label="Secret: players don't see it (the DM does)" value={!!choice.secret} onChange={(on) => set({ secret: on || undefined, staysFound: on ? choice.staysFound : undefined })} />
+        <TextField
+          label="Trigger words"
+          value={(choice.keywords ?? []).join(', ')}
+          placeholder="e.g. play piano, piano, keys"
+          onChange={(v) =>
+            set({
+              keywords: v
+                .split(',')
+                .map((x) => x.trim())
+                .filter(Boolean).length
+                ? v
+                    .split(',')
+                    .map((x) => x.trim())
+                    .filter(Boolean)
+                : undefined,
+            })
+          }
+        />
+        {choice.secret && <CheckField label="Once found, it shows like a normal choice" value={!!choice.staysFound} onChange={(on) => set({ staysFound: on || undefined })} />}
+        <p className="hint">
+          Players type into “Try something…” (it appears when an adventure has trigger words). A phrase matches when all its words are in what they typed, so “piano” catches “play the piano”. Look /
+          inspect / examine / check / search count as the same word, and “the”, “a”, “at” are ignored. Without trigger words a secret can only be reached by the DM.
+        </p>
+      </Section>
+
       <Section title="Logic">
         <EffectsField title="Effects (before the result)" value={choice.effects} onChange={(v) => set({ effects: v })} ctx={ctx} nodeId={node.id} defaultOpen />
         {adventure.pools.length > 0 && (
@@ -244,7 +276,7 @@ const destName = (a: Adventure, to: string) => (to === '$stay' ? 'stay here' : t
 function summarizeChoice(a: Adventure, c: Choice): string {
   const r = c.resolution
   const gate = c.enabledIf ? ' Locked unless its requirement is met.' : ''
-  const once = c.once ? ' Can be taken once.' : ''
+  const once = (c.once ? ' Can be taken once.' : '') + (c.secret ? ` Secret: ${c.keywords?.length ? `players find it by typing “${c.keywords[0]}”` : 'only the DM can take it'}.` : '')
   const enc = c.encounterRoll ? ` Then ${typeof c.encounterRoll.chance.base === 'number' ? `${c.encounterRoll.chance.base}%` : 'a'} chance of a random encounter.` : ''
   const fx = c.effects?.length ? ` Runs ${c.effects.length} effect${c.effects.length === 1 ? '' : 's'} first.` : ''
   if (r.type === 'goto') return `Goes to ${destName(a, r.to)}.${fx}${gate}${once}${enc}`

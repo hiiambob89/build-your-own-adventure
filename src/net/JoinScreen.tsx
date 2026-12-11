@@ -15,6 +15,7 @@ import { buildView, type PlayView } from '../player/viewModel'
 import { CreateCharacterForm } from '../player/components/CreateCharacter'
 import { forgetJoin, recentlyIn, useClient } from './client'
 import { useMood } from '../player/mood'
+import { hasTriggerWords } from '../player/commandsUi'
 import { PlayerWhispers } from './Whispers'
 import { decodeTurn, normalizeCode } from './transport'
 
@@ -109,6 +110,7 @@ function Phone() {
     const v = [...myView.actions, ...myView.explore].find((x) => x.choice.id === choiceId)
     act({ type: 'takeChoice', choiceId, actorIds: actorIds?.length ? actorIds : (v?.allowedActorIds ?? mine).slice(0, Math.max(1, v?.minActors ?? 1)) })
   }
+  const myActor = mine.find((id) => run.currentActorIds.includes(id)) ?? mine[0]
   const askingMe = run.pendingInput?.kind === 'chooseTarget' && run.pendingInput.by !== 'dm' && mine.includes(run.currentActorIds[0])
   const showOdds = adventure.settings.defaultShowOdds === 'shown'
 
@@ -127,14 +129,21 @@ function Phone() {
       )}
       {view.minigame &&
         (mine.includes(view.minigame.playerId) ? (
-          <MinigameGame mg={view.minigame} onResult={(success, score) => act({ type: 'minigameResult', resumeToken: view.minigame!.resumeToken, success, score })} />
+          <MinigameGame mg={view.minigame} hasDm={run.mode === 'dm'} onResult={(success, score) => act({ type: 'minigameResult', resumeToken: view.minigame!.resumeToken, success, score })} />
         ) : (
           <MinigameWaiting mg={view.minigame} dm={false} where="" onResult={() => {}} />
         ))}
       {myView.combat ? (
         <CombatPanel combat={myView.combat} dm={false} showOdds={showOdds} disabled={false} dispatch={act} />
       ) : (
-        <ChoiceList view={myView} dm={false} disabled={!!run.pendingInput} onChoose={choose} onTake={(placementId) => act({ type: 'takePlacement', placementId })} />
+        <ChoiceList
+          view={myView}
+          dm={false}
+          disabled={!!run.pendingInput}
+          onChoose={choose}
+          onTake={(placementId) => act({ type: 'takePlacement', placementId })}
+          onCommand={hasTriggerWords(adventure) ? (text) => act({ type: 'tryCommand', text, actorIds: [myActor].filter(Boolean) as string[] }) : undefined}
+        />
       )}
       <PlayerWhispers me={c.clientId} whispers={c.whispers} unread={c.unread} onSend={c.noteToDm} onRead={c.markRead} />
       {view.dungeonMap && (

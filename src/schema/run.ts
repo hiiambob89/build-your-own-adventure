@@ -29,13 +29,7 @@ export const Group = z.object({
 })
 export type Group = z.infer<typeof Group>
 
-export const ActiveEncounter = z.object({
-  groupId: Id,
-  poolId: z.string().optional(),
-  entryId: Id,
-  initiatorIds: z.array(Id),
-  enemies: z.array(z.object({ enemyId: Id, count: z.number().int() })),
-})
+export const ActiveEncounter = z.object({ groupId: Id, poolId: z.string().optional(), entryId: Id, initiatorIds: z.array(Id), enemies: z.array(z.object({ enemyId: Id, count: z.number().int() })) })
 export type ActiveEncounter = z.infer<typeof ActiveEncounter>
 
 /** A fight in progress (encounter resolution 'combat'). Enemies live in `characters` with `enemy` set. */
@@ -82,6 +76,8 @@ export const MinigameInput = z.object({
   playerId: Id, // whose device shows it (the phone that claimed this character, else the main screen)
   seed: z.number().int(), // same puzzle/bullets on every screen and after reload
   resumeToken: z.string(),
+  start: z.enum(['now', 'ready', 'dm']).optional(), // default 'now'
+  started: z.boolean().optional(), // the DM pressed Start (start 'dm')
 })
 export type ChooseTargetInput = z.infer<typeof ChooseTargetInput>
 export type MinigameInput = z.infer<typeof MinigameInput>
@@ -98,6 +94,7 @@ export const ExecFrame = z.object({
   index: z.number().int(),
   bindings: z.record(z.string(), z.array(Id)),
   answer: z.array(Id).optional(), // human answer for the effect at `index` (set by provideInput, consumed on use)
+  awaitingGame: z.string().optional(), // resumeToken of the mini-game this frame is paused on (so re-running doesn't replace it)
   gameResult: z.object({ success: z.boolean(), score: z.number(), playerId: Id }).optional(), // mini-game result (minigameResult action)
   context: z.object({
     selfId: z.string().optional(),
@@ -163,6 +160,7 @@ export const RunState = z.object({
       z.array(z.object({ id: z.string(), kind: z.enum(['lore', 'item']), refId: Id, qty: z.number().int().optional(), label: z.string().optional() })),
     )
     .optional(), // '<nodeId>:<choiceId>' for once-only choices
+  foundSecrets: z.array(z.string()).optional(), // '<nodeId>:<choiceId>' secrets found by typing that stay visible
   triggerCounts: z.record(z.string(), z.number().int()).optional(), // '<ownerKey>|<triggerId>' -> occurrences seen / fires, for every/maxFires
   pendingOverride: PendingOverride.optional(),
   pendingInput: PendingInput.optional(),

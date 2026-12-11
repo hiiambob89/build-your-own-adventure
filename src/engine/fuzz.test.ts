@@ -18,7 +18,14 @@ import { deepFreeze, minimal, showcase } from './testkit'
 function invariants(adv: Adventure, s: RunState): string[] {
   const bad: string[] = []
   const parsed = RunStateSchema.safeParse(JSON.parse(JSON.stringify(s)))
-  if (!parsed.success) bad.push('state fails schema: ' + parsed.error.issues.slice(0, 3).map((i) => i.path.join('.') + ' ' + i.message).join('; '))
+  if (!parsed.success)
+    bad.push(
+      'state fails schema: ' +
+        parsed.error.issues
+          .slice(0, 3)
+          .map((i) => i.path.join('.') + ' ' + i.message)
+          .join('; '),
+    )
   const nodeIds = new Set([...adv.nodes.map((n) => n.id), ...adv.pools.flatMap((p) => p.entries.map((e) => e.node.id))])
   for (const g of s.groups) if (!nodeIds.has(g.nodeId)) bad.push(`group ${g.id} at unknown node ${g.nodeId}`)
   if (!s.groups.some((g) => g.id === s.activeGroupId)) bad.push('active group missing')
@@ -57,7 +64,8 @@ function randomAction(adv: Adventure, s: RunState, rng: ReturnType<typeof create
       const foes = cv.enemies.filter((e) => !e.dead).map((e) => e.id)
       const friends = cv.heroes.filter((e) => !e.dead).map((e) => e.id)
       if (foes.length) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'attack', targetIds: [rng.pick(foes)] }))
-      for (const a of h.abilities) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'ability', abilityId: a.id, targetIds: [rng.pick(a.target === 'ally' ? friends : foes.length ? foes : friends)] }))
+      for (const a of h.abilities)
+        opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'ability', abilityId: a.id, targetIds: [rng.pick(a.target === 'ally' ? friends : foes.length ? foes : friends)] }))
       opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'defend' }))
       if (cv.canFlee) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'flee' }))
       for (const it of h.items) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'item', itemId: it.id }))
@@ -74,6 +82,12 @@ function randomAction(adv: Adventure, s: RunState, rng: ReturnType<typeof create
       return { type: 'takeChoice', choiceId: v.choice.id, actorIds }
     })
   opts.push(() => ({ type: 'advanceBeat' }))
+  // typed commands: a trigger word from this scene (secrets included), a label, or nonsense
+  opts.push(() => {
+    const node = adv.nodes.find((n) => n.id === s.groups[0]?.nodeId)
+    const words = (node?.choices ?? []).flatMap((c) => [...(c.keywords ?? []), c.label])
+    return { type: 'tryCommand', text: words.length && rng.int(0, 3) ? rng.pick(words) : rng.pick(['lick the wallpaper', 'xyzzy', 'the', '']) }
+  })
   for (const p of placementsHere(adv, s)) opts.push(() => ({ type: 'takePlacement', placementId: p.placementId }))
   if (chars.length) {
     opts.push(() => ({ type: 'setActingCharacter', characterId: rng.pick(chars) }))

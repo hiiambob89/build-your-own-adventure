@@ -8,6 +8,7 @@ import { MinigameGame, MinigameWaiting } from '../minigames/MinigamePlayer'
 import { useHost } from '../net/host'
 import { ProposalBanner } from '../net/ProposalBanner'
 import { useMood } from './mood'
+import { hasTriggerWords } from './commandsUi'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Action } from '../schema'
 import { ChoiceList } from './components/Choices'
@@ -108,7 +109,12 @@ export function PlayScreen({ dm }: { dm: boolean }) {
             const owner = hostLive ? claims[mg.playerId] : undefined
             const ownerOnline = owner && players.find((p) => p.clientId === owner)?.online
             const result = (success: boolean, score: number) => dispatch({ type: 'minigameResult', resumeToken: mg.resumeToken, success, score })
-            return ownerOnline ? <MinigameWaiting mg={mg} dm={dm} where="on their phone" onResult={result} /> : <MinigameGame mg={mg} dm={dm} onResult={result} />
+            const start = () => dispatch({ type: 'minigameStart', resumeToken: mg.resumeToken })
+            return ownerOnline ? (
+              <MinigameWaiting mg={mg} dm={dm} where="on their phone" onResult={result} onStart={start} />
+            ) : (
+              <MinigameGame mg={mg} dm={dm} hasDm={dm} onStart={dm ? start : undefined} onResult={result} />
+            )
           })()}
         {view.combat && <CombatPanel combat={view.combat} dm={dm} showOdds={dm || adventure.settings.defaultShowOdds === 'shown'} disabled={waiting} dispatch={dispatch} />}
         <ChoiceList
@@ -117,6 +123,7 @@ export function PlayScreen({ dm }: { dm: boolean }) {
           disabled={waiting}
           onChoose={(choiceId, actorIds) => dispatch({ type: 'takeChoice', choiceId, actorIds })}
           onTake={(placementId) => dispatch({ type: 'takePlacement', placementId })}
+          onCommand={hasTriggerWords(adventure) ? (text) => dispatch({ type: 'tryCommand', text }) : undefined}
         />
         <ShopPanel view={view} dispatch={dispatch} disabled={waiting} />
       </div>

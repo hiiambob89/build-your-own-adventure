@@ -310,6 +310,8 @@ Milestones:
 
 - [x] **VH-01** New sample "Vesper House": a haunted house, not a dungeon. Stats Nerve / Wits / Heart; felt-not-shown dread and clock (game tags, quiet clock); 3:00 AM rewind loop (third rewind traps you); shifting upstairs hallway (weighted) and a room that isn't on the blueprints; Polaroid (film) and cassette recorder (random voices); diary pages scattered; rooms change on revisits (visits.*); five mini-games; a mercy finale where ACT options appear only with the matching memory; five endings. Play tests reach every ending; 40 seeds of perfect play reach "Laid to rest".
 - [x] **VH-02** Engine/editor: enemy ACT `when` (condition), tag `quiet` (no log lines), adventure `mood` ('haunted': dark candlelit look on DM screen, phones and TV), pacifist outcomes count for reachability, random-rule rolls are DM-only.
+- [x] **SC-01** Secret choices + typed commands: a choice can be secret (players don't see it; the DM sees it marked) with trigger words. A "Try something…" box matches forgivingly (synonyms, stop words, plurals); on phones the typed text goes to the DM as a proposal, and a no-match arrives as a free-form request the DM answers "Nothing happens" or dismisses. Optional "stays found". Vesper House has seven secrets.
+- [x] **SC-02** Mini-game start timing: right away / when the player taps Start / when the DM starts it. Fight dodge rounds wait for Start; Vesper's flying plates wait for the DM. A DM tool used mid-game no longer replaces the puzzle.
 
 ## Later (not planned in detail; ask Kaden before starting)
 

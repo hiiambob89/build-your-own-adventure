@@ -336,6 +336,7 @@ function runMinigame(ctx: EngineContext, e: Extract<Effect, { type: 'minigame' }
   const r = frame.gameResult
   if (r) {
     frame.gameResult = undefined
+    frame.awaitingGame = undefined
     const fx: Effect[] = []
     const who = s.characters[r.playerId]?.name ?? 'Someone'
     const label = e.label ?? MINIGAME_TITLES[e.game.kind]
@@ -348,6 +349,9 @@ function runMinigame(ctx: EngineContext, e: Extract<Effect, { type: 'minigame' }
     fx.push(...(r.success ? e.success : (e.failure ?? [])))
     return pushAfter(ctx, frame, [childFrame(frame, fx)])
   }
+  // already paused on this game (something else ran meanwhile, e.g. a DM tool): keep the same puzzle and token
+  const p = s.pendingInput
+  if (p?.kind === 'minigame' && frame.awaitingGame === p.resumeToken && s.status === 'awaitingInput') return 'pause'
   const res = resolveTarget(ctx, e.player ?? 'actingCharacter', scope, { purpose: 'effect', answer: frame.answer, confirmable: true })
   if (res.kind === 'needsInput') return pauseForInput(ctx, res)
   frame.answer = undefined
@@ -357,8 +361,17 @@ function runMinigame(ctx: EngineContext, e: Extract<Effect, { type: 'minigame' }
     return pushAfter(ctx, frame, [childFrame(frame, e.failure ?? [])])
   }
   const label = e.label ?? MINIGAME_TITLES[e.game.kind]
-  s.pendingInput = { kind: 'minigame', prompt: `${s.characters[playerId].name}: ${label}`, game: e.game, playerId, seed: ctx.rng.int(1, 2_000_000_000), resumeToken: String(s.seq) }
+  s.pendingInput = {
+    kind: 'minigame',
+    prompt: `${s.characters[playerId].name}: ${label}`,
+    game: e.game,
+    playerId,
+    seed: ctx.rng.int(1, 2_000_000_000),
+    resumeToken: String(s.seq),
+    start: e.start && e.start !== 'now' ? e.start : undefined,
+  }
   s.status = 'awaitingInput'
+  frame.awaitingGame = s.pendingInput.resumeToken
   log(ctx, { kind: 'system', message: `${s.characters[playerId].name} plays: ${label}`, detail: { dmOnly: true } })
   return 'pause'
 }
