@@ -1,7 +1,11 @@
 import { z } from 'zod'
 
-/** Stable random id (nanoid). Never use array indices as ids. */
-export const Id = z.string().min(1)
+/**
+ * Stable random id (nanoid). Never use array indices as ids.
+ * Also used for references, which the editor leaves blank until something is picked ("give an item" before
+ * any item exists): blank is allowed so the adventure still loads, and the validator reports it.
+ */
+export const Id = z.string()
 export type Id = z.infer<typeof Id>
 
 export const Cmp = z.enum(['<', '<=', '==', '!=', '>=', '>'])
@@ -20,7 +24,7 @@ export type TagInstance = z.infer<typeof TagInstance>
  * - '$stay': stay in the current node WITHOUT re-entering it (no onEnter, beats keep their place) —
  *   used for exploring a room ("search the desk", "read the note")
  */
-export const NodeRef = z.string().min(1)
+export const NodeRef = z.string() // blank until a scene is picked; the validator reports it
 export type NodeRef = string
 export const RETURN_REF = '$return'
 export const STAY_REF = '$stay'
@@ -29,8 +33,4 @@ export const ItemStack = z.object({ itemId: Id, qty: z.number().int().min(1) })
 export type ItemStack = z.infer<typeof ItemStack>
 
 /** Built-in tag ids. They always exist and cannot be deleted in the editor. */
-export const SYSTEM_TAGS = {
-  dead: 'dead',
-  ghost: 'ghost',
-  allowSplit: 'allow-split',
-} as const
+export const SYSTEM_TAGS = { dead: 'dead', ghost: 'ghost', allowSplit: 'allow-split' } as const

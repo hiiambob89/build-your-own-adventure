@@ -16,6 +16,7 @@ import {
   deleteAdventure,
   deleteSave,
   exportAdventure,
+  exportRawAdventure,
   getAdventure,
   listAdventures,
   listSaves,
@@ -102,7 +103,10 @@ export function Home() {
   const AdvRow = ({ adv, sample }: { adv: { id: string; title: string; updatedAt?: string }; sample?: Adventure }) => {
     const saves = listSaves(adv.id)
     const auto = saves.find((s) => s.slotId === AUTOSAVE_SLOT)
-    const full = sample ?? (getAdventure(adv.id).ok ? (getAdventure(adv.id) as { data: Adventure }).data : undefined)
+    const loaded = sample ? undefined : getAdventure(adv.id)
+    const full = sample ?? (loaded?.ok ? loaded.data : undefined)
+    const problem = loaded && !loaded.ok ? loaded.errors[0] : undefined
+    const repaired = loaded?.ok ? loaded.repaired : undefined
     return (
       <div className="adv-row">
         <div className="title">
@@ -111,6 +115,17 @@ export function Home() {
             {sample ? 'Sample' : `Saved ${adv.updatedAt ? new Date(adv.updatedAt).toLocaleString() : ''}`}
             {auto ? ` · last at "${auto.nodeTitle}"` : ''}
           </small>
+          {problem && (
+            <small className="load-problem" role="alert">
+              Can't open this adventure: {problem.path ? `${problem.path}: ` : ''}
+              {problem.message}
+            </small>
+          )}
+          {repaired && (
+            <small className="load-fixed" title={repaired.map((r) => `${r.path}: ${r.message}`).join('\n')}>
+              Fixed when loading: removed {repaired.length === 1 ? `one bad value (${repaired[0].path})` : `${repaired.length} bad values`}. Open it and check that part.
+            </small>
+          )}
           {saves.filter((s) => s.slotId !== AUTOSAVE_SLOT).length > 0 && (
             <small>
               {saves
@@ -142,9 +157,9 @@ export function Home() {
         <button className="btn small" disabled={!full} onClick={() => full && edit(full)}>
           Edit
         </button>
-        {!sample && full && (
+        {!sample && (
           <>
-            <button className="btn small ghost" onClick={() => exportAdventure(full)}>
+            <button className="btn small ghost" onClick={() => (full ? exportAdventure(full) : exportRawAdventure(adv.id, adv.title))} title={full ? undefined : 'Download it exactly as saved'}>
               Export
             </button>
             <button

@@ -842,3 +842,43 @@ test('a page left open after a deploy offers to reload', async ({ page }) => {
   await notice.getByRole('button', { name: 'Later' }).click()
   await expect(notice).toHaveCount(0)
 })
+
+test('a saved adventure with a bad value is repaired on load (and says so); one that cannot load says why', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.getByRole('button', { name: 'New adventure' }).click()
+  await expect(page.locator('.react-flow__node').first()).toBeVisible()
+  await page.goto('/#/')
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((k) => k.startsWith('cyoa:v1:adventure:'))!
+    const real = JSON.parse(localStorage.getItem(key)!)
+    const node = { ...real.nodes[0], title: 'Which Way?' }
+    const fixable = {
+      ...real,
+      id: 'fixable',
+      title: 'Fixable one',
+      nodes: [{ ...node, choices: [{ id: 'c', label: 'Right', resolution: { type: 'goto', to: '$stay' }, effects: [{ type: 'banana' }] }] }],
+    }
+    const broken = { ...real, id: 'broken', title: 'Broken one', nodes: [{ ...node, type: 'banana' }] }
+    localStorage.setItem(
+      'cyoa:v1:adventures',
+      JSON.stringify([
+        { id: 'fixable', title: 'Fixable one' },
+        { id: 'broken', title: 'Broken one' },
+      ]),
+    ) // no dates: must not crash Home
+    localStorage.setItem('cyoa:v1:adventure:fixable', JSON.stringify(fixable))
+    localStorage.setItem('cyoa:v1:adventure:broken', JSON.stringify(broken))
+  })
+  await page.reload()
+  const fixRow = page.locator('.adv-row', { hasText: 'Fixable one' })
+  const badRow = page.locator('.adv-row', { hasText: 'Broken one' })
+  await expect(badRow.getByRole('alert')).toContainText("Can't open this adventure: nodes.0.type")
+  await expect(badRow.getByRole('button', { name: 'Edit', exact: true })).toBeDisabled()
+  await expect(badRow.getByRole('button', { name: 'Export' })).toBeEnabled() // nothing is lost: it can be downloaded as saved
+  await expect(badRow.getByRole('button', { name: 'Delete' })).toBeEnabled()
+  await page.screenshot({ path: 'test-results/home-load-problems.png' })
+  await expect(fixRow).toContainText('Fixed when loading: removed one bad value')
+  await fixRow.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(page.locator('.react-flow__node-story', { hasText: 'Which Way?' })).toBeVisible()
+  expect(errors).toEqual([])
+})

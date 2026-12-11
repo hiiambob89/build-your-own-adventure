@@ -484,3 +484,10 @@
   border: 1px solid var(--accent);
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.25);
 }
+.adv-row small.load-problem {
+  color: var(--danger);
+  font-weight: 600;
+}
+.adv-row small.load-fixed {
+  color: var(--warn, #9a6a00);
+}

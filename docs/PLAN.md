@@ -322,6 +322,7 @@ Milestones:
 - [x] **CH-01** Choice `afterEffects` ("After the result (before arriving)"): runs once the destination is decided, whichever way it went.
 - [x] **TG-03** Tag checks offer "is on / is off" for every tag (on = has it or its number isn't 0); on/off tags show only those; map labels read "is on/off". "Add a tag" only shows a value for number tags.
 - [x] **UP-01** "A new version is out — Reload" notice: the build writes version.json; open pages check it every 90 s and when the tab comes back.
+- [x] **LD-01** Adventures never get stuck unopenable: blank references (not picked yet) are allowed and reported by the validator; loading repairs a bad value inside a scene (rounds/clamps numbers, else drops the smallest bad piece, never a whole scene/tag/item/character) and Home says what it changed; if it still can't load, Home shows why and keeps Export (as saved) and Delete. Values that would block loading show as errors in the editor's problems list. Home no longer crashes on a list entry without a date.
 
 ## Later (not planned in detail; ask Kaden before starting)
 

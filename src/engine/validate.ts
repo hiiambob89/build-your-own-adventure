@@ -4,7 +4,7 @@
  * (a locked path counts as a path).
  */
 import { commandWords } from './commands'
-import { INTERNAL_EFFECT_TYPES, choiceOutcomes, type Adventure, type Effect, type StoryNode } from '../schema'
+import { Adventure as AdventureSchema, INTERNAL_EFFECT_TYPES, choiceOutcomes, type Adventure, type Effect, type StoryNode } from '../schema'
 import { checkFormula } from './formula'
 import { walkAdventure, walkEffects, type RefKind, type WalkCtx } from './walk'
 
@@ -40,6 +40,7 @@ export type ProblemCode =
   | 'calcLoop'
   | 'deadTrigger'
   | 'routeAlways'
+  | 'badValue'
 
 export interface Problem {
   severity: 'error' | 'warning'
@@ -212,6 +213,22 @@ export function validateAdventure(adv: Adventure): Problem[] {
   const byId = new Map(all.map((x) => [x.node.id, x]))
   const title = (id: string) => byId.get(id)?.node.title ?? id
   const isEnding = (id: string) => byId.get(id)?.node.type === 'ending'
+
+  // values the file format doesn't allow (they'd stop the adventure loading next time): name the scene/choice when possible
+  const shape = AdventureSchema.safeParse(adv)
+  if (!shape.success)
+    for (const i of shape.error.issues.slice(0, 10)) {
+      const [section, n, sub, c] = i.path
+      const node = section === 'nodes' && typeof n === 'number' ? adv.nodes[n] : undefined
+      const choice = node && sub === 'choices' && typeof c === 'number' ? node.choices[c] : undefined
+      push({
+        severity: 'error',
+        code: 'badValue',
+        message: `${choice ? `Choice "${choice.label}" in "${node!.title}"` : node ? `Scene "${node.title}"` : i.path.slice(0, 2).join(' ')}: a value isn't allowed (${i.path.slice(node ? (choice ? 4 : 2) : 2).join('.') || 'here'}: ${i.message}). Fix it or it will be removed the next time this adventure is opened.`,
+        nodeId: node?.id,
+        choiceId: choice?.id,
+      })
+    }
 
   // ---- ids
   const seen = new Map<string, string>()

@@ -49,21 +49,38 @@ describe('adventure loading', () => {
     if (!r.ok) expect(r.errors.some((e) => e.path.startsWith('nodes.0.type'))).toBe(true)
   })
 
+  it('blank references (picked later in the editor) still load', () => {
+    const a = createEmptyAdventure()
+    a.nodes[0].choices.push({
+      id: 'c1',
+      label: 'Go',
+      resolution: { type: 'goto', to: '' },
+      effects: [{ type: 'giveItem', target: 'actingCharacter', itemId: '', qty: 1 }],
+      visibleIf: { type: 'tagValue', target: 'game', tagId: '', op: '==', value: 0 },
+    } as never)
+    const r = loadAdventure(JSON.parse(JSON.stringify(a)))
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.repaired).toBeUndefined()
+  })
+
+  it('repairs a bad value inside a scene instead of refusing the whole adventure, and says what it changed', () => {
+    const a = createEmptyAdventure() as unknown as Record<string, unknown>
+    const node = (a.nodes as Array<Record<string, unknown>>)[0]
+    node.choices = [{ id: 'c1', label: 'Go', resolution: { type: 'goto', to: '$stay' }, effects: [{ type: 'damage', target: 'actingCharacter', amount: 2.5 }, { type: 'banana' }] }]
+    const r = loadAdventure(JSON.parse(JSON.stringify(a)))
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const fx = r.data.nodes[0].choices[0].effects ?? []
+    expect(fx).toHaveLength(1) // the unknown effect is dropped, the scene and choice stay
+    expect(r.repaired?.map((x) => x.path)).toEqual(['nodes.0.choices.0.effects.0.amount', 'nodes.0.choices.0.effects.1'].filter((p) => r.repaired!.some((x) => x.path === p)))
+    expect(r.repaired?.some((x) => x.path === 'nodes.0.choices.0.effects.1')).toBe(true)
+    expect(r.repaired?.some((x) => x.path === 'nodes.0.choices.0.effects.1.type')).toBe(false)
+  })
+
   it('accepts deeply nested logic (if → random → roll)', () => {
     const a = createEmptyAdventure()
     a.nodes[0].onEnter = [
-      {
-        type: 'if',
-        when: { type: 'always' },
-        then: [
-          {
-            type: 'random',
-            options: [
-              { weight: 1, effects: [{ type: 'roll', chance: { base: 50 }, success: [{ type: 'message', text: 'hi' }] }] },
-            ],
-          },
-        ],
-      },
+      { type: 'if', when: { type: 'always' }, then: [{ type: 'random', options: [{ weight: 1, effects: [{ type: 'roll', chance: { base: 50 }, success: [{ type: 'message', text: 'hi' }] }] }] }] },
     ]
     expect(loadAdventure(a).ok).toBe(true)
   })

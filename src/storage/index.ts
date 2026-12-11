@@ -106,10 +106,10 @@ export const STORAGE_WARN_BYTES = 4 * 1024 * 1024
 // ---------------------------------------------------------------------------
 
 export function listAdventures(): AdventureMeta[] {
-  return (read<AdventureMeta[]>('adventures') ?? []).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return (read<AdventureMeta[]>('adventures') ?? []).filter((m) => m && typeof m.id === 'string').sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''))
 }
 
-export function getAdventure(id: string): { ok: true; data: Adventure } | { ok: false; errors: LoadError[] } {
+export function getAdventure(id: string): { ok: true; data: Adventure; repaired?: LoadError[] } | { ok: false; errors: LoadError[] } {
   const raw = read<unknown>(`adventure:${id}`)
   if (raw === undefined) return { ok: false, errors: [{ path: '', message: 'Not found.' }] }
   return loadAdventure(raw)
@@ -138,7 +138,7 @@ export function deleteAdventure(id: string) {
 // ---------------------------------------------------------------------------
 
 export function listSaves(adventureId: string): SaveMeta[] {
-  return (read<SaveMeta[]>(`saves:${adventureId}`) ?? []).sort((a, b) => b.savedAt.localeCompare(a.savedAt))
+  return (read<SaveMeta[]>(`saves:${adventureId}`) ?? []).filter((m) => m && typeof m.slotId === 'string').sort((a, b) => (b.savedAt ?? '').localeCompare(a.savedAt ?? ''))
 }
 
 const saveKey = (adventureId: string, slotId: string) => `save:${adventureId}:${slotId}`
@@ -204,6 +204,11 @@ export function downloadJson(filename: string, data: unknown) {
 }
 
 export const exportAdventure = (adv: Adventure) => downloadJson(`${slugify(adv.title)}.adventure.json`, adv)
+/** Download a stored adventure exactly as saved, even one that no longer loads (so nothing is lost). */
+export function exportRawAdventure(id: string, title: string) {
+  const raw = read<unknown>(`adventure:${id}`)
+  if (raw !== undefined) downloadJson(`${slugify(title)}.adventure.json`, raw)
+}
 export const exportSave = (adv: Adventure, run: RunState) => downloadJson(`${slugify(adv.title)}.save.json`, run)
 
 /** Read a picked file and parse it as an adventure or a save. */
