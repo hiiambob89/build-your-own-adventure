@@ -1,0 +1,257 @@
+{
+ "schemaVersion": 1,
+ "kind": "adventure",
+ "id": "fork-demo",
+ "title": "Fork demo",
+ "description": "Plain choose-your-own-adventure: no stats, items, or dice.",
+ "settings": {
+  "inventoryMode": "shared",
+  "partyMode": "together",
+  "defaultShowOdds": "hidden",
+  "healthEnabled": false,
+  "defaultMaxHp": 10,
+  "deathAtZeroHealth": true,
+  "ghostsEnabled": false,
+  "allowPlayerCharacterCreation": false,
+  "defaultChanceMin": 0,
+  "defaultChanceMax": 100,
+  "reactionDepthLimit": 10
+ },
+ "stats": [],
+ "tags": [
+  {
+   "id": "dead",
+   "name": "Dead",
+   "kind": "status",
+   "scopes": [
+    "character",
+    "enemy"
+   ],
+   "system": true,
+   "description": "Cannot act. Applied at 0 HP when death is enabled."
+  },
+  {
+   "id": "ghost",
+   "name": "Ghost",
+   "kind": "status",
+   "scopes": [
+    "character"
+   ],
+   "system": true,
+   "description": "Dead but may take choices marked ghost-allowed."
+  },
+  {
+   "id": "allow-split",
+   "name": "Allow split",
+   "kind": "plain",
+   "scopes": [
+    "node"
+   ],
+   "system": true,
+   "description": "The party may split up at this node."
+  },
+  {
+   "id": "deadYet",
+   "name": "Dead End Yet?",
+   "kind": "plain",
+   "scopes": [
+    "game"
+   ],
+   "hasValue": true
+  }
+ ],
+ "classes": [],
+ "characters": [],
+ "items": [],
+ "enemies": [],
+ "pools": [],
+ "nodes": [
+  {
+   "id": "fork",
+   "type": "start",
+   "title": "Fork in the passage",
+   "text": "",
+   "position": {
+    "x": 520,
+    "y": 520
+   },
+   "tags": [],
+   "choices": [
+    {
+     "id": "c-right",
+     "label": "Right",
+     "resolution": {
+      "type": "goto",
+      "to": "side"
+     }
+    },
+    {
+     "id": "c-left",
+     "label": "Left",
+     "resolution": {
+      "type": "goto",
+      "to": "long"
+     }
+    },
+    {
+     "id": "c-new",
+     "label": "New choice",
+     "effects": [
+      {
+       "type": "if",
+       "when": {
+        "type": "tagValue",
+        "target": "game",
+        "tagId": "deadYet",
+        "op": "==",
+        "value": 0
+       },
+       "then": [
+        {
+         "type": "gotoNode",
+         "nodeId": "dead"
+        }
+       ],
+       "else": [
+        {
+         "type": "gotoNode",
+         "nodeId": "after"
+        }
+       ]
+      }
+     ],
+     "resolution": {
+      "type": "goto",
+      "to": "dead"
+     }
+    },
+    {
+     "id": "c-depends",
+     "label": "Listen at the wall",
+     "resolution": {
+      "type": "branch",
+      "routes": [
+       {
+        "when": {
+         "type": "tagValue",
+         "target": "game",
+         "tagId": "deadYet",
+         "op": "==",
+         "value": 0
+        },
+        "to": "altar",
+        "label": "first time"
+       }
+      ],
+      "otherwise": {
+       "to": "long"
+      }
+     }
+    },
+    {
+     "id": "c-luck",
+     "label": "Squeeze through",
+     "resolution": {
+      "type": "check",
+      "chance": {
+       "base": 40
+      },
+      "success": {
+       "to": "altar"
+      },
+      "failure": {
+       "to": "side"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "side",
+   "type": "story",
+   "title": "Side Room",
+   "text": "",
+   "position": {
+    "x": 220,
+    "y": 520
+   },
+   "tags": [],
+   "choices": [
+    {
+     "id": "c-s",
+     "label": "Back",
+     "resolution": {
+      "type": "goto",
+      "to": "fork"
+     }
+    }
+   ]
+  },
+  {
+   "id": "long",
+   "type": "story",
+   "title": "Long Passage",
+   "text": "",
+   "position": {
+    "x": 740,
+    "y": 380
+   },
+   "tags": [],
+   "choices": [
+    {
+     "id": "c-l",
+     "label": "Back",
+     "resolution": {
+      "type": "goto",
+      "to": "fork"
+     }
+    }
+   ]
+  },
+  {
+   "id": "altar",
+   "type": "ending",
+   "title": "Altar Room",
+   "text": "",
+   "position": {
+    "x": 1080,
+    "y": 370
+   },
+   "tags": [],
+   "choices": []
+  },
+  {
+   "id": "dead",
+   "type": "story",
+   "title": "Dead End",
+   "text": "",
+   "position": {
+    "x": 250,
+    "y": 800
+   },
+   "tags": [],
+   "choices": [
+    {
+     "id": "c-d",
+     "label": "Back",
+     "resolution": {
+      "type": "goto",
+      "to": "fork"
+     }
+    }
+   ]
+  },
+  {
+   "id": "after",
+   "type": "ending",
+   "title": "After Dead End",
+   "text": "",
+   "position": {
+    "x": 520,
+    "y": 800
+   },
+   "tags": [],
+   "choices": []
+  }
+ ]
+}

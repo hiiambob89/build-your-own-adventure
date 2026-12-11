@@ -428,6 +428,7 @@ export function TagForm({ adventure, value, onChange }: Props<TagDef>) {
         <input type="checkbox" checked={!!value.hasValue} onChange={(e) => onChange({ ...value, hasValue: e.target.checked || undefined })} />
         <span>has a number (counter / level)</span>
       </label>
+      <TagStartField value={value} onChange={onChange} />
       <label className="inline">
         <input type="checkbox" checked={!!value.quiet} onChange={(e) => onChange({ ...value, quiet: e.target.checked || undefined })} />
         <span>quiet: don't write changes to the log (e.g. a turn counter)</span>
@@ -885,4 +886,35 @@ export const FORMS: Record<string, (p: Props<any>) => ReactNode> = {
   calcs: CalcForm,
   shops: ShopForm,
   scatter: ScatterForm,
+}
+
+/** Starting value: the world and/or every character begins the adventure with this tag. */
+function TagStartField({ value, onChange }: { value: TagDef; onChange: (t: TagDef) => void }) {
+  const holders = [value.scopes.includes('game') && 'the world', value.scopes.includes('character') && 'every character'].filter(Boolean).join(' and ')
+  if (!holders) return null
+  if (!value.hasValue)
+    return (
+      <label className="inline">
+        <input type="checkbox" checked={value.start !== undefined} onChange={(e) => onChange({ ...value, start: e.target.checked ? 1 : undefined })} />
+        <span>
+          {holders} start{holders === 'the world' ? 's' : ''} with it
+        </span>
+      </label>
+    )
+  return (
+    <label className="inline tag-start">
+      <span>Starting value</span>
+      <input
+        type="number"
+        aria-label="Starting value"
+        value={value.start ?? ''}
+        placeholder="none"
+        onChange={(e) => onChange({ ...value, start: e.target.value === '' ? undefined : Math.trunc(Number(e.target.value)) })}
+        style={{ width: 80 }}
+      />
+      <span className="hint">
+        {value.start === undefined ? `blank: ${holders} start${holders === 'the world' ? 's' : ''} without it` : `${holders} start${holders === 'the world' ? 's' : ''} at ${value.start}`}
+      </span>
+    </label>
+  )
 }

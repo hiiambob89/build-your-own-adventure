@@ -1,8 +1,11 @@
-import type { Adventure, Choice, Effect, Outcome, StoryNode, WeightedOutcome } from '../../schema'
+import type { Adventure, Choice, Effect, StoryNode, WeightedOutcome } from '../../schema'
 import { CheckField, NumberField, Section, SelectField, TargetSelect, TextField } from '../fields'
 import { ChanceField, ConditionField, EffectsField, ModifiersField } from '../logic/fields'
+import { BranchRoutes, OutcomeEditor } from './OutcomeEditors'
 import { findNodeAnywhere, useEditor } from '../store'
 import { poolOfNode } from '../util'
+import { describeCondition } from '../../engine'
+import { namesFor } from '../logic/common'
 
 /** Names bound with `as` in a chain (so outcome effects can target them). */
 function boundNames(effects: Effect[] | undefined): string[] {
@@ -19,33 +22,6 @@ function boundNames(effects: Effect[] | undefined): string[] {
   return [...out]
 }
 
-function OutcomeEditor({
-  adventure,
-  title,
-  value,
-  onChange,
-  allowReturn,
-  bindings = [],
-  nodeId,
-}: {
-  adventure: Adventure
-  title: string
-  value: Outcome
-  onChange: (o: Outcome) => void
-  allowReturn: boolean
-  bindings?: string[]
-  nodeId?: string
-}) {
-  return (
-    <div className="subcard">
-      <b>{title}</b>
-      <TargetSelect adventure={adventure} value={value.to} onChange={(to) => onChange({ ...value, to })} allowReturn={allowReturn} />
-      <TextField label="Text shown" value={value.text ?? ''} onChange={(t) => onChange({ ...value, text: t || undefined })} />
-      <EffectsField title="Effects" value={value.effects} onChange={(e) => onChange({ ...value, effects: e })} ctx={{ adventure, inEncounter: allowReturn, bindings }} nodeId={nodeId} />
-    </div>
-  )
-}
-
 export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure; node: StoryNode; choice: Choice }) {
   const { updateChoice, deleteChoice, select } = useEditor()
   const set = (patch: Partial<Choice>, key?: string) => updateChoice(node.id, choice.id, patch, key)
@@ -55,9 +31,10 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
   const ctx = { adventure, inEncounter: allowReturn }
   const bindings = boundNames(choice.effects)
   const oProps = { adventure, allowReturn, bindings, nodeId: node.id }
-  const changeType = (t: 'goto' | 'check' | 'weighted') => {
+  const changeType = (t: Choice['resolution']['type']) => {
     if (t === r.type) return
-    const to = r.type === 'goto' ? r.to : r.type === 'check' ? r.success.to : r.outcomes[0].to
+    const to = r.type === 'goto' ? r.to : r.type === 'check' ? r.success.to : r.type === 'branch' ? r.otherwise.to : r.outcomes[0].to
+    if (t === 'branch') set({ resolution: { type: 'branch', routes: [{ when: { type: 'always' }, to }], otherwise: { to } } })
     if (t === 'goto') set({ resolution: { type: 'goto', to } })
     if (t === 'check') set({ resolution: { type: 'check', chance: { base: 50 }, success: { to }, failure: { to } } })
     if (t === 'weighted')
@@ -91,6 +68,7 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
             ['goto', '➜ Go to a scene'],
             ['check', '🎲 Roll a check'],
             ['weighted', '🔀 Random outcome'],
+            ['branch', '⑂ Depends on…'],
           ] as const
         ).map(([t, label]) => (
           <button key={t} role="radio" aria-checked={r.type === t} className={r.type === t ? 'on' : ''} onClick={() => changeType(t)}>
@@ -106,6 +84,7 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
           <OutcomeEditor {...oProps} title="✗ Failure" value={r.failure} onChange={(o) => set({ resolution: { ...r, failure: o } })} />
         </>
       )}
+      {r.type === 'branch' && <BranchRoutes {...oProps} value={r} onChange={(v) => set({ resolution: v })} />}
       {r.type === 'weighted' && (
         <>
           {r.outcomes.map((o, i) => {
@@ -284,6 +263,8 @@ function summarizeChoice(a: Adventure, c: Choice): string {
     const base = typeof r.chance.base === 'number' ? `${r.chance.base}%` : 'formula'
     return `Rolls ${base}${r.chance.modifiers?.length ? ` (+${r.chance.modifiers.length} modifier${r.chance.modifiers.length === 1 ? '' : 's'})` : ''}: success → ${destName(a, r.success.to)}, failure → ${destName(a, r.failure.to)}.${fx}${gate}${once}${enc}`
   }
+  if (r.type === 'branch')
+    return `Depends: ${r.routes.map((o) => `${o.label ?? `if ${describeCondition(o.when, namesFor(a))}`} → ${destName(a, o.to)}`).join('; ')}; otherwise → ${destName(a, r.otherwise.to)}.${fx}${gate}${once}${enc}`
   const total = r.outcomes.reduce((n, o) => n + o.weight, 0) || 1
   return `Random: ${r.outcomes.map((o) => `${Math.round((o.weight / total) * 100)}% ${o.label ?? destName(a, o.to)}`).join(', ')}.${fx}${gate}${once}${enc}`
 }

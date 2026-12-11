@@ -18,7 +18,7 @@ import { BUILTIN_CATEGORIES, SYSTEM_TAGS, type Effect, type ExecFrame, type Mini
 import { evalAmount } from './amounts'
 import { describeCondition, describeTarget, evaluate, type NameLookup } from './conditions'
 import { log, type EngineContext } from './context'
-import { resolveChoice } from './choices'
+import { movedAway, resolveChoice } from './choices'
 import { insertEncounter } from './encounters'
 import { emit } from './events'
 import { enterNode, enterOrReturn, markDead, teleport } from './lifecycle'
@@ -539,6 +539,7 @@ export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): 
       return resolveChoice(ctx, e.choiceId, frame)
     case '__enterNode':
       frame.index++
+      if (e.unlessMoved && movedAway(ctx)) return 'next' // an outcome's "go to" replaces its scene
       enterOrReturn(ctx, e.target, e.groupId, e.encounterPoolId, e.forceEntryId)
       return 'pushed'
     case '__emit':

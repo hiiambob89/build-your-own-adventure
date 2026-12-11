@@ -100,16 +100,18 @@ export function ConditionField({
   onChange,
   ctx,
   addLabel = '+ Add a requirement',
+  open,
 }: {
   title: string
   value: Condition | undefined
   onChange: (v: Condition | undefined) => void
   ctx: Ctx
   addLabel?: string
+  open?: boolean
 }) {
   return (
     <LogicContext.Provider value={{ ...ctx, bindings: ctx.bindings ?? [] }}>
-      <WithJson title={title} value={value} schema={ConditionSchema} onChange={onChange} defaultOpen={!!value}>
+      <WithJson title={title} value={value} schema={ConditionSchema} onChange={onChange} defaultOpen={open ?? !!value}>
         {value ? (
           <>
             <ConditionEditor value={value} onChange={onChange} />

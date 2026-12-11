@@ -1241,8 +1241,22 @@
           "id": "c-forest-back",
           "label": "Head back to the village",
           "resolution": {
-            "type": "goto",
-            "to": "start"
+            "type": "branch",
+            "routes": [
+              {
+                "when": {
+                  "type": "hasTag",
+                  "target": "game",
+                  "tagId": "wolves-enraged"
+                },
+                "to": "start",
+                "text": "You hurry back with wolves howling somewhere behind you.",
+                "label": "wolves enraged"
+              }
+            ],
+            "otherwise": {
+              "to": "start"
+            }
           }
         }
       ]

@@ -64,11 +64,7 @@ export interface EditorState {
 
 /** Map over every node (main + encounter entry nodes). */
 export function mapNodes(a: Adventure, fn: (n: StoryNode) => StoryNode): Adventure {
-  return {
-    ...a,
-    nodes: a.nodes.map(fn),
-    pools: a.pools.map((p) => ({ ...p, entries: p.entries.map((e) => ({ ...e, node: fn(e.node) })) })),
-  }
+  return { ...a, nodes: a.nodes.map(fn), pools: a.pools.map((p) => ({ ...p, entries: p.entries.map((e) => ({ ...e, node: fn(e.node) })) })) }
 }
 
 export function findNodeAnywhere(a: Adventure, id: string): StoryNode | undefined {
@@ -127,10 +123,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       ...a,
       editor: {
         ...a.editor,
-        folders: (a.editor?.folders ?? []).map((f) => ({
-          ...f,
-          nodeIds: f.id === folderId ? [...f.nodeIds.filter((n) => n !== nodeId), nodeId] : f.nodeIds.filter((n) => n !== nodeId),
-        })),
+        folders: (a.editor?.folders ?? []).map((f) => ({ ...f, nodeIds: f.id === folderId ? [...f.nodeIds.filter((n) => n !== nodeId), nodeId] : f.nodeIds.filter((n) => n !== nodeId) })),
       },
     }))
   },
@@ -155,13 +148,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     const next = { ...fn(adventure), updatedAt: new Date().toISOString() }
     const now = Date.now()
     const coalesce = key !== undefined && key === lastKey && lastAt !== undefined && now - lastAt < COALESCE_MS
-    set({
-      adventure: next,
-      past: coalesce ? past : [...past.slice(-(UNDO_CAP - 1)), adventure],
-      future: [],
-      lastKey: key,
-      lastAt: now,
-    })
+    set({ adventure: next, past: coalesce ? past : [...past.slice(-(UNDO_CAP - 1)), adventure], future: [], lastKey: key, lastAt: now })
     scheduleSave(get, set)
   },
   undo() {
@@ -188,11 +175,14 @@ export const useEditor = create<EditorState>((set, get) => ({
     return n.id
   },
   updateNode(id, patch, key) {
-    get().update((a) => {
-      let next = mapNodes(a, (n) => (n.id === id ? { ...n, ...patch } : n))
-      if (patch.type === 'start') next = { ...next, nodes: next.nodes.map((n) => (n.id !== id && n.type === 'start' ? { ...n, type: 'story' } : n)) }
-      return next
-    }, key ?? `node:${id}:${Object.keys(patch).join(',')}`)
+    get().update(
+      (a) => {
+        let next = mapNodes(a, (n) => (n.id === id ? { ...n, ...patch } : n))
+        if (patch.type === 'start') next = { ...next, nodes: next.nodes.map((n) => (n.id !== id && n.type === 'start' ? { ...n, type: 'story' } : n)) }
+        return next
+      },
+      key ?? `node:${id}:${Object.keys(patch).join(',')}`,
+    )
   },
   duplicateNode(id) {
     const a = get().adventure
@@ -255,18 +245,6 @@ export const useEditor = create<EditorState>((set, get) => ({
     )
   },
 }))
-
-/** Targets of a choice (for edges). */
-export function choiceTargets(c: Choice): { to: string; label?: string; kind: 'goto' | 'success' | 'failure' | 'weighted' }[] {
-  const r = c.resolution
-  if (r.type === 'goto') return [{ to: r.to, kind: 'goto' }]
-  if (r.type === 'check')
-    return [
-      { to: r.success.to, kind: 'success', label: '✓' },
-      { to: r.failure.to, kind: 'failure', label: '✗' },
-    ]
-  return r.outcomes.map((o) => ({ to: o.to, kind: 'weighted' as const, label: `${o.label ? o.label + ' ' : ''}${o.weight}` }))
-}
 
 /** Give every `id` inside a value a fresh id and rewrite internal references to those ids. */
 export function remapIds<T>(value: T): T {

@@ -7,15 +7,22 @@ import '@xyflow/react/dist/style.css'
 import { useEffect, useMemo, useRef } from 'react'
 import type { Problem } from '../engine'
 import type { StoryNode } from '../schema'
+import { choiceBranches, type Branch, type BranchKind } from './branches'
+import { namesFor } from './logic/common'
 import { FolderNode, type FolderData } from './nodes/FolderNode'
+import { ForkNode, type ForkData } from './nodes/ForkNode'
 import { StoryNodeCard, type CardData } from './nodes/StoryNodeCard'
-import { choiceTargets, folderAncestors, folderNodeIdsDeep, useEditor } from './store'
+import { folderAncestors, folderNodeIdsDeep, useEditor } from './store'
 
-const nodeTypes = { story: StoryNodeCard, folder: FolderNode }
+const nodeTypes = { story: StoryNodeCard, folder: FolderNode, fork: ForkNode }
 const CARD_W = 220
 const cardH = (n: StoryNode) => 92 + (n.choices.length ? 10 + 16 * Math.min(n.choices.length, 7) : 0) + (n.text ? 16 : 0)
 const PAD = 28
 const LABEL = 30
+const FORK = 28
+const KIND_STROKE: Partial<Record<BranchKind, string>> = { success: 'var(--ok)', failure: 'var(--danger)', chance: 'var(--accent)', encounter: 'var(--encounter)' }
+
+type ChoiceRoute = { nodeId: string; choiceId: string; label: string; source: string; branches: Branch[]; fork?: { id: string; x: number; y: number; icon: string } }
 
 /** When something outside the canvas selects a scene (search, problems list, panel links), pan to it if it's off screen. */
 function FollowSelection() {
@@ -79,12 +86,59 @@ export function Canvas({ problems }: { problems: Problem[] }) {
     return m
   }, [folders])
 
-  const selectedNodeId = selection?.kind === 'node' ? selection.id : selection?.kind === 'choice' ? selection.nodeId : undefined
   /** folder boxes: bounding box of members; remember positions to compute drag deltas */
   const folderBoxes = useRef(new Map<string, { x: number; y: number }>())
-  const flowNodes = useMemo<Node<CardData | FolderData>[]>(() => {
+  /** Every choice: where it can go (folded scenes mapped to their folder box) and, when it can go to more than one place, where its fork sits. */
+  const routes = useMemo<ChoiceRoute[]>(() => {
+    if (!adventure) return []
+    const names = namesFor(adventure)
     const byId = new Map(allStory.map((x) => [x.n.id, x.n]))
-    const out: Node<CardData | FolderData>[] = []
+    const vis = (id: string) => {
+      const f = folderOf.get(id)
+      const p = f && proxyOf.get(f)
+      return p ? `folder:${p}` : id
+    }
+    const out: ChoiceRoute[] = []
+    for (const { n } of allStory) {
+      const source = vis(n.id)
+      const forking: ChoiceRoute[] = []
+      for (const c of n.choices) {
+        const merged = new Map<string, Branch>()
+        for (const b of choiceBranches(c, names, adventure.pools)) {
+          if (!byId.has(b.to)) continue
+          const to = vis(b.to)
+          if (to === source && source.startsWith('folder:')) continue
+          const had = merged.get(to)
+          if (!had) merged.set(to, { ...b, to })
+          else if (b.label && !had.label.includes(b.label)) merged.set(to, { ...had, label: had.label ? `${had.label} / ${b.label}` : b.label, kind: had.kind === b.kind ? had.kind : 'logic' })
+        }
+        const branches = [...merged.values()]
+        const r: ChoiceRoute = { nodeId: n.id, choiceId: c.id, label: c.label, source, branches }
+        out.push(r)
+        if (branches.length > 1 && !source.startsWith('folder:')) forking.push(r)
+      }
+      // place forks between the scene and its destinations, spread out when a scene has several
+      forking.forEach((r, k) => {
+        const sx = n.position.x + CARD_W / 2
+        const sy = n.position.y + cardH(n)
+        const ts = r.branches.map((b) => byId.get(b.to)?.position ?? folderBoxes.current.get(b.to.slice(7)) ?? n.position)
+        const cx = ts.reduce((a, t) => a + t.x + CARD_W / 2, 0) / ts.length
+        const cy = ts.reduce((a, t) => a + t.y, 0) / ts.length
+        const spread = (k - (forking.length - 1) / 2) * 150
+        const x = sx + Math.max(-120, Math.min(120, (cx - sx) * 0.2)) + spread
+        const y = sy + 56 + (cy > sy + 200 ? 20 : 0) + (k % 2) * 26
+        const random = r.branches.some((b) => b.kind === 'chance' || b.kind === 'success' || b.kind === 'failure')
+        const logic = r.branches.some((b) => b.kind === 'logic')
+        r.fork = { id: `fork:${r.choiceId}`, x: Math.round(x - FORK / 2), y: Math.round(y - FORK / 2), icon: logic ? '?' : random ? '🎲' : '⑂' }
+      })
+    }
+    return out
+  }, [adventure, allStory, folderOf, proxyOf])
+
+  const selectedNodeId = selection?.kind === 'node' ? selection.id : selection?.kind === 'choice' ? selection.nodeId : undefined
+  const flowNodes = useMemo<Node<CardData | FolderData | ForkData>[]>(() => {
+    const byId = new Map(allStory.map((x) => [x.n.id, x.n]))
+    const out: Node<CardData | FolderData | ForkData>[] = []
     folderBoxes.current.clear()
     type Box = { minX: number; minY: number; maxX: number; maxY: number }
     const boxes = new Map<string, Box | null>()
@@ -141,52 +195,68 @@ export function Canvas({ problems }: { problems: Problem[] }) {
       if (fid && proxyOf.has(fid)) continue
       out.push({ id: n.id, type: 'story', position: n.position, zIndex: 1, data: { node: n, selected: n.id === selectedNodeId, problem: problemByNode.get(n.id), poolName } })
     }
+    for (const r of routes)
+      if (r.fork)
+        out.push({
+          id: r.fork.id,
+          type: 'fork',
+          position: { x: r.fork.x, y: r.fork.y },
+          zIndex: 2,
+          draggable: false,
+          selectable: false,
+          deletable: false,
+          connectable: false,
+          data: { label: r.label, icon: r.fork.icon, selected: selection?.kind === 'choice' && selection.id === r.choiceId, nodeId: r.nodeId, choiceId: r.choiceId } satisfies ForkData,
+        })
     return out
-  }, [allStory, folders, folderOf, proxyOf, selectedNodeId, problemByNode, selection, updateFolder])
+  }, [allStory, folders, folderOf, proxyOf, selectedNodeId, problemByNode, selection, updateFolder, routes])
 
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node<CardData | FolderData>>(flowNodes)
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node<CardData | FolderData | ForkData>>(flowNodes)
   // keep React Flow's own (multi-)selection across re-syncs
   useEffect(() => setNodes((prev) => flowNodes.map((n) => ({ ...n, selected: prev.find((p) => p.id === n.id)?.selected ?? false }))), [flowNodes, setNodes])
 
   const edges = useMemo<Edge[]>(() => {
-    const ids = new Set(allStory.map((x) => x.n.id))
-    const vis = (id: string) => {
-      const f = folderOf.get(id)
-      const p = f && proxyOf.get(f)
-      return p ? `folder:${p}` : id
-    }
     const out: Edge[] = []
     const seen = new Set<string>()
-    for (const { n } of allStory) {
-      for (const c of n.choices) {
-        choiceTargets(c).forEach((t, i) => {
-          if (!ids.has(t.to)) return
-          const source = vis(n.id)
-          const target = vis(t.to)
-          if (source === target && source.startsWith('folder:')) return
-          const sel = selection?.kind === 'choice' && selection.id === c.id
-          const folded = source.startsWith('folder:') || target.startsWith('folder:')
-          const key = folded ? `${source}->${target}` : `${c.id}:${i}`
-          if (seen.has(key)) return
-          seen.add(key)
+    for (const r of routes) {
+      const sel = selection?.kind === 'choice' && selection.id === r.choiceId
+      const data = { nodeId: r.nodeId, choiceId: r.choiceId }
+      const stroke = (k: BranchKind) => (sel ? 'var(--accent)' : KIND_STROKE[k])
+      if (r.fork) {
+        out.push({ id: `${r.choiceId}:stem`, source: r.source, target: r.fork.id, style: { strokeWidth: sel ? 3 : 1.5, stroke: sel ? 'var(--accent)' : undefined }, data })
+        r.branches.forEach((b, i) =>
           out.push({
-            id: key,
-            source,
-            target,
-            label: folded ? undefined : `${c.label}${t.label ? ` ${t.label}` : ''}`,
+            id: `${r.choiceId}:b:${i}`,
+            source: r.fork!.id,
+            target: b.to,
+            label: b.label || undefined,
+            deletable: false,
             markerEnd: { type: MarkerType.ArrowClosed },
-            style: {
-              strokeWidth: sel ? 3 : 1.5,
-              stroke: t.kind === 'failure' ? 'var(--danger)' : t.kind === 'success' ? 'var(--ok)' : sel ? 'var(--accent)' : undefined,
-              strokeDasharray: folded ? '5 4' : undefined,
-            },
-            data: { nodeId: n.id, choiceId: c.id },
-          })
+            style: { strokeWidth: sel ? 2.5 : 1.5, stroke: stroke(b.kind), strokeDasharray: b.kind === 'encounter' ? '5 4' : undefined },
+            labelStyle: { fill: stroke(b.kind) },
+            data,
+          }),
+        )
+        continue
+      }
+      for (const b of r.branches) {
+        const folded = r.source.startsWith('folder:') || b.to.startsWith('folder:')
+        const key = folded ? `${r.source}->${b.to}` : `${r.choiceId}:0`
+        if (seen.has(key)) continue
+        seen.add(key)
+        out.push({
+          id: key,
+          source: r.source,
+          target: b.to,
+          label: folded ? undefined : r.label,
+          markerEnd: { type: MarkerType.ArrowClosed },
+          style: { strokeWidth: sel ? 3 : 1.5, stroke: stroke(b.kind === 'goto' || b.kind === 'logic' ? 'goto' : b.kind), strokeDasharray: folded ? '5 4' : undefined },
+          data,
         })
       }
     }
     return out
-  }, [allStory, folderOf, proxyOf, selection])
+  }, [routes, selection])
 
   if (!adventure) return null
   return (
@@ -205,7 +275,11 @@ export function Canvas({ problems }: { problems: Problem[] }) {
         }
         moveNode(node.id, { x: Math.round(node.position.x), y: Math.round(node.position.y) })
       }}
-      onNodeClick={(_, node) => (node.type === 'folder' ? select({ kind: 'folder', id: node.id.slice('folder:'.length) }) : select({ kind: 'node', id: node.id }))}
+      onNodeClick={(_, node) => {
+        if (node.type === 'folder') select({ kind: 'folder', id: node.id.slice('folder:'.length) })
+        else if (node.type === 'fork') select({ kind: 'choice', nodeId: (node.data as ForkData).nodeId as string, id: (node.data as ForkData).choiceId as string })
+        else select({ kind: 'node', id: node.id })
+      }}
       onEdgeClick={(_, edge) => {
         const d = edge.data as { nodeId: string; choiceId: string }
         select({ kind: 'choice', nodeId: d.nodeId, id: d.choiceId })
@@ -221,7 +295,7 @@ export function Canvas({ problems }: { problems: Problem[] }) {
       onNodesDelete={(ns) => deleteNodes(ns.filter((n) => n.type === 'story').map((n) => n.id))}
       onEdgesDelete={(es) => {
         for (const e of es) {
-          if (e.id.includes('->')) continue
+          if (e.id.includes('->') || e.id.includes(':b:')) continue
           const d = e.data as { nodeId: string; choiceId: string }
           useEditor.getState().deleteChoice(d.nodeId, d.choiceId)
         }

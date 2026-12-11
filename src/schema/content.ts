@@ -40,6 +40,7 @@ export const TagDef = z.object({
   scopes: z.array(TagScope).min(1),
   hasValue: z.boolean().optional(),
   quiet: z.boolean().optional(), // changes aren't written to the log (e.g. a turn counter)
+  start: z.number().optional(), // starting value: the world (game scope) and every character (character scope) begin with this tag
   description: optStr,
   system: z.boolean().optional(), // built-in, not deletable
   reactions: z.array(ReactionSchema).optional(),
@@ -208,12 +209,34 @@ export type Outcome = z.infer<typeof Outcome>
 export const WeightedOutcome = Outcome.extend({ weight: z.number().min(0), modifiers: z.array(ModifierSchema).optional(), label: optStr })
 export type WeightedOutcome = z.infer<typeof WeightedOutcome>
 
+/** One row of a "depends on" result: if `when` holds, go to `to` (first true row wins). */
+export const BranchRoute = Outcome.extend({ when: ConditionSchema, label: optStr })
+export type BranchRoute = z.infer<typeof BranchRoute>
+
 export const Resolution = z.discriminatedUnion('type', [
   z.object({ type: z.literal('goto'), to: NodeRef }),
   z.object({ type: z.literal('check'), chance: ChanceSchema, success: Outcome, failure: Outcome }),
   z.object({ type: z.literal('weighted'), outcomes: z.array(WeightedOutcome).min(1) }),
+  z.object({ type: z.literal('branch'), routes: z.array(BranchRoute).min(1), otherwise: Outcome }),
 ])
 export type Resolution = z.infer<typeof Resolution>
+
+/** Every outcome a result can pick, with its path inside the choice (for the validator and walker). */
+export function resolutionOutcomes(r: Resolution): (Outcome & { seg: string })[] {
+  switch (r.type) {
+    case 'goto':
+      return [{ to: r.to, seg: '.resolution' }]
+    case 'check':
+      return [
+        { ...r.success, seg: '.resolution.success' },
+        { ...r.failure, seg: '.resolution.failure' },
+      ]
+    case 'weighted':
+      return r.outcomes.map((o, k) => ({ ...o, seg: `.resolution.outcomes[${k}]` }))
+    case 'branch':
+      return [...r.routes.map((o, k) => ({ ...o, seg: `.resolution.routes[${k}]` })), { ...r.otherwise, seg: '.resolution.otherwise' }]
+  }
+}
 
 export const TakenBy = z.union([z.enum(['one', 'group', 'some']), z.object({ min: z.number().int().min(1), max: z.number().int().min(1) })])
 export type TakenBy = z.infer<typeof TakenBy>

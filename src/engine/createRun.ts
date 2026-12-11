@@ -10,6 +10,11 @@ import { enterNode } from './lifecycle'
 import { applyScatter } from './lore'
 import { createRng } from './rng'
 
+/** Tags with a starting value, as instances (a value only when the tag has a number). */
+function startingTags(adventure: Adventure, scope: 'game' | 'character'): TagInstance[] {
+  return adventure.tags.filter((t) => t.start !== undefined && t.scopes.includes(scope)).map((t) => (t.hasValue ? { tagId: t.id, value: Math.trunc(t.start!) } : { tagId: t.id }))
+}
+
 function mergeTags(a: TagInstance[], b: TagInstance[]): TagInstance[] {
   const m = new Map<string, TagInstance>()
   for (const t of [...a, ...b]) m.set(t.tagId, { ...t })
@@ -39,7 +44,7 @@ export function buildCharacter(adventure: Adventure, ch: CharacterDef, joinOrder
     ...(ch.classId ? { classId: ch.classId } : {}),
     stats,
     ...(settings.healthEnabled ? { hp: { current: max, max } } : {}),
-    tags: mergeTags(cls?.startingTags ?? [], ch.tags),
+    tags: mergeTags(mergeTags(startingTags(adventure, 'character'), cls?.startingTags ?? []), ch.tags),
     items,
     ...(settings.inventoryMode === 'individual' && Object.keys(money).length ? { money } : {}),
     joinOrder,
@@ -65,7 +70,7 @@ export function createRun(adventure: Adventure, options: CreateRunOptions = {}):
     mode: options.mode ?? 'normal',
     rng: { seed, state: seed },
     seq: 0,
-    gameTags: [],
+    gameTags: startingTags(adventure, 'game'),
     nodeTags: {},
     entryTags: {},
     poolTags: {},

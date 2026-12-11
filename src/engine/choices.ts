@@ -2,7 +2,7 @@
  * What the player sees at a node, and taking a choice.
  */
 import { matchCommand } from './commands'
-import type { Adventure, Choice, ExecFrame, Outcome, RunState } from '../schema'
+import { resolutionOutcomes, type Adventure, type Choice, type ExecFrame, type Outcome, type RunState } from '../schema'
 import { describeCondition, evaluate, type NameLookup } from './conditions'
 import { indexAdventure, log, type EngineContext } from './context'
 import { childFrame, pushAfter, type Step } from './interpreter'
@@ -64,7 +64,7 @@ export function nameLookup(ctx: EngineContext): NameLookup {
 export function choiceKind(c: Choice): 'action' | 'explore' {
   if (c.kind) return c.kind
   const r = c.resolution
-  const targets = r.type === 'goto' ? [r.to] : r.type === 'check' ? [r.success.to, r.failure.to] : r.outcomes.map((o) => o.to)
+  const targets = resolutionOutcomes(r).map((o) => o.to)
   return targets.every((t) => t === '$stay') ? 'explore' : 'action'
 }
 
@@ -229,6 +229,11 @@ export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: stri
   emit(ctx, 'beforeChoice')
 }
 
+/** Did logic already send the party somewhere (a pending go to, or the game ended)? */
+export function movedAway(ctx: EngineContext): boolean {
+  return !!ctx.state.pendingGoto || !!ctx.state.endingNodeId || ctx.state.status === 'ended' || ctx.state.status === 'gameOver'
+}
+
 /** __resolveChoice: roll the resolution, maybe insert an encounter, then move. */
 export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecFrame): Step {
   const found = ctx.idx.choices.get(choiceId)
@@ -237,11 +242,14 @@ export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecF
     return 'next'
   }
   const { choice } = found
+  // a "go to" (or ending) in the choice's own logic replaces its result
+  if (movedAway(ctx)) return 'next'
   const scope = { bindings: frame.bindings, sourceIds: frame.context.sourceIds }
   let outcome: Outcome
   const r = choice.resolution
   if (r.type === 'goto') outcome = { to: r.to }
   else if (r.type === 'check') outcome = rollChance(ctx, r.chance, scope, choice.label) ? r.success : r.failure
+  else if (r.type === 'branch') outcome = r.routes.find((x) => evaluate(ctx, x.when, scope)) ?? r.otherwise
   else outcome = r.outcomes[pickWeighted(ctx, r.outcomes, scope, choice.label)]
   if (outcome.text) log(ctx, { kind: 'message', message: outcome.text })
   let encounterPoolId: string | undefined
@@ -260,7 +268,7 @@ export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecF
     }
     if (hit) encounterPoolId = choice.encounterRoll.poolId
   }
-  return pushAfter(ctx, frame, [childFrame(frame, [...(outcome.effects ?? []), { type: '__enterNode', target: outcome.to, encounterPoolId, forceEntryId }])])
+  return pushAfter(ctx, frame, [childFrame(frame, [...(outcome.effects ?? []), { type: '__enterNode', target: outcome.to, encounterPoolId, forceEntryId, unlessMoved: true }])])
 }
 
 /** A typed command: take the scene choice it matches (finding secrets), or say nothing happens. */

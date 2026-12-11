@@ -399,7 +399,7 @@ export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e
             ]}
             onChange={(group) => set({ group: group === 'active' ? undefined : group })}
           />
-          <div className="hint">Happens after the rest of this logic finishes.</div>
+          <div className="hint">Happens after the rest of this logic finishes. In a choice, this replaces where the choice goes.</div>
         </>
       )
     case 'triggerEncounter':

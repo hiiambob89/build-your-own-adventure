@@ -5,7 +5,7 @@
  * It visits each effect chain IN ORDER and tracks `as` bindings, so visitors can tell whether a
  * `{ type: 'ref' }` target or a `{name.x}` placeholder refers to something bound earlier in the chain.
  */
-import type { Adventure, Amount, Chance, Condition, Effect, Modifier, Reaction, StoryNode, Target, Trigger } from '../schema'
+import { resolutionOutcomes, type Adventure, type Amount, type Chance, type Condition, type Effect, type Modifier, type Reaction, type StoryNode, type Target, type Trigger } from '../schema'
 
 export type RefKind = 'node' | 'item' | 'tag' | 'stat' | 'class' | 'character' | 'enemy' | 'pool' | 'entry' | 'lore' | 'currency' | 'shop' | 'ability'
 
@@ -300,15 +300,8 @@ export function walkNode(n: StoryNode, path: string, inEncounterNode: boolean, v
     if (ch.actorFilter) walkCondition(ch.actorFilter, { ...sub(cc, '.actorFilter'), bindings: new Set(['self']) }, v)
     walkEffects(ch.effects, sub(cc, '.effects'), v) // bindings accumulate into outcome effects (same chain)
     const r = ch.resolution
-    const outcomes =
-      r.type === 'goto'
-        ? [{ to: r.to, seg: '.resolution' }]
-        : r.type === 'check'
-          ? [
-              { ...r.success, seg: '.resolution.success' },
-              { ...r.failure, seg: '.resolution.failure' },
-            ]
-          : r.outcomes.map((o, k) => ({ ...o, seg: `.resolution.outcomes[${k}]` }))
+    const outcomes = resolutionOutcomes(r)
+    if (r.type === 'branch') r.routes.forEach((o, k) => walkCondition(o.when, sub(cc, `.resolution.routes[${k}].when`), v))
     if (r.type === 'check') walkChance(r.chance, sub(cc, '.resolution.chance'), v)
     if (r.type === 'weighted') r.outcomes.forEach((o, k) => walkModifiers(o.modifiers, sub(cc, `.resolution.outcomes[${k}]`), v))
     for (const o of outcomes) {

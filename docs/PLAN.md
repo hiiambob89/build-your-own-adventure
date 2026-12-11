@@ -312,6 +312,8 @@ Milestones:
 - [x] **VH-02** Engine/editor: enemy ACT `when` (condition), tag `quiet` (no log lines), adventure `mood` ('haunted': dark candlelit look on DM screen, phones and TV), pacifist outcomes count for reachability, random-rule rolls are DM-only.
 - [x] **SC-01** Secret choices + typed commands: a choice can be secret (players don't see it; the DM sees it marked) with trigger words. A "Try something…" box matches forgivingly (synonyms, stop words, plurals); on phones the typed text goes to the DM as a proposal, and a no-match arrives as a free-form request the DM answers "Nothing happens" or dismisses. Optional "stays found". Vesper House has seven secrets.
 - [x] **SC-02** Mini-game start timing: right away / when the player taps Start / when the DM starts it. Fight dodge rounds wait for Start; Vesper's flying plates wait for the DM. A DM tool used mid-game no longer replaces the puzzle.
+- [x] **BR-01** Branching on the map: a choice that can end up in more than one place (if/otherwise go-tos in its logic, a check, random outcomes, "Depends on…" rows, encounters) is drawn as a stem to a ◇ fork, then one labelled arrow per destination. A go to in a choice's logic now replaces where the choice goes (the main result's scene is no longer entered on the way). New result type "Depends on…" (`branch`: if → scene rows, first true wins, then otherwise); warning when a row has no condition.
+- [x] **TG-01** Tag starting value (`start`): the world and/or every character begin the run with the tag (and its number).
 
 ## Later (not planned in detail; ask Kaden before starting)
 

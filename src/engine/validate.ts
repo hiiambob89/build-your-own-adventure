@@ -4,7 +4,7 @@
  * (a locked path counts as a path).
  */
 import { commandWords } from './commands'
-import { INTERNAL_EFFECT_TYPES, type Adventure, type Effect, type StoryNode } from '../schema'
+import { INTERNAL_EFFECT_TYPES, resolutionOutcomes, type Adventure, type Effect, type StoryNode } from '../schema'
 import { checkFormula } from './formula'
 import { walkAdventure, walkEffects, type RefKind, type WalkCtx } from './walk'
 
@@ -39,6 +39,7 @@ export type ProblemCode =
   | 'duplicateId'
   | 'calcLoop'
   | 'deadTrigger'
+  | 'routeAlways'
 
 export interface Problem {
   severity: 'error' | 'warning'
@@ -115,7 +116,7 @@ export function buildGraph(adv: Adventure): Graph {
     for (const t of node.triggers ?? []) linkExits(node.id, chainExits(t.effects))
     for (const ch of node.choices) {
       const r = ch.resolution
-      const outs = r.type === 'goto' ? [{ to: r.to }] : r.type === 'check' ? [r.success, r.failure] : r.outcomes
+      const outs = resolutionOutcomes(r)
       const targets = outs.map((o) => (o.to === '$stay' ? node.id : o.to)).filter((t) => t !== '$return')
       for (const o of outs) {
         if (o.to !== '$stay' && o.to !== '$return') add(node.id, o.to)
@@ -149,7 +150,7 @@ export function buildGraph(adv: Adventure): Graph {
       (fightOuts.get(node.id) ?? []).some((o) => o.to === '$return') ||
       node.choices.some((ch) => {
         const r = ch.resolution
-        const outs = r.type === 'goto' ? [{ to: r.to }] : r.type === 'check' ? [r.success, r.failure] : r.outcomes
+        const outs = resolutionOutcomes(r)
         return outs.some((o) => o.to === '$return') || ch.gateFailOutcome?.to === '$return'
       })
     if (usesReturn) for (const t of returnTargets.get(entryPool.get(node.id)!) ?? []) add(node.id, t)
@@ -449,6 +450,17 @@ export function validateAdventure(adv: Adventure): Problem[] {
         push({ severity: 'warning', code: 'beatOutOfRange', message: `Choice "${ch.label}" waits for beat ${ch.fromBeat}, but "${node.title}" only has ${beats}.`, nodeId: node.id, choiceId: ch.id })
       if (ch.resolution.type === 'weighted' && ch.resolution.outcomes.every((o) => o.weight <= 0 && !o.modifiers?.length))
         push({ severity: 'warning', code: 'zeroWeights', message: `Choice "${ch.label}": every outcome has zero weight.`, nodeId: node.id, choiceId: ch.id })
+      if (ch.resolution.type === 'branch') {
+        const k = ch.resolution.routes.findIndex((r) => r.when.type === 'always')
+        if (k >= 0)
+          push({
+            severity: 'warning',
+            code: 'routeAlways',
+            message: `Choice "${ch.label}": row ${k + 1} has no condition, so it always wins and nothing after it (including "Otherwise") can happen.`,
+            nodeId: node.id,
+            choiceId: ch.id,
+          })
+      }
     }
   }
   for (const s of adv.shops ?? []) {
