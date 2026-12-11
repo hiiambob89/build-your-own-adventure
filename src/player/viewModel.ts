@@ -160,7 +160,7 @@ export function buildView(adv: Adventure, run: RunState): PlayView {
     ending:
       run.status === 'ended' || run.status === 'gameOver'
         ? {
-            title: endingNode?.title ?? 'Game over',
+            title: endingNode ? (endingNode.hideTitle ? 'The End' : endingNode.title) : 'Game over',
             kind: run.status === 'gameOver' ? 'defeat' : (endingNode?.ending?.kind ?? 'neutral'),
             text: endingNode ? renderForView(adv, run, endingNode.text) : 'The whole party has fallen.',
           }

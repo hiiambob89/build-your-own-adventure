@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { Adventure, Choice, Effect, StoryNode, WeightedOutcome } from '../../schema'
 import { CheckField, NumberField, Section, SelectField, TargetSelect, TextField } from '../fields'
 import { ChanceField, ConditionField, EffectsField, ModifiersField } from '../logic/fields'
@@ -76,7 +77,18 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
           </button>
         ))}
       </div>
-      {r.type === 'goto' && <TargetSelect adventure={adventure} value={r.to} onChange={(to) => set({ resolution: { type: 'goto', to } })} allowReturn={allowReturn} />}
+      {r.type === 'goto' && (
+        <>
+          <TargetSelect adventure={adventure} value={r.to} onChange={(to) => set({ resolution: { ...r, to } })} allowReturn={allowReturn} />
+          <TextField
+            label={r.to === '$stay' ? 'Description (pops up, then Back)' : 'Text shown'}
+            value={r.text ?? ''}
+            onChange={(t) => set({ resolution: { ...r, text: t || undefined } }, 'gotoText')}
+            multiline={r.to === '$stay'}
+            placeholder={r.to === '$stay' ? 'What they see when they look closer. They stay in this scene.' : 'Optional: a line shown when they take it'}
+          />
+        </>
+      )}
       {r.type === 'check' && (
         <>
           <ChanceField title="Odds" value={r.chance} onChange={(chance) => set({ resolution: { ...r, chance } })} ctx={ctx} />
@@ -199,28 +211,15 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
         badge={choice.secret ? 'secret' : choice.keywords?.length ? `${choice.keywords.length} trigger word${choice.keywords.length === 1 ? '' : 's'}` : undefined}
       >
         <CheckField label="Secret: players don't see it (the DM does)" value={!!choice.secret} onChange={(on) => set({ secret: on || undefined, staysFound: on ? choice.staysFound : undefined })} />
-        <TextField
-          label="Trigger words"
-          value={(choice.keywords ?? []).join(', ')}
-          placeholder="e.g. play piano, piano, keys"
-          onChange={(v) =>
-            set({
-              keywords: v
-                .split(',')
-                .map((x) => x.trim())
-                .filter(Boolean).length
-                ? v
-                    .split(',')
-                    .map((x) => x.trim())
-                    .filter(Boolean)
-                : undefined,
-            })
-          }
-        />
+        <KeywordsField key={choice.id} value={choice.keywords} onChange={(keywords) => set({ keywords }, 'keywords')} />
         {choice.secret && <CheckField label="Once found, it shows like a normal choice" value={!!choice.staysFound} onChange={(on) => set({ staysFound: on || undefined })} />}
         <p className="hint">
           Players type into “Try something…” (it appears when an adventure has trigger words). A phrase matches when all its words are in what they typed, so “piano” catches “play the piano”. Look /
           inspect / examine / check / search count as the same word, and “the”, “a”, “at” are ignored. Without trigger words a secret can only be reached by the DM.
+        </p>
+        <p className="hint">
+          Typing takes this choice like clicking it, so its logic applies: <b>Requirements</b> decide when typing works (otherwise “nothing happens”), <b>Effects</b> run, and a <b>⑂ Depends on…</b>{' '}
+          result sends them different places by condition. Different words, different results? Make one choice per set of words.
         </p>
       </Section>
 
@@ -258,7 +257,7 @@ function summarizeChoice(a: Adventure, c: Choice): string {
   const once = (c.once ? ' Can be taken once.' : '') + (c.secret ? ` Secret: ${c.keywords?.length ? `players find it by typing “${c.keywords[0]}”` : 'only the DM can take it'}.` : '')
   const enc = c.encounterRoll ? ` Then ${typeof c.encounterRoll.chance.base === 'number' ? `${c.encounterRoll.chance.base}%` : 'a'} chance of a random encounter.` : ''
   const fx = c.effects?.length ? ` Runs ${c.effects.length} effect${c.effects.length === 1 ? '' : 's'} first.` : ''
-  if (r.type === 'goto') return `Goes to ${destName(a, r.to)}.${fx}${gate}${once}${enc}`
+  if (r.type === 'goto') return `${r.to === '$stay' ? (r.text ? 'Pops up its description, then they stay here.' : 'Stays here.') : `Goes to ${destName(a, r.to)}.`}${fx}${gate}${once}${enc}`
   if (r.type === 'check') {
     const base = typeof r.chance.base === 'number' ? `${r.chance.base}%` : 'formula'
     return `Rolls ${base}${r.chance.modifiers?.length ? ` (+${r.chance.modifiers.length} modifier${r.chance.modifiers.length === 1 ? '' : 's'})` : ''}: success → ${destName(a, r.success.to)}, failure → ${destName(a, r.failure.to)}.${fx}${gate}${once}${enc}`
@@ -267,4 +266,39 @@ function summarizeChoice(a: Adventure, c: Choice): string {
     return `Depends: ${r.routes.map((o) => `${o.label ?? `if ${describeCondition(o.when, namesFor(a))}`} → ${destName(a, o.to)}`).join('; ')}; otherwise → ${destName(a, r.otherwise.to)}.${fx}${gate}${once}${enc}`
   const total = r.outcomes.reduce((n, o) => n + o.weight, 0) || 1
   return `Random: ${r.outcomes.map((o) => `${Math.round((o.weight / total) * 100)}% ${o.label ?? destName(a, o.to)}`).join(', ')}.${fx}${gate}${once}${enc}`
+}
+
+/** Trigger phrases, comma-separated. Keeps what you type (trailing commas included) and saves the parsed list. */
+function KeywordsField({ value, onChange }: { value: string[] | undefined; onChange: (v: string[] | undefined) => void }) {
+  const [draft, setDraft] = useState((value ?? []).join(', '))
+  const parse = (v: string) => {
+    const list = v
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean)
+    return list.length ? list : undefined
+  }
+  const phrases = parse(draft) ?? []
+  return (
+    <div className="keywords-field">
+      <TextField
+        label="Trigger words (separate phrases with commas)"
+        value={draft}
+        placeholder="e.g. play piano, piano, keys"
+        onChange={(v) => {
+          setDraft(v)
+          onChange(parse(v))
+        }}
+      />
+      {phrases.length > 0 && (
+        <div className="keyword-chips" aria-label="Trigger phrases">
+          {phrases.map((p) => (
+            <span key={p} className="chip">
+              {p}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }

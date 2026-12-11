@@ -544,6 +544,11 @@ test('Vesper House in the browser: haunted mood, the shifting hallway, three mem
       } else await pass()
       continue
     }
+    const found = page.locator('.inspect-card')
+    if (await found.count()) {
+      await found.getByRole('button', { name: 'Back' }).click()
+      continue
+    }
     const cont = page.locator('[aria-label="Scene"]').getByRole('button', { name: 'Continue' })
     if (await cont.count()) {
       await cont.click()
@@ -679,7 +684,9 @@ test('editor: a choice can be made secret with trigger words; a mini-game block 
   await page.getByLabel('Properties').getByRole('button', { name: '+ Choice' }).click()
   await page.getByText('Secret / typed').click()
   await page.getByLabel("Secret: players don't see it (the DM does)").check()
-  await page.getByLabel('Trigger words').fill('play piano, piano')
+  await page.getByLabel(/Trigger words/).pressSequentially('play piano, piano') // typed key by key: the comma must survive
+  await expect(page.getByLabel(/Trigger words/)).toHaveValue('play piano, piano')
+  await expect(page.getByLabel('Trigger phrases').locator('.chip')).toHaveText(['play piano', 'piano'])
   await expect(page.locator('.choice-summary')).toContainText('Secret: players find it by typing “play piano”')
   await page.getByLabel('Once found, it shows like a normal choice').check()
   await page.getByRole('button', { name: '+ Add' }).first().click()
@@ -729,7 +736,57 @@ test('tags: a starting value puts the tag on the world when a run starts', async
   await page.locator('nav[aria-label="Library"]').getByRole('button', { name: /Tags/ }).click()
   await page.getByLabel('Properties').getByText('Dead End Yet?', { exact: true }).click()
   await page.getByLabel('Starting value').fill('1')
-  await expect(page.getByText('the world starts at 1')).toBeVisible()
+  await expect(page.getByText('The world starts at 1.')).toBeVisible()
   await page.screenshot({ path: 'test-results/tag-start.png' })
+  // without a number it becomes a "starts with it" box (kept on); with a number again the value is back
+  await page.getByLabel('has a number (counter / level)').uncheck()
+  await expect(page.getByLabel('the world starts with it')).toBeChecked()
+  await expect(page.getByLabel('Starting value')).toHaveCount(0)
+  await page.getByLabel('has a number (counter / level)').check()
+  await expect(page.getByLabel('Starting value')).toHaveValue('1')
+  expect(errors).toEqual([])
+})
+
+test('inspect: a choice that stays here pops up its description, Back returns to the scene', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.getByRole('button', { name: 'New adventure' }).click()
+  await page.locator('.react-flow__node').first().click()
+  await page.getByLabel('Properties').getByRole('button', { name: '+ Choice' }).click()
+  await page.getByLabel('Label').fill('Inspect the desk')
+  await expect(page.getByLabel('Leads to')).toHaveValue('$stay')
+  await page.getByLabel('Description (pops up, then Back)').fill('Ink stains, and a **letter** addressed to you.')
+  await expect(page.locator('.choice-summary')).toContainText('Pops up its description')
+  await page.getByRole('button', { name: '▶ Play' }).click()
+  await page.getByRole('button', { name: /Inspect the desk/ }).click()
+  const pop = page.getByRole('dialog', { name: 'Inspect the desk' })
+  await expect(pop).toContainText('Ink stains, and a letter addressed to you.')
+  await page.waitForTimeout(300) // let the fade finish for the screenshot
+  await page.screenshot({ path: 'test-results/inspect-popup.png' })
+  await pop.getByRole('button', { name: 'Back' }).click()
+  await expect(pop).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Inspect the desk/ })).toBeVisible() // still in the scene
+  // Escape closes it too
+  await page.getByRole('button', { name: /Inspect the desk/ }).click()
+  await expect(pop).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(pop).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('a scene title can be hidden from players; the DM still sees it, marked', async ({ page }) => {
+  const errors = watchErrors(page)
+  await page.getByRole('button', { name: 'New adventure' }).click()
+  await page.locator('.react-flow__node').first().click()
+  await page.getByLabel('Properties').getByLabel('Title', { exact: true }).fill('The Secret Room')
+  await page.getByLabel('Hide the title from players').check()
+  await page.getByLabel('Properties').getByRole('button', { name: '+ Choice' }).click()
+  await page.getByRole('button', { name: '▶ Play' }).click()
+  const scene = page.getByLabel('Scene')
+  await expect(scene).toBeVisible()
+  await expect(scene.getByText('The Secret Room')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Editor' }).click()
+  await page.getByRole('button', { name: 'Run as DM' }).click()
+  await expect(page.getByLabel('Scene').getByRole('heading', { name: /The Secret Room/ })).toContainText('hidden from players')
+  await page.screenshot({ path: 'test-results/hidden-title-dm.png' })
   expect(errors).toEqual([])
 })

@@ -314,6 +314,9 @@ Milestones:
 - [x] **SC-02** Mini-game start timing: right away / when the player taps Start / when the DM starts it. Fight dodge rounds wait for Start; Vesper's flying plates wait for the DM. A DM tool used mid-game no longer replaces the puzzle.
 - [x] **BR-01** Branching on the map: a choice that can end up in more than one place (if/otherwise go-tos in its logic, a check, random outcomes, "Depends on…" rows, encounters) is drawn as a stem to a ◇ fork, then one labelled arrow per destination. A go to in a choice's logic now replaces where the choice goes (the main result's scene is no longer entered on the way). New result type "Depends on…" (`branch`: if → scene rows, first true wins, then otherwise); warning when a row has no condition.
 - [x] **TG-01** Tag starting value (`start`): the world and/or every character begin the run with the tag (and its number).
+- [x] **IN-01** Inspect pop-ups: a choice that stays here can have a description (goto `text`); taking it shows a card with Back on the DM screen, phones and the TV. Any outcome text that stays here pops up the same way. Outcome text now fills in {formulas} like messages do.
+- [x] **HT-01** Scene `hideTitle`: players, phones and the TV don't see the title; the DM sees it marked "hidden from players".
+- [x] **KW-01** Trigger words field keeps commas while typing (several phrases), shows each phrase as a chip, and explains how Requirements / Effects / Depends on apply to typed commands.
 
 ## Later (not planned in detail; ask Kaden before starting)
 

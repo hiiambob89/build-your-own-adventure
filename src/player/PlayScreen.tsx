@@ -100,7 +100,7 @@ export function PlayScreen({ dm }: { dm: boolean }) {
         {view.ending ? (
           <EndingCard view={view} onRestart={() => start(usePlayer.getState().source ?? adventure, { mode: run.mode })} />
         ) : (
-          <SceneCard key={view.node.id} view={view} canContinue={!waiting} onContinue={() => dispatch({ type: 'advanceBeat' })} />
+          <SceneCard key={view.node.id} view={view} dm={dm} canContinue={!waiting} onContinue={() => dispatch({ type: 'advanceBeat' })} />
         )}
         <Narration view={view} dm={dm} />
         {view.minigame &&

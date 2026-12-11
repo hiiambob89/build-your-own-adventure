@@ -214,7 +214,7 @@ export const BranchRoute = Outcome.extend({ when: ConditionSchema, label: optStr
 export type BranchRoute = z.infer<typeof BranchRoute>
 
 export const Resolution = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('goto'), to: NodeRef }),
+  z.object({ type: z.literal('goto'), to: NodeRef, text: optStr }), // text: shown when taken; a pop-up card when it stays here
   z.object({ type: z.literal('check'), chance: ChanceSchema, success: Outcome, failure: Outcome }),
   z.object({ type: z.literal('weighted'), outcomes: z.array(WeightedOutcome).min(1) }),
   z.object({ type: z.literal('branch'), routes: z.array(BranchRoute).min(1), otherwise: Outcome }),
@@ -225,7 +225,7 @@ export type Resolution = z.infer<typeof Resolution>
 export function resolutionOutcomes(r: Resolution): (Outcome & { seg: string })[] {
   switch (r.type) {
     case 'goto':
-      return [{ to: r.to, seg: '.resolution' }]
+      return [{ to: r.to, text: r.text, seg: '.resolution' }]
     case 'check':
       return [
         { ...r.success, seg: '.resolution.success' },
@@ -341,6 +341,7 @@ export const StoryNode = z.object({
   id: Id,
   type: NodeType,
   title: z.string(),
+  hideTitle: z.boolean().optional(), // players don't see the title (the DM does)
   text: z.string(), // plain text in v1; may contain {placeholders} (see engine/text.ts)
   position: z.object({ x: z.number(), y: z.number() }),
   tags: z.array(TagInstance),

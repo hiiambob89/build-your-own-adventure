@@ -206,4 +206,15 @@ describe('Vesper House', () => {
     d.act({ type: 'tryCommand', text: 'wind clock' })
     expect(d.lastLogs(1)[0]).toMatch(/nothing happens/) // once only
   })
+
+  it('counting the doors pops up a description with the numbers filled in', () => {
+    const d = new Driver(adv(), 1)
+    d.act({ type: 'advanceBeat' })
+    take(d, 'c-in')
+    take(d, 'c-upstairs')
+    expect(d.state.groups[0].nodeId).toBe('hallway')
+    d.act({ type: 'tryCommand', text: 'count the doors' })
+    const pop = d.state.log.find((l) => l.detail?.popup === 'Count the doors')
+    expect(pop?.message).toMatch(/^You count them out loud\. \d+\. You count again\. \d+\./)
+  })
 })

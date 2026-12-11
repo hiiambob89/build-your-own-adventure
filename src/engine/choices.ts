@@ -11,6 +11,7 @@ import { computeChance, pickWeighted, rollChance } from './odds'
 import { createRng } from './rng'
 import { activeGroup, isDead, isGhost, sortByParty } from './state'
 import { filterCandidates } from './targets'
+import { renderText } from './text'
 
 export type GateDisplay = 'showReason' | 'hideReason' | 'hidden' | 'tryAndFail'
 
@@ -247,11 +248,11 @@ export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecF
   const scope = { bindings: frame.bindings, sourceIds: frame.context.sourceIds }
   let outcome: Outcome
   const r = choice.resolution
-  if (r.type === 'goto') outcome = { to: r.to }
+  if (r.type === 'goto') outcome = { to: r.to, text: r.text }
   else if (r.type === 'check') outcome = rollChance(ctx, r.chance, scope, choice.label) ? r.success : r.failure
   else if (r.type === 'branch') outcome = r.routes.find((x) => evaluate(ctx, x.when, scope)) ?? r.otherwise
   else outcome = r.outcomes[pickWeighted(ctx, r.outcomes, scope, choice.label)]
-  if (outcome.text) log(ctx, { kind: 'message', message: outcome.text })
+  if (outcome.text) log(ctx, { kind: 'message', message: renderText(ctx, outcome.text, scope), ...(outcome.to === '$stay' ? { detail: { popup: choice.label } } : {}) })
   let encounterPoolId: string | undefined
   let forceEntryId: string | undefined
   if (choice.encounterRoll) {

@@ -3,6 +3,7 @@
  * Never shows DM-only info (odds breakdowns, log, controls).
  */
 import { RichText } from '../components/RichText'
+import { latestPopup } from '../components/Scene'
 import { DungeonMap } from '../components/DungeonMap'
 import { fxClass, useHpFx } from '../components/useHpFx'
 import { useMood } from '../mood'
@@ -99,12 +100,13 @@ export function DisplayView() {
     )
   }
   const lines = playerLog(view.recent).filter((l) => l.kind !== 'system')
+  const popup = latestPopup(view.recent)
   const p = view.pendingInput
   return (
     <div className={`display${idle ? ' idle' : ''}`}>
       {chrome}
       <div className="d-scene" key={view.node.id}>
-        <h1>{view.node.title}</h1>
+        {!view.node.hideTitle && <h1>{view.node.title}</h1>}
         {view.slides.map((s, i) => (
           <RichText key={i} text={s} className={`d-slide${i < view.slides.length - 1 ? ' prev' : ''}`} />
         ))}
@@ -116,6 +118,12 @@ export function DisplayView() {
           </div>
         ) : (
           view.enemies.length > 0 && <div>{view.enemies.map((e) => `${e.count}× ${e.name}`).join(' · ')}</div>
+        )}
+        {popup && (
+          <div className="d-inspect">
+            <div className="d-inspect-title">🔍 {popup.detail!.popup}</div>
+            <RichText text={popup.message} />
+          </div>
         )}
         {lines.length > 0 && (
           <ul className="d-recent">
@@ -129,11 +137,7 @@ export function DisplayView() {
             {p.prompt} — {p.candidates.map((id) => p.candidateNames[id]).join(', ')}
           </div>
         )}
-        {view.minigame && (
-          <div className="d-prompt">
-            🎮 {view.minigame.prompt}
-          </div>
-        )}
+        {view.minigame && <div className="d-prompt">🎮 {view.minigame.prompt}</div>}
         {!view.moreBeats && !p && !view.minigame && (
           <div className="d-choices">
             {[...view.actions, ...view.explore]

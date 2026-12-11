@@ -1568,3 +1568,51 @@ fieldset.combat-actions.inactive {
     transform: translate(-50%, 0);
   }
 }
+
+/* inspect pop-up: what they found, then back to the scene */
+.inspect-card {
+  width: min(440px, 100%);
+  margin: 0;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.45);
+  animation: mg-fade 0.18s ease;
+}
+.inspect-card h3 {
+  margin-top: 0;
+}
+.inspect-card p,
+.inspect-card .rich {
+  font-size: 1.08em;
+  line-height: 1.5;
+}
+.inspect-card .btn {
+  margin-top: 8px;
+  min-width: 110px;
+}
+.display .d-inspect {
+  margin: 18px auto 0;
+  max-width: 46em;
+  padding: 18px 24px;
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.35);
+  color: inherit;
+  border: 2px solid #e8d9b8;
+  text-align: left;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.3);
+  animation: mg-fade 0.25s ease;
+}
+.display .d-inspect-title {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.scene-title .hidden-title {
+  font-size: 0.45em;
+  font-weight: 500;
+  vertical-align: middle;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px dashed currentColor;
+  opacity: 0.7;
+  font-family: var(--ui-font, inherit);
+  letter-spacing: 0.02em;
+}

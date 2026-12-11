@@ -1,13 +1,23 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { hasFormatting, RichText } from './RichText'
+import type { LogEntry } from '../../schema'
 import type { PlayView } from '../viewModel'
 import { playerLog } from '../viewModel'
 
-export function SceneCard({ view, onContinue, canContinue }: { view: PlayView; onContinue: () => void; canContinue: boolean }) {
+export function SceneCard({ view, onContinue, canContinue, dm = false }: { view: PlayView; onContinue: () => void; canContinue: boolean; dm?: boolean }) {
   return (
     <section className="card" aria-label="Scene">
       {view.isEncounter && <div className="scene-kind">Encounter</div>}
-      <h2 className="scene-title">{view.node.title}</h2>
+      {!view.node.hideTitle ? (
+        <h2 className="scene-title">{view.node.title}</h2>
+      ) : (
+        dm && (
+          <h2 className="scene-title" title="Players don't see this title">
+            {view.node.title} <span className="hidden-title">hidden from players</span>
+          </h2>
+        )
+      )}
       {view.slides.map((s, i) => (
         <RichText key={i} text={s} className={`slide${i < view.slides.length - 1 ? ' prev' : ''}`} />
       ))}
@@ -42,6 +52,7 @@ export function Narration({ view, dm = false }: { view: PlayView; dm?: boolean }
   if (view.ending) return null
   return (
     <section className="card narration" aria-label="What happened">
+      <InspectPopup recent={view.recent} />
       <h3>What happened</h3>
       {!lines.length && <p className="member-sub">Nothing yet.</p>}
       <ul className="recent" ref={list}>
@@ -67,5 +78,39 @@ export function EndingCard({ view, onRestart }: { view: PlayView; onRestart?: ()
         </button>
       )}
     </section>
+  )
+}
+
+/** The newest pop-up message this turn (an inspect choice that stays here), if any. */
+export function latestPopup(recent: LogEntry[]): LogEntry | undefined {
+  for (let i = recent.length - 1; i >= 0; i--) if (recent[i].detail?.popup) return recent[i]
+  return undefined
+}
+
+/** A card with what they found and a Back button. Each screen closes its own. */
+function InspectPopup({ recent }: { recent: LogEntry[] }) {
+  const entry = latestPopup(recent)
+  const [closed, setClosed] = useState(-1)
+  const back = useRef<HTMLButtonElement>(null)
+  const open = !!entry && entry.seq > closed
+  useEffect(() => {
+    if (!open) return
+    back.current?.focus()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setClosed(entry.seq)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, entry])
+  if (!open) return null
+  return createPortal(
+    <div className="mg-overlay inspect-overlay" onClick={(e) => e.target === e.currentTarget && setClosed(entry.seq)}>
+      <div className="card inspect-card" role="dialog" aria-label={entry.detail!.popup}>
+        <h3>{entry.detail!.popup}</h3>
+        {hasFormatting(entry.message) ? <RichText text={entry.message} /> : <p>{entry.message}</p>}
+        <button ref={back} className="btn primary" onClick={() => setClosed(entry.seq)}>
+          Back
+        </button>
+      </div>
+    </div>,
+    document.body,
   )
 }

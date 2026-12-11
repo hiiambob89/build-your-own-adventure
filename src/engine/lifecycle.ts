@@ -189,7 +189,7 @@ export function afterSettle(ctx: EngineContext): boolean {
     s.status = 'ended'
     s.endingNodeId = s.groups.find((g) => g.id === s.activeGroupId)?.nodeId
     const n = s.endingNodeId ? ctx.idx.nodes.get(s.endingNodeId) : undefined
-    log(ctx, { kind: 'system', message: `The End: ${n?.title ?? ''}` })
+    log(ctx, { kind: 'system', message: n?.hideTitle ? 'The End.' : `The End: ${n?.title ?? ''}` })
     return false
   }
   // 6. acting character must be able to act

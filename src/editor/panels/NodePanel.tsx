@@ -23,6 +23,12 @@ export function NodePanel({ adventure, node, onPlayFromHere }: { adventure: Adve
     <div>
       <h2>{enc ? `Encounter scene (${enc.pool.name})` : 'Scene'}</h2>
       <TextField label="Title" value={node.title} onChange={(v) => set({ title: v })} />
+      <CheckField
+        label="Hide the title from players"
+        value={node.hideTitle}
+        onChange={(v) => set({ hideTitle: v || undefined })}
+        hint="Players, phones and the TV don't see this scene's title; the DM still does."
+      />
       {!enc && (
         <SelectField
           label="Type"
