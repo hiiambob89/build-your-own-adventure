@@ -4,7 +4,7 @@
  * (a locked path counts as a path).
  */
 import { commandWords } from './commands'
-import { INTERNAL_EFFECT_TYPES, resolutionOutcomes, type Adventure, type Effect, type StoryNode } from '../schema'
+import { INTERNAL_EFFECT_TYPES, choiceOutcomes, type Adventure, type Effect, type StoryNode } from '../schema'
 import { checkFormula } from './formula'
 import { walkAdventure, walkEffects, type RefKind, type WalkCtx } from './walk'
 
@@ -115,8 +115,7 @@ export function buildGraph(adv: Adventure): Graph {
     for (const b of node.beats ?? []) linkExits(node.id, chainExits(b.effects))
     for (const t of node.triggers ?? []) linkExits(node.id, chainExits(t.effects))
     for (const ch of node.choices) {
-      const r = ch.resolution
-      const outs = resolutionOutcomes(r)
+      const outs = choiceOutcomes(ch)
       const targets = outs.map((o) => (o.to === '$stay' ? node.id : o.to)).filter((t) => t !== '$return')
       for (const o of outs) {
         if (o.to !== '$stay' && o.to !== '$return') add(node.id, o.to)
@@ -124,6 +123,7 @@ export function buildGraph(adv: Adventure): Graph {
       }
       if (ch.gateFailOutcome && ch.gateFailOutcome.to !== '$stay' && ch.gateFailOutcome.to !== '$return') add(node.id, ch.gateFailOutcome.to)
       linkExits(node.id, chainExits(ch.effects), targets)
+      linkExits(node.id, chainExits(ch.afterEffects), targets)
       if (ch.encounterRoll) {
         for (const n of poolNodes.get(ch.encounterRoll.poolId) ?? []) add(node.id, n)
         const set = returnTargets.get(ch.encounterRoll.poolId) ?? returnTargets.set(ch.encounterRoll.poolId, new Set()).get(ch.encounterRoll.poolId)!
@@ -149,8 +149,7 @@ export function buildGraph(adv: Adventure): Graph {
     const usesReturn =
       (fightOuts.get(node.id) ?? []).some((o) => o.to === '$return') ||
       node.choices.some((ch) => {
-        const r = ch.resolution
-        const outs = resolutionOutcomes(r)
+        const outs = choiceOutcomes(ch)
         return outs.some((o) => o.to === '$return') || ch.gateFailOutcome?.to === '$return'
       })
     if (usesReturn) for (const t of returnTargets.get(entryPool.get(node.id)!) ?? []) add(node.id, t)
@@ -377,7 +376,7 @@ export function validateAdventure(adv: Adventure): Problem[] {
         push({ severity: 'warning', code: 'zeroWeights', message: `${c.where}: every random option has zero weight.`, ...loc(c) })
       if (!health && (e.type === 'damage' || e.type === 'heal' || e.type === 'revive'))
         push({ severity: 'warning', code: 'healthDisabled', message: `${c.where}: ${e.type} does nothing while health is off.`, ...loc(c) })
-      if ((e.type === 'addTag' || e.type === 'removeTag' || e.type === 'modifyTag') && tagDefs.has(e.tagId)) {
+      if ((e.type === 'addTag' || e.type === 'removeTag' || e.type === 'toggleTag' || e.type === 'modifyTag') && tagDefs.has(e.tagId)) {
         const t = e.target
         const scope =
           t === 'game'

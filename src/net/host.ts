@@ -135,7 +135,7 @@ export const useHost = create<HostState>((set, get) => {
         if (v.propose) {
           const target = (text: string) => {
             const st = usePlayer.getState()
-            return st.adventure && st.run ? findCommandTarget(st.adventure, st.run, text)?.label : undefined
+            return st.adventure && st.run ? ((t) => t && (t.matchedCommand ? `${t.label} (“${t.matchedCommand}”)` : t.label))(findCommandTarget(st.adventure, st.run, text)) : undefined
           }
           const p: Proposal = {
             id: `p${++pid}`,

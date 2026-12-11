@@ -24,6 +24,7 @@ const MENU: { group: string; items: { type: EType; label: string }[] }[] = [
       { type: 'revive', label: 'Revive' },
       { type: 'addTag', label: 'Add a tag / status' },
       { type: 'removeTag', label: 'Remove a tag' },
+      { type: 'toggleTag', label: 'Flip a tag (on ↔ off)' },
       { type: 'modifyTag', label: 'Change a tag value (counter)' },
       { type: 'modifyStat', label: 'Change a stat' },
       { type: 'setStat', label: 'Set a stat' },
@@ -71,6 +72,8 @@ function defaultEffect(t: EType, firsts: { item: string; tag: string; stat: stri
     case 'addTag':
     case 'removeTag':
       return { type: t, target: tgt, tagId: firsts.tag }
+    case 'toggleTag':
+      return { type: 'toggleTag', target: 'game', tagId: firsts.tag }
     case 'modifyTag':
       return { type: 'modifyTag', target: 'game', tagId: firsts.tag, add: 1 }
     case 'modifyStat':
@@ -304,6 +307,7 @@ export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e
       )
     case 'addTag':
     case 'removeTag':
+    case 'toggleTag':
       return (
         <>
           <Pick kind="tag" label="Tag" value={e.tagId} onChange={(tagId) => set({ tagId })} />

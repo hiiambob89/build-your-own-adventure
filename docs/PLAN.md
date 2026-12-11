@@ -317,6 +317,9 @@ Milestones:
 - [x] **IN-01** Inspect pop-ups: a choice that stays here can have a description (goto `text`); taking it shows a card with Back on the DM screen, phones and the TV. Any outcome text that stays here pops up the same way. Outcome text now fills in {formulas} like messages do.
 - [x] **HT-01** Scene `hideTitle`: players, phones and the TV don't see the title; the DM sees it marked "hidden from players".
 - [x] **KW-01** Trigger words field keeps commas while typing (several phrases), shows each phrase as a chip, and explains how Requirements / Effects / Depends on apply to typed commands.
+- [x] **KW-02** Typed command groups (`commands` on a choice): each has its own trigger words, an optional condition, and its own result (scene, pop-up text, effects). The map draws a branch per group that leaves; the DM sees them as a ⌨ badge.
+- [x] **TG-02** Tag type On/off vs Number in the editor; on/off tags start on/off and read "is on / is off" in conditions. New effect `toggleTag` ("Flip a tag": on ↔ off, a number 0 ↔ 1).
+- [x] **CH-01** Choice `afterEffects` ("After the result (before arriving)"): runs once the destination is decided, whichever way it went.
 
 ## Later (not planned in detail; ask Kaden before starting)
 

@@ -85,7 +85,7 @@ function randomAction(adv: Adventure, s: RunState, rng: ReturnType<typeof create
   // typed commands: a trigger word from this scene (secrets included), a label, or nonsense
   opts.push(() => {
     const node = adv.nodes.find((n) => n.id === s.groups[0]?.nodeId)
-    const words = (node?.choices ?? []).flatMap((c) => [...(c.keywords ?? []), c.label])
+    const words = (node?.choices ?? []).flatMap((c) => [...(c.keywords ?? []), ...(c.commands ?? []).flatMap((t) => t.keywords), c.label])
     return { type: 'tryCommand', text: words.length && rng.int(0, 3) ? rng.pick(words) : rng.pick(['lick the wallpaper', 'xyzzy', 'the', '']) }
   })
   for (const p of placementsHere(adv, s)) opts.push(() => ({ type: 'takePlacement', placementId: p.placementId }))

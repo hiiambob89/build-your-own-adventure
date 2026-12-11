@@ -79,33 +79,44 @@ export function commandWords(text: string): string[] {
  * - a label matches when every typed word is in the label ("play piano" matches "Play something on the piano")
  * Longer matches win; trigger words beat labels.
  */
-export function matchCommand(text: string, choices: Pick<Choice, 'id' | 'label' | 'keywords'>[]): string | undefined {
+export function matchCommand(text: string, choices: Pick<Choice, 'id' | 'label' | 'keywords' | 'commands'>[]): string | undefined {
+  return matchTyped(text, choices)?.choiceId
+}
+
+/** Like matchCommand, but also says which typed command group matched (its own words → its own result). */
+export function matchTyped(text: string, choices: Pick<Choice, 'id' | 'label' | 'keywords' | 'commands'>[]): { choiceId: string; commandId?: string } | undefined {
   const said = commandWords(text)
   if (!said.length) return undefined
   const has = new Set(said)
-  let best: { id: string; score: number } | undefined
-  for (const c of choices) {
-    for (const phrase of c.keywords ?? []) {
+  let best: { choiceId: string; commandId?: string; score: number } | undefined
+  const tryPhrases = (phrases: string[] | undefined, choiceId: string, commandId?: string) => {
+    for (const phrase of phrases ?? []) {
       const words = commandWords(phrase)
       if (words.length && words.every((w) => has.has(w))) {
         const score = 100 + words.length * 10 - (said.length - words.length)
-        if (!best || score > best.score) best = { id: c.id, score }
+        if (!best || score > best.score) best = { choiceId, commandId, score }
       }
     }
+  }
+  for (const c of choices) {
+    tryPhrases(c.keywords, c.id)
+    for (const cmd of c.commands ?? []) tryPhrases(cmd.keywords, c.id, cmd.id)
     const label = new Set(commandWords(c.label))
     if (said.every((w) => label.has(w))) {
       const score = said.length * 10
-      if (!best || score > best.score) best = { id: c.id, score }
+      if (!best || score > best.score) best = { choiceId: c.id, score }
     }
   }
-  return best?.id
+  return best && { choiceId: best.choiceId, ...(best.commandId ? { commandId: best.commandId } : {}) }
 }
 
 /** The choice in the run's current scene that this text would take (secret or not, available right now or not). */
-export function findCommandTarget(adventure: Adventure, run: RunState, text: string): Choice | undefined {
+export function findCommandTarget(adventure: Adventure, run: RunState, text: string): (Choice & { matchedCommand?: string }) | undefined {
   const group = run.groups.find((g) => g.id === run.activeGroupId) ?? run.groups[0]
   const node = adventure.nodes.find((n) => n.id === group?.nodeId) ?? adventure.pools.flatMap((p) => p.entries.map((e) => e.node)).find((n) => n.id === group?.nodeId)
   if (!node) return undefined
-  const id = matchCommand(text, node.choices)
-  return node.choices.find((c) => c.id === id)
+  const m = matchTyped(text, node.choices)
+  const c = node.choices.find((x) => x.id === m?.choiceId)
+  const cmd = c?.commands?.find((x) => x.id === m?.commandId)
+  return c && (cmd ? { ...c, matchedCommand: cmd.keywords[0] } : c)
 }

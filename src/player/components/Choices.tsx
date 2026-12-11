@@ -38,6 +38,11 @@ function ChoiceButton({ v, n, view, dm, disabled, onChoose }: { v: ChoiceView; n
         ) : (
           v.hiddenFromPlayers && <span className="dm-lock">👁 hidden from players</span>
         )}
+        {dm && !!v.choice.commands?.length && (
+          <span className="dm-lock" title="Typed commands on this choice">
+            ⌨ {v.choice.commands.map((c) => (c.keywords[0] ? `“${c.keywords[0]}”` : '…')).join(' · ')}
+          </span>
+        )}
         {v.lockedReason && !v.enabled && <span className="locked">🔒 {v.lockedReason}</span>}
         {v.lockedReason && v.enabled && dm && <span className="dm-lock">🔒 {v.lockedReason} (DM can bypass)</span>}
         {v.odds && v.enabled && <span className={`odds ${v.odds.chance >= 66 ? 'good' : v.odds.chance >= 34 ? 'mid' : 'bad'}`}>{v.odds.chance}%</span>}

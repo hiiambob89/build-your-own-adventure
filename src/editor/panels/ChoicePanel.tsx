@@ -1,8 +1,7 @@
-import { useState } from 'react'
 import type { Adventure, Choice, Effect, StoryNode, WeightedOutcome } from '../../schema'
 import { CheckField, NumberField, Section, SelectField, TargetSelect, TextField } from '../fields'
 import { ChanceField, ConditionField, EffectsField, ModifiersField } from '../logic/fields'
-import { BranchRoutes, OutcomeEditor } from './OutcomeEditors'
+import { BranchRoutes, KeywordsField, OutcomeEditor, TypedCommands } from './OutcomeEditors'
 import { findNodeAnywhere, useEditor } from '../store'
 import { poolOfNode } from '../util'
 import { describeCondition } from '../../engine'
@@ -219,12 +218,22 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
         </p>
         <p className="hint">
           Typing takes this choice like clicking it, so its logic applies: <b>Requirements</b> decide when typing works (otherwise “nothing happens”), <b>Effects</b> run, and a <b>⑂ Depends on…</b>{' '}
-          result sends them different places by condition. Different words, different results? Make one choice per set of words.
+          result sends them different places by condition. Different words, different results? Add typed commands below.
         </p>
+        <TypedCommands {...oProps} value={choice.commands} onChange={(commands) => set({ commands })} />
       </Section>
 
       <Section title="Logic">
         <EffectsField title="Effects (before the result)" value={choice.effects} onChange={(v) => set({ effects: v })} ctx={ctx} nodeId={node.id} defaultOpen />
+        <EffectsField
+          title="After the result (before arriving)"
+          value={choice.afterEffects}
+          onChange={(v) => set({ afterEffects: v })}
+          ctx={{ ...ctx, bindings }}
+          nodeId={node.id}
+          defaultOpen={!!choice.afterEffects?.length}
+        />
+        <p className="hint">Runs once the result has decided where they go, whichever way it went, so it doesn't change this pick (e.g. flip a tag so next time goes the other way).</p>
         {adventure.pools.length > 0 && (
           <>
             <SelectField
@@ -266,39 +275,4 @@ function summarizeChoice(a: Adventure, c: Choice): string {
     return `Depends: ${r.routes.map((o) => `${o.label ?? `if ${describeCondition(o.when, namesFor(a))}`} → ${destName(a, o.to)}`).join('; ')}; otherwise → ${destName(a, r.otherwise.to)}.${fx}${gate}${once}${enc}`
   const total = r.outcomes.reduce((n, o) => n + o.weight, 0) || 1
   return `Random: ${r.outcomes.map((o) => `${Math.round((o.weight / total) * 100)}% ${o.label ?? destName(a, o.to)}`).join(', ')}.${fx}${gate}${once}${enc}`
-}
-
-/** Trigger phrases, comma-separated. Keeps what you type (trailing commas included) and saves the parsed list. */
-function KeywordsField({ value, onChange }: { value: string[] | undefined; onChange: (v: string[] | undefined) => void }) {
-  const [draft, setDraft] = useState((value ?? []).join(', '))
-  const parse = (v: string) => {
-    const list = v
-      .split(',')
-      .map((x) => x.trim())
-      .filter(Boolean)
-    return list.length ? list : undefined
-  }
-  const phrases = parse(draft) ?? []
-  return (
-    <div className="keywords-field">
-      <TextField
-        label="Trigger words (separate phrases with commas)"
-        value={draft}
-        placeholder="e.g. play piano, piano, keys"
-        onChange={(v) => {
-          setDraft(v)
-          onChange(parse(v))
-        }}
-      />
-      {phrases.length > 0 && (
-        <div className="keyword-chips" aria-label="Trigger phrases">
-          {phrases.map((p) => (
-            <span key={p} className="chip">
-              {p}
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
-  )
 }

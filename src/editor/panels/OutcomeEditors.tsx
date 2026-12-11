@@ -1,5 +1,7 @@
+import { useState } from 'react'
+import { newId, type TypedCommand } from '../../schema'
 import type { Adventure, BranchRoute, Choice, Outcome } from '../../schema'
-import { TargetSelect, TextField } from '../fields'
+import { Section, TargetSelect, TextField } from '../fields'
 import { ConditionField, EffectsField } from '../logic/fields'
 
 type BranchResolution = Extract<Choice['resolution'], { type: 'branch' }>
@@ -100,5 +102,90 @@ export function BranchRoutes({
         nodeId={nodeId}
       />
     </div>
+  )
+}
+
+/** Trigger phrases, comma-separated. Keeps what you type (trailing commas included) and saves the parsed list. */
+export function KeywordsField({ value, onChange }: { value: string[] | undefined; onChange: (v: string[] | undefined) => void }) {
+  const [draft, setDraft] = useState((value ?? []).join(', '))
+  const parse = (v: string) => {
+    const list = v
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean)
+    return list.length ? list : undefined
+  }
+  const phrases = parse(draft) ?? []
+  return (
+    <div className="keywords-field">
+      <TextField
+        label="Trigger words (separate phrases with commas)"
+        value={draft}
+        placeholder="e.g. play piano, piano, keys"
+        onChange={(v) => {
+          setDraft(v)
+          onChange(parse(v))
+        }}
+      />
+      {phrases.length > 0 && (
+        <div className="keyword-chips" aria-label="Trigger phrases">
+          {phrases.map((p) => (
+            <span key={p} className="chip">
+              {p}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Typed command groups: each has its own words, an optional condition, and its own result. */
+export function TypedCommands({
+  adventure,
+  value,
+  onChange,
+  allowReturn,
+  bindings = [],
+  nodeId,
+}: {
+  adventure: Adventure
+  value: TypedCommand[] | undefined
+  onChange: (v: TypedCommand[] | undefined) => void
+  allowReturn: boolean
+  bindings?: string[]
+  nodeId?: string
+}) {
+  const list = value ?? []
+  const ctx = { adventure, inEncounter: allowReturn, bindings }
+  const setAt = (i: number, p: Partial<TypedCommand>) => onChange(list.map((x, k) => (k === i ? { ...x, ...p } : x)))
+  return (
+    <Section title="Typed commands" collapsible defaultOpen={list.length > 0} badge={list.length ? String(list.length) : undefined}>
+      <p className="hint">Different words do different things, e.g. “play piano” plays a tune, “look under piano” finds a key. Each one replaces this choice’s result when typed.</p>
+      {list.map((c, i) => (
+        <div className="subcard" key={c.id} aria-label={`Typed command ${i + 1}`}>
+          <div className="inline" style={{ justifyContent: 'space-between' }}>
+            <b>{c.keywords[0] ? `“${c.keywords[0]}”` : `Command ${i + 1}`}</b>
+            <button className="btn small ghost danger" onClick={() => onChange(list.length > 1 ? list.filter((_, k) => k !== i) : undefined)}>
+              Remove
+            </button>
+          </div>
+          <KeywordsField value={c.keywords} onChange={(kw) => setAt(i, { keywords: kw ?? [] })} />
+          <ConditionField title="Only works if" value={c.when} onChange={(when) => setAt(i, { when })} ctx={ctx} addLabel="+ Only works if…" />
+          <TargetSelect adventure={adventure} value={c.to} onChange={(to) => setAt(i, { to })} allowReturn={allowReturn} />
+          <TextField
+            label={c.to === '$stay' ? 'Description (pops up, then Back)' : 'Text shown'}
+            value={c.text ?? ''}
+            onChange={(t) => setAt(i, { text: t || undefined })}
+            multiline
+            placeholder="What happens when they type it"
+          />
+          <EffectsField title="Effects" value={c.effects} onChange={(e) => setAt(i, { effects: e })} ctx={ctx} nodeId={nodeId} />
+        </div>
+      ))}
+      <button className="btn small" onClick={() => onChange([...list, { id: newId(), keywords: [], to: '$stay' }])}>
+        + Typed command
+      </button>
+    </Section>
   )
 }

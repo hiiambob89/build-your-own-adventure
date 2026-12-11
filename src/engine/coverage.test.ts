@@ -30,9 +30,13 @@ const TARGETS: Target[] = [
   { type: 'node', nodeId: 'start' },
   { type: 'encounterEntry', entryId: 'e-wolves' },
   { type: 'pool', poolId: 'forest' },
-  ...(['all', 'random', 'first', 'best', 'worst', 'firstDied', 'lastDied', 'firstJoined', 'lastActed'] as const).map(
-    (pick): Target => ({ type: 'select', pick, from: 'group', by: { type: 'stat', statId: 'STR' }, count: pick === 'random' ? 2 : undefined }),
-  ),
+  ...(['all', 'random', 'first', 'best', 'worst', 'firstDied', 'lastDied', 'firstJoined', 'lastActed'] as const).map((pick): Target => ({
+    type: 'select',
+    pick,
+    from: 'group',
+    by: { type: 'stat', statId: 'STR' },
+    count: pick === 'random' ? 2 : undefined,
+  })),
   { type: 'select', pick: 'best', from: 'party', by: { type: 'hp' } },
   { type: 'select', pick: 'worst', from: 'encounter', by: { type: 'hpPercent' }, count: { min: 1, max: 2 } },
   { type: 'choose', by: 'dm', from: 'group', prompt: '?' },
@@ -72,6 +76,8 @@ const CONDITIONS: Condition[] = [
 const EFFECTS: Effect[] = [
   { type: 'addTag', target: 'actingCharacter', tagId: 'blessed' },
   { type: 'removeTag', target: 'actingCharacter', tagId: 'blessed' },
+  { type: 'toggleTag', target: 'game', tagId: 'wolves-enraged' },
+  { type: 'toggleTag', target: 'actingCharacter', tagId: 'arcana' },
   { type: 'modifyTag', target: 'game', tagId: 'alarm', add: 1 },
   { type: 'modifyStat', target: 'actingCharacter', statId: 'STR', add: { min: 1, max: 2 } },
   { type: 'setStat', target: 'actingCharacter', statId: 'DEX', value: { type: 'formula', formula: '3' } },
@@ -147,10 +153,7 @@ describe('DM state edits', () => {
     d.dm({
       type: 'dmEditState',
       patch: {
-        characters: {
-          brann: { stats: { STR: 9 }, hp: { max: 20, current: 18 }, tags: [{ tagId: 'blessed' }], items: { torch: 2, junk: 0 }, money: { gold: 99 } },
-          nobody: { stats: { STR: 1 } },
-        },
+        characters: { brann: { stats: { STR: 9 }, hp: { max: 20, current: 18 }, tags: [{ tagId: 'blessed' }], items: { torch: 2, junk: 0 }, money: { gold: 99 } }, nobody: { stats: { STR: 1 } } },
         sharedItems: { torch: 1 },
         sharedMoney: { gold: 3 },
         gameTags: [{ tagId: 'alarm', value: 2 }],

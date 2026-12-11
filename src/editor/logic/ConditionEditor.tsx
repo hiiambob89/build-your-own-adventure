@@ -23,7 +23,7 @@ const TYPES: { value: CType; label: string }[] = [
   { value: 'isClass', label: 'is a class' },
   { value: 'hasMoney', label: 'has money' },
   { value: 'itemTagCount', label: 'number of tagged items…' },
-  { value: 'tagValue', label: 'a tag value is…' },
+  { value: 'tagValue', label: 'a tag is on / off, or its value is…' },
   { value: 'knowsLore', label: 'the party knows a lore entry' },
   { value: 'loreCount', label: 'lore found is…' },
   { value: 'actorCount', label: 'number of actors is…' },
@@ -86,6 +86,10 @@ function OpVal({ op, value, onOp, onValue, suffix }: { op: Cmp; value: number; o
 export function ConditionEditor({ value, onChange, selfHint }: { value: Condition; onChange: (c: Condition) => void; selfHint?: boolean }) {
   const ctx = useLogic()
   const inner = selfHint ? { ...ctx, hasSelf: true } : ctx
+  const isOnOffTag = (id: string) => {
+    const t = ctx.adventure.tags.find((x) => x.id === id)
+    return !!t && !t.hasValue
+  }
   const c = value
   const tgt =
     'target' in c ? (
@@ -113,7 +117,18 @@ export function ConditionEditor({ value, onChange, selfHint }: { value: Conditio
         {c.type === 'tagValue' && (
           <div className="inline">
             <Pick kind="tag" value={c.tagId} onChange={(tagId) => onChange({ ...c, tagId })} />
-            <OpVal op={c.op} value={c.value} onOp={(op) => onChange({ ...c, op })} onValue={(v) => onChange({ ...c, value: v })} />
+            {isOnOffTag(c.tagId) ? (
+              <select
+                aria-label="On or off"
+                value={(c.op === '==' && c.value === 0) || (c.op === '<' && c.value === 1) || (c.op === '<=' && c.value === 0) ? 'off' : 'on'}
+                onChange={(e) => onChange({ ...c, op: '==', value: e.target.value === 'on' ? 1 : 0 })}
+              >
+                <option value="on">is on</option>
+                <option value="off">is off</option>
+              </select>
+            ) : (
+              <OpVal op={c.op} value={c.value} onOp={(op) => onChange({ ...c, op })} onValue={(v) => onChange({ ...c, value: v })} />
+            )}
           </div>
         )}
         {c.type === 'stat' && (

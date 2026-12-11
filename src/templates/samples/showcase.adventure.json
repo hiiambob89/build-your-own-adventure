@@ -1427,6 +1427,40 @@
               "type": "revealLore",
               "loreId": "lore-altar"
             }
+          ],
+          "commands": [
+            {
+              "id": "t-carvings-touch",
+              "keywords": [
+                "touch carvings",
+                "trace carvings"
+              ],
+              "to": "$stay",
+              "text": "The stone is warm where the carvings run, as if something passed through them recently."
+            },
+            {
+              "id": "t-carvings-pray",
+              "keywords": [
+                "pray"
+              ],
+              "when": {
+                "type": "not",
+                "condition": {
+                  "type": "hasTag",
+                  "target": "game",
+                  "tagId": "alarm"
+                }
+              },
+              "to": "$stay",
+              "text": "For a moment the shrine is very quiet, and you feel steadier.",
+              "effects": [
+                {
+                  "type": "heal",
+                  "target": "actingCharacter",
+                  "amount": 1
+                }
+              ]
+            }
           ]
         },
         {

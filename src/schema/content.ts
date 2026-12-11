@@ -209,6 +209,10 @@ export type Outcome = z.infer<typeof Outcome>
 export const WeightedOutcome = Outcome.extend({ weight: z.number().min(0), modifiers: z.array(ModifierSchema).optional(), label: optStr })
 export type WeightedOutcome = z.infer<typeof WeightedOutcome>
 
+/** A typed command on a choice: its own trigger words, an optional condition, and its own result (instead of the choice's). */
+export const TypedCommand = Outcome.extend({ id: Id, keywords: z.array(z.string()), when: ConditionSchema.optional() })
+export type TypedCommand = z.infer<typeof TypedCommand>
+
 /** One row of a "depends on" result: if `when` holds, go to `to` (first true row wins). */
 export const BranchRoute = Outcome.extend({ when: ConditionSchema, label: optStr })
 export type BranchRoute = z.infer<typeof BranchRoute>
@@ -270,6 +274,7 @@ export const Choice = z.object({
   takenBy: TakenBy.optional(), // default 'one'
   actorFilter: ConditionSchema.optional(), // evaluated per candidate with `self`
   effects: z.array(EffectSchema).optional(), // applied before resolution
+  afterEffects: z.array(EffectSchema).optional(), // after the result is decided, before arriving (whichever way it went)
   resolution: Resolution,
   encounterRoll: z.object({ poolId: Id, chance: ChanceSchema }).optional(),
   showOdds: z.enum(['shown', 'hidden']).optional(), // overrides campaign default
@@ -277,6 +282,7 @@ export const Choice = z.object({
   secret: z.boolean().optional(),
   keywords: z.array(z.string()).optional(), // trigger words / phrases for typed commands; work on any choice
   staysFound: z.boolean().optional(), // a secret, once found by typing, shows as a normal choice from then on
+  commands: z.array(TypedCommand).optional(), // typed command groups: different words → different results
 })
 export type Choice = z.infer<typeof Choice>
 
@@ -441,4 +447,9 @@ export const DEFAULT_SETTINGS: CampaignSettings = {
   defaultChanceMin: 0,
   defaultChanceMax: 100,
   reactionDepthLimit: 10,
+}
+
+/** The result's outcomes plus every typed command's (paths inside the choice). */
+export function choiceOutcomes(c: { resolution: Resolution; commands?: TypedCommand[] }): (Outcome & { seg: string })[] {
+  return [...resolutionOutcomes(c.resolution), ...(c.commands ?? []).map((o, k) => ({ ...o, seg: `.commands[${k}]` }))]
 }

@@ -1,7 +1,7 @@
 /**
  * What the player sees at a node, and taking a choice.
  */
-import { matchCommand } from './commands'
+import { matchTyped } from './commands'
 import { resolutionOutcomes, type Adventure, type Choice, type ExecFrame, type Outcome, type RunState } from '../schema'
 import { describeCondition, evaluate, type NameLookup } from './conditions'
 import { indexAdventure, log, type EngineContext } from './context'
@@ -157,7 +157,7 @@ export function availableChoices(ctx: EngineContext): ChoiceView[] {
 
 /** Validate actors, then queue [choice effects, __resolveChoice, afterChoice triggers]. */
 /** viaCommand: the choice was found by typing, so a secret one may be taken. */
-export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: string[], viaCommand = false): void {
+export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: string[], viaCommand = false, commandId?: string): void {
   const s = ctx.state
   const node = ctx.idx.nodes.get(activeGroup(ctx).nodeId)
   const choice = node?.choices.find((c) => c.id === choiceId)
@@ -220,7 +220,7 @@ export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: stri
   }
   if (!gateOk && dm) log(ctx, { kind: 'override', message: `DM bypasses the requirement on "${choice.label}".` })
   s.execStack.push({
-    effects: [...(choice.effects ?? []), { type: '__resolveChoice', choiceId }, { type: '__emit', event: 'afterChoice' }],
+    effects: [...(choice.effects ?? []), { type: '__resolveChoice', choiceId, ...(commandId ? { commandId } : {}) }, { type: '__emit', event: 'afterChoice' }],
     index: 0,
     bindings: {},
     context: { reactionDepth: 0, label, sourceIds: actors },
@@ -236,7 +236,7 @@ export function movedAway(ctx: EngineContext): boolean {
 }
 
 /** __resolveChoice: roll the resolution, maybe insert an encounter, then move. */
-export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecFrame): Step {
+export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecFrame, commandId?: string): Step {
   const found = ctx.idx.choices.get(choiceId)
   if (!found) {
     log(ctx, { kind: 'warning', message: `Unknown choice "${choiceId}".` })
@@ -244,18 +244,20 @@ export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecF
   }
   const { choice } = found
   // a "go to" (or ending) in the choice's own logic replaces its result
-  if (movedAway(ctx)) return 'next'
+  if (movedAway(ctx)) return choice.afterEffects?.length ? pushAfter(ctx, frame, [childFrame(frame, choice.afterEffects)]) : 'next'
   const scope = { bindings: frame.bindings, sourceIds: frame.context.sourceIds }
   let outcome: Outcome
   const r = choice.resolution
-  if (r.type === 'goto') outcome = { to: r.to, text: r.text }
+  const cmd = commandId ? choice.commands?.find((x) => x.id === commandId) : undefined
+  if (cmd) outcome = cmd
+  else if (r.type === 'goto') outcome = { to: r.to, text: r.text }
   else if (r.type === 'check') outcome = rollChance(ctx, r.chance, scope, choice.label) ? r.success : r.failure
   else if (r.type === 'branch') outcome = r.routes.find((x) => evaluate(ctx, x.when, scope)) ?? r.otherwise
   else outcome = r.outcomes[pickWeighted(ctx, r.outcomes, scope, choice.label)]
   if (outcome.text) log(ctx, { kind: 'message', message: renderText(ctx, outcome.text, scope), ...(outcome.to === '$stay' ? { detail: { popup: choice.label } } : {}) })
   let encounterPoolId: string | undefined
   let forceEntryId: string | undefined
-  if (choice.encounterRoll) {
+  if (choice.encounterRoll && !cmd) {
     const o = ctx.state.pendingOverride
     let hit: boolean
     if (o?.type === 'noEncounter') {
@@ -269,7 +271,9 @@ export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecF
     }
     if (hit) encounterPoolId = choice.encounterRoll.poolId
   }
-  return pushAfter(ctx, frame, [childFrame(frame, [...(outcome.effects ?? []), { type: '__enterNode', target: outcome.to, encounterPoolId, forceEntryId, unlessMoved: true }])])
+  return pushAfter(ctx, frame, [
+    childFrame(frame, [...(outcome.effects ?? []), ...(choice.afterEffects ?? []), { type: '__enterNode', target: outcome.to, encounterPoolId, forceEntryId, unlessMoved: true }]),
+  ])
 }
 
 /** A typed command: take the scene choice it matches (finding secrets), or say nothing happens. */
@@ -278,9 +282,10 @@ export function tryCommand(ctx: EngineContext, text: string, actorIds?: string[]
   const node = ctx.idx.nodes.get(activeGroup(ctx).nodeId)
   const said = text.trim().slice(0, 200)
   if (!node || !said) return
-  const id = matchCommand(said, node.choices)
-  const choice = node.choices.find((c) => c.id === id)
-  const avail = choice && availableToTry(ctx, node.id, choice)
+  const m = matchTyped(said, node.choices)
+  const choice = node.choices.find((c) => c.id === m?.choiceId)
+  const cmd = choice?.commands?.find((x) => x.id === m?.commandId)
+  const avail = choice && availableToTry(ctx, node.id, choice) && (!cmd?.when || evaluate(ctx, cmd.when, { bindings: {} }))
   if (!choice || !avail) {
     log(ctx, { kind: 'message', message: `“${said}”: nothing happens.` })
     return
@@ -290,7 +295,7 @@ export function tryCommand(ctx: EngineContext, text: string, actorIds?: string[]
     const key = `${node.id}:${choice.id}`
     if (!(s.foundSecrets ?? []).includes(key)) s.foundSecrets = [...(s.foundSecrets ?? []), key]
   }
-  takeChoice(ctx, choice.id, actorIds, true)
+  takeChoice(ctx, choice.id, actorIds, true, cmd?.id)
 }
 
 /** Can this choice be taken by typing right now? (right slide, not used up, its own visibility condition passes) */

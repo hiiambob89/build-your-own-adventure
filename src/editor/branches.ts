@@ -105,9 +105,10 @@ export function choiceBranches(choice: Choice, names: NameLookup, pools: Encount
               kind: 'chance' as const,
               effects: o.effects,
             }))
+  const after = choice.afterEffects ?? []
   for (const p of paths(choice.effects, names, encounters, pools)) {
     if (p.to) {
-      finals.push({ to: p.to, why: p.why, kind: p.kind ?? 'goto' })
+      for (const a of paths(after, names, encounters, pools)) finals.push({ to: a.to ?? p.to, why: [...p.why, ...a.why], kind: a.to ? (a.kind ?? 'goto') : (p.kind ?? 'goto') })
       continue
     }
     if (choice.encounterRoll) {
@@ -115,11 +116,16 @@ export function choiceBranches(choice: Choice, names: NameLookup, pools: Encount
       for (const en of pool?.entries ?? []) encounters.push({ to: en.node.id, label: 'maybe an encounter', kind: 'encounter' })
     }
     for (const o of outcomes)
-      for (const q of paths(o.effects, names, encounters, pools)) {
+      for (const q of paths([...(o.effects ?? []), ...after], names, encounters, pools)) {
         const why = [...p.why, ...(o.why ? [o.why] : []), ...q.why]
         const base: BranchKind = p.why.length && o.kind === 'goto' ? 'logic' : o.kind
         finals.push({ to: q.to ?? o.to, why, kind: q.to && q.kind && q.kind !== 'goto' ? q.kind : base })
       }
+  }
+  for (const cmd of choice.commands ?? []) {
+    const said = cmd.keywords[0] ? `“${short(cmd.keywords[0], 24)}”` : 'typed'
+    const cond = cmd.when ? [`if ${short(describeCondition(cmd.when, names))}`] : []
+    for (const q of paths([...(cmd.effects ?? []), ...after], names, encounters, pools)) finals.push({ to: q.to ?? cmd.to, why: [said, ...cond, ...q.why], kind: 'logic' })
   }
   if (choice.gateFailOutcome) finals.push({ to: choice.gateFailOutcome.to, why: ["can't"], kind: 'failure' })
 

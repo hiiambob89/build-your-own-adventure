@@ -95,6 +95,7 @@ export function categoriesOf(effect: Effect, targeted: boolean): string[] {
     giveItem: 'itemGain',
     addTag: 'tagAdd',
     removeTag: 'tagRemove',
+    toggleTag: 'tagAdd',
     modifyStat: 'statChange',
     setStat: 'statChange',
   }
@@ -137,7 +138,7 @@ function holderLabel(ctx: EngineContext, h: TagHolder): string {
   }
 }
 
-type CharacterEffect = Extract<Effect, { type: 'addTag' | 'removeTag' | 'modifyTag' | 'modifyStat' | 'setStat' | 'damage' | 'heal' | 'revive' | 'giveItem' | 'removeItem' | 'bind' }>
+type CharacterEffect = Extract<Effect, { type: 'addTag' | 'removeTag' | 'toggleTag' | 'modifyTag' | 'modifyStat' | 'setStat' | 'damage' | 'heal' | 'revive' | 'giveItem' | 'removeItem' | 'bind' }>
 
 const AMOUNT_EFFECTS = new Set(['damage', 'heal', 'revive', 'modifyStat', 'setStat', 'giveItem', 'removeItem', 'modifyTag'])
 
@@ -160,8 +161,18 @@ function amountOf(ctx: EngineContext, e: CharacterEffect, scope: Scope, id?: str
   return undefined
 }
 
+/** A toggle, for one holder, becomes the add or remove it means right now (a tag with a number flips 0 ↔ 1). */
+function untoggle(ctx: EngineContext, e: CharacterEffect, h: TagHolder): CharacterEffect {
+  if (e.type !== 'toggleTag') return e
+  const numbered = !!ctx.idx.adventure.tags.find((t) => t.id === e.tagId)?.hasValue
+  const on = (getTagValue(ctx, h, e.tagId) ?? 0) !== 0
+  if (on) return numbered ? { ...e, type: 'addTag', value: 0 } : { ...e, type: 'removeTag' }
+  return { ...e, type: 'addTag', ...(numbered ? { value: 1 } : {}) }
+}
+
 /** Apply a tag effect to a non-character holder. */
-function applyToHolder(ctx: EngineContext, e: CharacterEffect, h: TagHolder, scope: Scope): void {
+function applyToHolder(ctx: EngineContext, e0: CharacterEffect, h: TagHolder, scope: Scope): void {
+  const e = untoggle(ctx, e0, h)
   const label = holderLabel(ctx, h)
   const quiet = 'tagId' in e && !!ctx.idx.adventure.tags.find((t) => t.id === e.tagId)?.quiet
   const say: typeof log = quiet ? () => {} : log
@@ -182,13 +193,14 @@ function applyToHolder(ctx: EngineContext, e: CharacterEffect, h: TagHolder, sco
 }
 
 /** Apply an effect to ONE character with a precomputed amount. No reactions here. */
-export function applyRaw(ctx: EngineContext, e: CharacterEffect, id: string, amount: number | undefined): void {
+export function applyRaw(ctx: EngineContext, e0: CharacterEffect, id: string, amount: number | undefined): void {
   const s = ctx.state
   const c = s.characters[id]
   if (!c) return
   const name = c.name
   const health = ctx.idx.adventure.settings.healthEnabled
   const h: TagHolder = { scope: 'character', id }
+  const e = untoggle(ctx, e0, h)
   switch (e.type) {
     case 'damage': {
       if (!health || !c.hp) return log(ctx, { kind: 'effect', message: `${name} would take damage, but health is off.` })
@@ -382,6 +394,7 @@ export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): 
   switch (e.type) {
     case 'addTag':
     case 'removeTag':
+    case 'toggleTag':
     case 'modifyTag':
     case 'modifyStat':
     case 'setStat':
@@ -536,7 +549,7 @@ export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): 
       return 'next'
     }
     case '__resolveChoice':
-      return resolveChoice(ctx, e.choiceId, frame)
+      return resolveChoice(ctx, e.choiceId, frame, e.commandId)
     case '__enterNode':
       frame.index++
       if (e.unlessMoved && movedAway(ctx)) return 'next' // an outcome's "go to" replaces its scene
@@ -576,6 +589,8 @@ export function summarizeEffect(e: Effect, n: NameLookup): string {
       return `${who(e.target)} gains ${n('tag', e.tagId)}`
     case 'removeTag':
       return `${who(e.target)} loses ${n('tag', e.tagId)}`
+    case 'toggleTag':
+      return `flip ${who(e.target)}'s ${n('tag', e.tagId)}`
     case 'modifyTag':
       return `${who(e.target)}: ${n('tag', e.tagId)} +${amountText(e.add)}`
     case 'modifyStat':

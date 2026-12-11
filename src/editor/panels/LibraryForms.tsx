@@ -427,7 +427,7 @@ export function TagForm({ adventure, value, onChange }: Props<TagDef>) {
       <TagNumberRow value={value} onChange={onChange} />
       <label className="inline">
         <input type="checkbox" checked={!!value.quiet} onChange={(e) => onChange({ ...value, quiet: e.target.checked || undefined })} />
-        <span>quiet: don't write changes to the log (e.g. a turn counter)</span>
+        <span>quiet (no log lines, e.g. a turn counter)</span>
       </label>
       <label className="inline">
         <input
@@ -884,40 +884,58 @@ export const FORMS: Record<string, (p: Props<any>) => ReactNode> = {
   scatter: ScatterForm,
 }
 
-/** "has a number" and, right beside it, what it starts at (blank = starts without the tag). Plain tags get a "starts with it" box. */
+/** What the tag holds: on/off (true/false) or a number, and what it starts as. */
 function TagNumberRow({ value, onChange }: { value: TagDef; onChange: (t: TagDef) => void }) {
   const holders = [value.scopes.includes('game') && 'the world', value.scopes.includes('character') && 'every character'].filter(Boolean).join(' and ')
   const verb = holders === 'the world' ? 'starts' : 'start'
+  const Holders = holders && holders[0].toUpperCase() + holders.slice(1)
   return (
     <>
-      <div className="inline tag-number" style={{ flexWrap: 'wrap' }}>
-        <label className="inline" style={{ marginBottom: 0 }}>
-          <input type="checkbox" checked={!!value.hasValue} onChange={(e) => onChange({ ...value, hasValue: e.target.checked || undefined })} />
-          <span>has a number (counter / level)</span>
-        </label>
-        {value.hasValue && holders && (
-          <label className="inline" style={{ marginBottom: 0 }}>
-            <span>starting at</span>
-            <input
-              type="number"
-              aria-label="Starting value"
-              value={value.start ?? ''}
-              placeholder="—"
-              onChange={(e) => onChange({ ...value, start: e.target.value === '' ? undefined : Math.trunc(Number(e.target.value)) })}
-              style={{ width: 72 }}
-            />
-          </label>
-        )}
+      <div className="inline tag-type" style={{ flexWrap: 'wrap' }}>
+        <span>Type</span>
+        <div className="segmented small" role="radiogroup" aria-label="Tag type">
+          <button
+            role="radio"
+            aria-checked={!value.hasValue}
+            className={!value.hasValue ? 'on' : ''}
+            onClick={() => value.hasValue && onChange({ ...value, hasValue: undefined, start: value.start ? 1 : undefined })}
+          >
+            On / off
+          </button>
+          <button
+            role="radio"
+            aria-checked={!!value.hasValue}
+            className={value.hasValue ? 'on' : ''}
+            onClick={() => !value.hasValue && onChange({ ...value, hasValue: true, start: value.start !== undefined ? 1 : undefined })}
+          >
+            Number
+          </button>
+        </div>
       </div>
-      {holders && value.hasValue && (
-        <div className="hint">{value.start === undefined ? `Blank: ${holders} ${verb} without it.` : `${holders[0].toUpperCase()}${holders.slice(1)} ${verb} at ${value.start}.`}</div>
-      )}
       {holders && !value.hasValue && (
-        <label className="inline">
-          <input type="checkbox" checked={value.start !== undefined} onChange={(e) => onChange({ ...value, start: e.target.checked ? 1 : undefined })} />
-          <span>
-            {holders} {verb} with it
+        <label className="inline tag-start">
+          <span>Starts</span>
+          <select aria-label="Starts" value={value.start !== undefined ? 'on' : 'off'} onChange={(e) => onChange({ ...value, start: e.target.value === 'on' ? 1 : undefined })}>
+            <option value="off">off</option>
+            <option value="on">on</option>
+          </select>
+          <span className="hint">
+            {Holders} {verb} with it {value.start !== undefined ? 'on' : 'off'}. Flip it with “Flip a tag”.
           </span>
+        </label>
+      )}
+      {holders && value.hasValue && (
+        <label className="inline tag-start">
+          <span>Starting value</span>
+          <input
+            type="number"
+            aria-label="Starting value"
+            value={value.start ?? ''}
+            placeholder="none"
+            onChange={(e) => onChange({ ...value, start: e.target.value === '' ? undefined : Math.trunc(Number(e.target.value)) })}
+            style={{ width: 80 }}
+          />
+          <span className="hint">{value.start !== undefined ? `${Holders} ${verb} at ${value.start}.` : `Blank: ${holders} ${verb} without it.`}</span>
         </label>
       )}
     </>
