@@ -32,7 +32,10 @@ function ChoiceButton({ v, n, view, dm, disabled, onChoose }: { v: ChoiceView; n
             {n + 1}
           </kbd>
         )}
-        <span>{v.choice.label}</span>
+        <span>
+          {v.label}
+          {v.leadsTo && <small className="leads-to">→ {v.leadsTo}</small>}
+        </span>
         {v.secret ? (
           <span className="dm-lock">🤫 secret{v.choice.keywords?.length ? `: “${v.choice.keywords[0]}”` : ''}</span>
         ) : (

@@ -145,7 +145,8 @@ export function DisplayView() {
               .map((v, i) => (
                 <div key={v.choice.id} className={`d-choice${v.enabled ? '' : ' locked'}`}>
                   <span className="d-num">{i + 1}</span>
-                  {v.choice.label}
+                  {v.label}
+                  {v.leadsTo && <small className="leads-to"> → {v.leadsTo}</small>}
                   {v.odds && data.showOdds ? ` (${v.odds.chance}%)` : ''}
                   {!v.enabled && v.lockedReason && v.lockedReason !== 'Locked' ? ` — ${v.lockedReason}` : ''}
                 </div>

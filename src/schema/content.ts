@@ -283,6 +283,8 @@ export const Choice = z.object({
   keywords: z.array(z.string()).optional(), // trigger words / phrases for typed commands; work on any choice
   staysFound: z.boolean().optional(), // a secret, once found by typing, shows as a normal choice from then on
   commands: z.array(TypedCommand).optional(), // typed command groups: different words → different results
+  revealDestination: z.boolean().optional(), // once the party has been to where it goes, show "→ <scene>" under the label
+  visitedLabel: optStr, // label to use once the party has been to where it goes
 })
 export type Choice = z.infer<typeof Choice>
 

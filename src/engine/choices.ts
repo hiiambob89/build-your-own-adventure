@@ -17,6 +17,10 @@ export type GateDisplay = 'showReason' | 'hideReason' | 'hidden' | 'tryAndFail'
 
 export interface ChoiceView {
   choice: Choice
+  /** what the button says (the choice's label, or its visitedLabel once they've been there) */
+  label: string
+  /** "→ <scene>" once they've been there, when the choice reveals it */
+  leadsTo?: string
   kind: 'action' | 'explore'
   /** DM view only: players can't see this choice right now */
   hiddenFromPlayers?: boolean
@@ -139,8 +143,13 @@ export function availableChoices(ctx: EngineContext): ChoiceView[] {
       odds = { chance: c.total, breakdown: c.parts }
     }
     const { min, max } = actorBounds(choice, allowed.length)
+    // where it goes, once they've been there
+    const dest = choice.resolution.type === 'goto' && !choice.resolution.to.startsWith('$') ? ctx.idx.nodes.get(choice.resolution.to) : undefined
+    const been = !!dest && (ctx.state.visits?.[dest.id] ?? 0) > 0
     out.push({
       choice,
+      label: (been && choice.visitedLabel) || choice.label,
+      leadsTo: been && choice.revealDestination && (!dest!.hideTitle || dm) ? dest!.title : undefined,
       kind: choiceKind(choice),
       hiddenFromPlayers: hiddenFromPlayers || undefined,
       secret: (dm && secretHidden) || undefined,

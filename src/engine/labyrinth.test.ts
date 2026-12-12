@@ -64,7 +64,7 @@ function opening(d: Driver) {
   ;(pick(d, 'Go back'), pick(d, 'Go back'), at(d, 'Which Way?'))
 }
 function trialAndBody(d: Driver) {
-  ;(pick(d, 'Take the path to the sealed door'), at(d, 'The sealed door'))
+  ;(pick(d, 'Take the narrow passage'), at(d, 'The sealed door'))
   ;(pick(d, 'Answer the door'), game(d, false)) // wrong: bitten, still here
   at(d, 'The sealed door')
   ;(pick(d, 'Answer the door'), game(d, true))
@@ -74,11 +74,11 @@ function trialAndBody(d: Driver) {
   ;(pick(d, 'Back to the courtyard'), at(d, 'The courtyard'))
 }
 function crossLedges(d: Driver) {
-  ;(pick(d, 'Take the path along the broken ledges'), at(d, 'The broken ledges'))
+  ;(pick(d, 'Take the crumbling path'), at(d, 'The broken ledges'))
   ;(pick(d, 'Cross the ledges'), game(d, false))
   at(d, 'The broken ledges')
   ;(pick(d, 'Cross the ledges'), game(d, true))
-  at(d, "The man in merchant's clothes")
+  at(d, 'The merchant')
 }
 
 describe('The Crimson Labyrinth', () => {
@@ -108,7 +108,7 @@ describe('The Crimson Labyrinth', () => {
     ;(pick(d, 'Leave through the archway'), at(d, 'The courtyard'))
     ;(pick(d, 'Try the heavy door'), at(d, 'The courtyard')) // won't budge yet
     trialAndBody(d)
-    ;(pick(d, 'Take the path to the altar'), at(d, 'The altar'))
+    ;(pick(d, 'Take the overgrown path'), at(d, 'The altar'))
     pick(d, 'Examine the altar')
     const before = Object.values(d.state.characters).map((c) => c.hp!.current)
     d.act({ type: 'tryCommand', text: 'lay the body on the altar' })
@@ -126,6 +126,9 @@ describe('The Crimson Labyrinth', () => {
     expect(seen([other])).toContain('whispers something only they can hear')
     expect(seen([])).not.toContain("don't trust him")
     pick(d, 'Back to the courtyard')
+    // paths they've walked now say where they go; the one they haven't doesn't
+    const lead = (l: string) => d.views().find((v) => v.choice.label === l)?.leadsTo
+    expect([lead('Take the overgrown path'), lead('Take the narrow passage'), lead('Take the crumbling path')]).toEqual(['The altar', 'The sealed door', undefined])
     ;(pick(d, 'Try the heavy door'), at(d, 'Two sealed holes'))
     expect(d.views().some((v) => v.choice.label.startsWith("Speak the merchant's"))).toBe(false)
     pick(d, "Speak the stranger's words over the right hole")
@@ -153,7 +156,7 @@ describe('The Crimson Labyrinth', () => {
     expect(on(d, 'body-burned') && on(d, 'spell-merchant') && !has(d, 'body')).toBe(true)
     pick(d, 'Head back to the courtyard')
     // the body is gone for good
-    ;(pick(d, 'Take the path to the sealed door'), pick(d, 'Go through'), at(d, 'A stripped man'))
+    ;(pick(d, 'Take the narrow passage'), pick(d, 'Go through'), at(d, 'A stripped man'))
     expect(offered(d, 'Pick up the body')).toBe(false)
     pick(d, 'Back to the courtyard')
     ;(pick(d, 'Try the heavy door'), at(d, 'Two sealed holes'))
@@ -175,7 +178,7 @@ describe('The Crimson Labyrinth', () => {
       crossLedges(d)
       ;(pick(d, 'Talk to him'), pick(d, 'Head back to the courtyard'))
       trialAndBody(d)
-      pick(d, 'Take the path to the altar')
+      pick(d, 'Take the overgrown path')
       d.act({ type: 'tryCommand', text: 'put the body on the altar' })
       expect(on(d, 'spell-true')).toBe(true)
       pick(d, 'Back to the courtyard')

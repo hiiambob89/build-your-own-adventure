@@ -943,7 +943,8 @@
           },
           "lockedText": "Sealed with glass."
         }
-      ]
+      ],
+      "hideTitle": true
     },
     {
       "id": "VEXp5phEcQ",
@@ -1019,7 +1020,8 @@
           },
           "lockedText": "Sealed with glass."
         }
-      ]
+      ],
+      "hideTitle": true
     },
     {
       "id": "fuXEU7JRti",
@@ -1116,7 +1118,7 @@
       "id": "courtyard",
       "type": "story",
       "title": "The courtyard",
-      "text": "[Draft] Open sky, finally, though it looks wrong somehow. Paths lead off in several directions. On the far wall stands another heavy door, just like the one you came through.",
+      "text": "[Draft] Open sky, finally, though it looks wrong somehow. A crumbling path runs off along the edge of a drop. A narrow passage squeezes between two walls. A third path is overgrown with grey weeds. On the far wall stands another heavy door, just like the one you came through.",
       "position": {
         "x": 0,
         "y": 1700
@@ -1157,27 +1159,30 @@
         },
         {
           "id": "c-court-ledges",
-          "label": "Take the path along the broken ledges",
+          "label": "Take the crumbling path",
           "resolution": {
             "type": "goto",
             "to": "ledges"
-          }
+          },
+          "revealDestination": true
         },
         {
           "id": "c-court-trial",
-          "label": "Take the path to the sealed door",
+          "label": "Take the narrow passage",
           "resolution": {
             "type": "goto",
             "to": "trial"
-          }
+          },
+          "revealDestination": true
         },
         {
           "id": "c-court-altar",
-          "label": "Take the path to the altar",
+          "label": "Take the overgrown path",
           "resolution": {
             "type": "goto",
             "to": "Xav9aeOEuG"
-          }
+          },
+          "revealDestination": true
         }
       ]
     },
@@ -1254,8 +1259,8 @@
     {
       "id": "merchant",
       "type": "story",
-      "title": "The man in merchant's clothes",
-      "text": "[Draft] A man sits on a crate, in a merchant's coat that doesn't quite fit him. He smiles too quickly.",
+      "title": "The merchant",
+      "text": "[Draft] On the far side, a man sits on a crate beside a pack of wares. A merchant, by the look of him. He waves you over with a big smile.",
       "position": {
         "x": -520,
         "y": 2200

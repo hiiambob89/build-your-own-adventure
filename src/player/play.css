@@ -1644,3 +1644,5 @@ fieldset.combat-actions.inactive {
   font-size: 1.1em;
   touch-action: none;
 }
+
+.leads-to { display: block; font-size: 0.78em; opacity: 0.7; font-style: italic; margin-top: 1px; }

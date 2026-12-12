@@ -86,6 +86,22 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
             multiline={r.to === '$stay'}
             placeholder={r.to === '$stay' ? 'What they see when they look closer. They stay in this scene.' : 'Optional: a line shown when they take it'}
           />
+          {!r.to.startsWith('$') && (
+            <>
+              <CheckField
+                label="Once they've been there, show where it leads"
+                value={choice.revealDestination}
+                onChange={(v) => set({ revealDestination: v || undefined })}
+                hint="Adds “→ scene name” under the choice after the party has visited it. Good for paths that shouldn't give away where they go."
+              />
+              <TextField
+                label="Label once they've been there (optional)"
+                value={choice.visitedLabel ?? ''}
+                placeholder="e.g. The path back to the altar"
+                onChange={(v) => set({ visitedLabel: v || undefined }, 'visitedLabel')}
+              />
+            </>
+          )}
         </>
       )}
       {r.type === 'check' && (

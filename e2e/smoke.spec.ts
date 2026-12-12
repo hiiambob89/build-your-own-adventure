@@ -714,7 +714,7 @@ test('a choice that can lead to several places branches on the map, one labelled
   await page.screenshot({ path: 'test-results/branching-map.png' })
   // clicking a fork opens its choice
   await flow.locator('.fork-node').first().click()
-  await expect(page.getByLabel('Label')).toHaveValue('New choice')
+  await expect(page.getByLabel('Label', { exact: true })).toHaveValue('New choice')
   // switch a plain choice to "Depends on…": a new branch appears per row
   await flow.locator('.react-flow__node-story', { hasText: 'Fork in the passage' }).click()
   await page.getByLabel('Properties').getByText('Right', { exact: true }).click()
@@ -763,7 +763,7 @@ test('inspect: a choice that stays here pops up its description, Back returns to
   await page.getByRole('button', { name: 'New adventure' }).click()
   await page.locator('.react-flow__node').first().click()
   await page.getByLabel('Properties').getByRole('button', { name: '+ Choice' }).click()
-  await page.getByLabel('Label').fill('Inspect the desk')
+  await page.getByLabel('Label', { exact: true }).fill('Inspect the desk')
   await expect(page.getByLabel('Leads to')).toHaveValue('$stay')
   await page.getByLabel('Description (pops up, then Back)').fill('Ink stains, and a **letter** addressed to you.')
   await expect(page.locator('.choice-summary')).toContainText('Pops up its description')

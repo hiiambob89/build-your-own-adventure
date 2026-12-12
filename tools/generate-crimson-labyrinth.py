@@ -152,17 +152,19 @@ orb_room(CRIMSON, 'crimson', 'blue-placed', 'crimson-orb')
 orb_room(BLUE, 'blue', 'crimson-placed', 'blue-orb')
 nodes[CRIMSON]['title'] = 'The crimson room'
 nodes[BLUE]['title'] = 'The blue room'
+nodes[CRIMSON]['hideTitle'] = True  # players don't see the colour in the title
+nodes[BLUE]['hideTitle'] = True
 nodes[CRIMSON]['position'] = {'x': -244, 'y': 1279}
 nodes[BLUE]['position'] = {'x': 187, 'y': 1335}
 
 # ---------------------------------------------------------------- courtyard
 spell_known = any_(on('spell-merchant'), on('spell-true'))
-court = node(COURT, 'The courtyard', '[Draft] Open sky, finally, though it looks wrong somehow. Paths lead off in several directions. On the far wall stands another heavy door, just like the one you came through.', 0, 1700, [
+court = node(COURT, 'The courtyard', '[Draft] Open sky, finally, though it looks wrong somehow. A crumbling path runs off along the edge of a drop. A narrow passage squeezes between two walls. A third path is overgrown with grey weeds. On the far wall stands another heavy door, just like the one you came through.', 0, 1700, [
     depends('c-court-door', 'Try the heavy door', [{'when': spell_known, 'to': HOLES, 'text': 'You speak the words. The door grinds open.'}],
             {'to': '$stay', 'text': "It won't budge. No lock, no handle you can find. Just old wood and iron."}),
-    go('c-court-ledges', 'Take the path along the broken ledges', OBBY),
-    go('c-court-trial', 'Take the path to the sealed door', TRIAL),
-    go('c-court-altar', 'Take the path to the altar', ALTAR),
+    go('c-court-ledges', 'Take the crumbling path', OBBY, revealDestination=True),
+    go('c-court-trial', 'Take the narrow passage', TRIAL, revealDestination=True),
+    go('c-court-altar', 'Take the overgrown path', ALTAR, revealDestination=True),
 ])
 
 LEVEL = [
@@ -185,7 +187,7 @@ obby = node(OBBY, 'The broken ledges', '[Draft] The path drops away into a chasm
     ]},
     go('c-ledges-back', 'Back to the courtyard', COURT),
 ])
-merchant = node(MERCHANT, 'The man in merchant\'s clothes', '[Draft] A man sits on a crate, in a merchant\'s coat that doesn\'t quite fit him. He smiles too quickly.', -520, 2200, [
+merchant = node(MERCHANT, 'The merchant', '[Draft] On the far side, a man sits on a crate beside a pack of wares. A merchant, by the look of him. He waves you over with a big smile.', -520, 2200, [
     look('c-merch-talk', 'Talk to him', '"Travellers! Thank the stones. My brother went on ahead, past the trial, and never came back. Bring him to me, alive or... however you find him. Do that, and I\'ll teach you the words that open the way out of here."\n\nHe presses a small pouch into your hands. "For the road. It helps."',
          once=True, effects=[set_('met-merchant'), give('powder')]),
     look('c-merch-talk-again', 'Talk to him again', '"My brother," he says. "Past the trial. Bring him to me."', visibleIf=on('met-merchant')),
