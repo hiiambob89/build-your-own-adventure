@@ -34,7 +34,7 @@ import { FormulaInput, LogicContext, Num, Pick, Sel, Txt, WithJson } from '../lo
 import { ConditionField, EffectsField, TriggersField } from '../logic/fields'
 import { TargetPicker } from '../logic/TargetPicker'
 import { EffectListEditor } from '../logic/EffectListEditor'
-import { PatternPicker } from '../logic/MinigameSpecEditor'
+import { AttacksEditor } from './AttacksEditor'
 
 type Props<T> = { adventure: Adventure; value: T; onChange: (v: T) => void }
 
@@ -605,14 +605,8 @@ export function EnemyForm({ adventure, value, onChange }: Props<EnemyDef>) {
 function MercyEditor({ adventure, value, onChange }: Props<EnemyDef>) {
   const acts = value.acts ?? []
   const setAct = (i: number, patch: Partial<(typeof acts)[number]>) => onChange({ ...value, acts: acts.map((a, k) => (k === i ? { ...a, ...patch } : a)) })
-  const dodge = value.dodge ?? {}
-  const setDodge = (patch: Partial<NonNullable<EnemyDef['dodge']>>) => {
-    const next = { ...dodge, ...patch }
-    const clean = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined))
-    onChange({ ...value, dodge: Object.keys(clean).length ? clean : undefined })
-  }
   return (
-    <details className="mercy-editor" open={acts.length > 0 || !!value.dodge}>
+    <details className="mercy-editor" open={acts.length > 0 || !!value.dodge || !!value.attacks}>
       <summary>
         <H>Undertale-style (ACT / SPARE / dodge)</H>
       </summary>
@@ -662,24 +656,10 @@ function MercyEditor({ adventure, value, onChange }: Props<EnemyDef>) {
       </button>
       <Num label="Spare when mercy reaches" value={value.spareAt ?? 100} min={0} onChange={(n) => onChange({ ...value, spareAt: n === 100 ? undefined : n })} />
       <div className="hint">In dodge-style fights, each attack from this enemy is a dodge round:</div>
-      <DodgeFields value={dodge} onChange={setDodge} />
+      <AttacksEditor attacks={value.attacks} dodge={value.dodge} onChange={(attacks) => onChange({ ...value, attacks, dodge: undefined })} />
       <LinesField label="What it says on its turns (one line per turn, in order)" value={value.lines} onChange={(lines) => onChange({ ...value, lines })} />
       <StagesEditor value={value} onChange={onChange} />
     </details>
-  )
-}
-
-type Dodge = NonNullable<EnemyDef['dodge']>
-function DodgeFields({ value, onChange }: { value: Dodge; onChange: (patch: Partial<Dodge>) => void }) {
-  return (
-    <>
-      <div className="inline">
-        <Num label="Seconds" value={value.seconds ?? 5} min={1} onChange={(n) => onChange({ seconds: n === 5 ? undefined : n })} />
-        <Num label="Speed" value={value.speed ?? 1} min={0.3} step={0.1} onChange={(n) => onChange({ speed: n === 1 ? undefined : n })} />
-        <Num label="Damage per hit" value={value.damagePerHit ?? 1} min={0} onChange={(n) => onChange({ damagePerHit: n === 1 ? undefined : n })} />
-      </div>
-      <PatternPicker value={value.patterns} onChange={(patterns) => onChange({ patterns })} />
-    </>
   )
 }
 
@@ -728,14 +708,8 @@ function StagesEditor({ value, onChange }: Pick<Props<EnemyDef>, 'value' | 'onCh
           <Area label="When it changes (pop-up)" value={st.text} onChange={(text) => setStage(i, { text: text || undefined })} />
           <LinesField label="What it says in this stage" value={st.lines} onChange={(lines) => setStage(i, { lines })} />
           <Num label="Spare when mercy reaches (blank = same)" value={st.spareAt} min={0} onChange={(n) => setStage(i, { spareAt: n === undefined ? undefined : n })} />
-          <div className="hint">Its attacks in this stage (dodge fights):</div>
-          <DodgeFields
-            value={st.dodge ?? {}}
-            onChange={(patch) => {
-              const next = Object.fromEntries(Object.entries({ ...st.dodge, ...patch }).filter(([, v]) => v !== undefined))
-              setStage(i, { dodge: Object.keys(next).length ? next : undefined })
-            }}
-          />
+          <div className="hint">Its attacks in this stage (dodge fights; blank = same as before):</div>
+          <AttacksEditor attacks={st.attacks} dodge={st.dodge} onChange={(attacks) => setStage(i, { attacks, dodge: undefined })} />
         </div>
       ))}
       <button

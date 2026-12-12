@@ -2,7 +2,7 @@
  * Boss stages: an enemy with `stages` changes form as its HP falls. A hit can't skip a stage —
  * HP stops at the next stage's threshold and the enemy changes (pop-up text, new name, new attacks).
  */
-import type { EnemyDef, EnemyStage } from '../schema'
+import type { DodgeAttack, EnemyDef, EnemyStage } from '../schema'
 import { log, type EngineContext } from './context'
 
 const defOf = (ctx: EngineContext, id: string): EnemyDef | undefined => {
@@ -15,6 +15,15 @@ export function stageOf(ctx: EngineContext, id: string): EnemyStage | undefined 
   const c = ctx.state.characters[id]
   const i = c?.enemy?.stage ?? 0
   return i > 0 ? defOf(ctx, id)?.stages?.[i - 1] : undefined
+}
+
+/** The attack for this turn: the stage's sequence or single attack, else the enemy's own (sequence first). */
+export function attackFor(ctx: EngineContext, id: string, turn: number): DodgeAttack {
+  const st = stageOf(ctx, id)
+  const def = defOf(ctx, id)
+  const seq = st ? (st.attacks?.length ? st.attacks : st.dodge ? [st.dodge] : def?.attacks?.length ? def.attacks : undefined) : def?.attacks
+  if (seq?.length) return seq[turn % seq.length]
+  return (st?.dodge ?? def?.dodge) ?? {}
 }
 
 /** 1 = first form, 2 = after the first change, … (what ACT `stages` refer to). */
@@ -39,7 +48,7 @@ export function maybeAdvanceStage(ctx: EngineContext, id: string): void {
   const next = def?.stages?.[i]
   if (!next || c.hp.current > next.atHp) return
   c.enemy.stage = i + 1
-  if (ctx.state.combat) ctx.state.combat.said = 0 // its new lines start from the first
+  if (ctx.state.combat) ((ctx.state.combat.said = 0), (ctx.state.combat.turn = 0)) // its new lines and attacks start from the first
   const before = c.name
   if (next.name) c.name = next.name
   if (next.healTo) c.hp.current = Math.min(c.hp.max, next.healTo)

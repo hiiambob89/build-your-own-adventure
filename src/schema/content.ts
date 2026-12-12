@@ -1,7 +1,7 @@
 /** Authored content: definitions, nodes, choices, encounters, campaign settings. */
 import { z } from 'zod'
 import { Id, ItemStack, NodeRef, TagInstance } from './common'
-import { DODGE_PATTERNS, AmountSchema, ChanceSchema, ConditionSchema, EffectSchema, ModifierSchema, ReactionSchema, TagDecaySchema, TriggerSchema } from './logic'
+import { DODGE_PATTERNS, DODGE_SOULS, AmountSchema, ChanceSchema, ConditionSchema, EffectSchema, ModifierSchema, ReactionSchema, TagDecaySchema, TriggerSchema } from './logic'
 
 const optStr = z.string().optional()
 const statMap = z.record(z.string(), z.number())
@@ -167,14 +167,20 @@ export const ShopDef = z.object({
 })
 export type ShopDef = z.infer<typeof ShopDef>
 
-const DodgeSpec = z
-  .object({
-    seconds: z.number().positive().optional(),
-    speed: z.number().positive().optional(),
-    patterns: z.array(z.enum(DODGE_PATTERNS)).optional(),
-    damagePerHit: z.number().int().min(0).optional(),
-  })
-  .optional()
+const DodgeAttack = z.object({
+  seconds: z.number().positive().optional(),
+  speed: z.number().positive().optional(),
+  patterns: z.array(z.enum(DODGE_PATTERNS)).optional(),
+  damagePerHit: z.number().int().min(0).optional(),
+  soul: z.enum(DODGE_SOULS).optional(), // blue: gravity and jumping
+  box: z.number().min(30).max(100).optional(),
+  shrinkTo: z.number().min(30).max(100).optional(),
+  text: optStr, // said before the attack (a telegraph: "It raises its spear.")
+})
+export type DodgeAttack = z.infer<typeof DodgeAttack>
+const DodgeSpec = DodgeAttack.optional()
+/** A scripted sequence: one attack per enemy turn, in order, then round again. */
+const DodgeAttacks = z.array(DodgeAttack).optional()
 
 /** A boss stage: when its HP falls to `atHp`, the enemy changes (a hit can't skip a stage: HP stops at the threshold). */
 export const EnemyStage = z.object({
@@ -183,6 +189,7 @@ export const EnemyStage = z.object({
   text: optStr, // shown as a pop-up when it changes
   lines: z.array(z.string()).optional(), // what it says on its turns in this stage
   dodge: DodgeSpec, // its attacks in this stage
+  attacks: DodgeAttacks, // or a set sequence of attacks (one per turn), instead of the same one every turn
   damage: AmountSchema.optional(),
   spareAt: z.number().int().min(0).optional(),
   healTo: z.number().int().min(1).optional(), // a second wind: HP jumps to this
@@ -205,6 +212,7 @@ export const EnemyDef = z.object({
   acts: z.array(z.object({ id: Id, name: z.string(), text: optStr, mercy: z.number().int(), effects: z.array(EffectSchema).optional(), when: ConditionSchema.optional(), stages: z.array(z.number().int().min(1)).optional() })).optional(), // stages: only in these stages (1 = first form) // when: the ACT only shows up while this is true (e.g. the party holds the music box)
   spareAt: z.number().int().min(0).optional(),
   dodge: DodgeSpec, // its attacks in 'dodge' fights
+  attacks: DodgeAttacks, // or a set sequence (one per turn, in order)
   lines: z.array(z.string()).optional(), // what it says on its turns (one per turn, in order)
   stages: z.array(EnemyStage).optional(), // a boss with several forms (in order of falling HP)
   reactions: z.array(ReactionSchema).optional(),

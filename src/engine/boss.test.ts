@@ -74,6 +74,37 @@ describe('timing strikes', () => {
   })
 })
 
+describe('scripted attacks', () => {
+  it('one attack per turn in order (with its warning line), and a new form starts its own list from the top', () => {
+    const adv = bossAdventure()
+    const keeper = adv.enemies[0]
+    keeper.dodge = undefined
+    keeper.attacks = [
+      { text: 'Spears.', patterns: ['lances'] },
+      { text: 'Rain.', patterns: ['rain'], box: 60 },
+    ]
+    keeper.stages![0].dodge = undefined
+    keeper.stages![0].attacks = [{ text: 'Heavy heart.', patterns: ['bones'], soul: 'blue', box: 70 }]
+    const d = new Driver(adv, 6)
+    d.choose('Face it')
+    const seen: string[] = []
+    for (let i = 0; i < 4; i++) {
+      d.act({ type: 'combatAct', actorId: 'mira', act: 'defend' })
+      const p = d.state.pendingInput
+      if (p?.kind === 'minigame' && p.game.kind === 'dodge') seen.push(`${p.game.patterns?.join('+')}${p.game.soul ? ':' + p.game.soul : ''}${p.game.box ? '@' + p.game.box : ''}`)
+      dodge(d)
+    }
+    expect(seen).toEqual(['lances', 'rain@60', 'lances', 'rain@60'])
+    expect(d.state.log.filter((l) => l.message === 'Spears.' || l.message === 'Rain.').length).toBe(4)
+    for (let i = 0; i < 4 && (boss(d).enemy?.stage ?? 0) === 0; i++) strike(d, 1)
+    expect(boss(d).enemy?.stage).toBe(1)
+    d.act({ type: 'combatAct', actorId: 'mira', act: 'defend' })
+    const p = d.state.pendingInput
+    expect(p?.kind === 'minigame' && p.game.kind === 'dodge' && [p.game.patterns, p.game.soul, p.game.box]).toEqual([['bones'], 'blue', 70])
+    expect(d.lastLogs(4)).toContain('Heavy heart.')
+  })
+})
+
 describe('a boss with stages', () => {
   it("changes form at each threshold; a big hit can't skip a stage; lines and attacks follow the stage", () => {
     const d = new Driver(bossAdventure(), 2)

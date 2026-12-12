@@ -389,7 +389,7 @@ pillar = node('pillar', 'The red pillar', '[Draft] The corridor opens into a rou
         ],
         'otherwise': {'to': '$stay', 'text': 'It sits in the cup. Nothing happens.'},
     }},
-    go('c-pillar-back', 'Back the way you came', 'warden-hall'),
+    go('c-pillar-back', 'Back the way you came', 'shrine'),
 ])
 red_end = node('red-ending', 'Through the red pillar', '[Draft] Beyond the pillar, stairs climb toward daylight. (The ending: write what waits up there.)', 1300, 4860, [], type='ending')
 harvest = node('harvest', 'The harvest', '[Draft] One by one, something is drawn out of each of you, thin and pale as breath, and pulled into the stone. The pillar glows blue. Your bodies stay standing for a long time.', 1600, 4860, [], type='ending')
@@ -451,35 +451,50 @@ shrine = node('shrine', 'A basin of still water', '[Draft] The corridor widens. 
     look('c-shrine-drink', 'Drink from the basin', 'The water is cold and tastes of nothing at all. Your cuts close. Your breathing slows. **Everyone is healed.**', visibleIf=off('shrine-used'),
          effects=[{'type': 'heal', 'target': EVERYONE, 'amount': 99}, set_('shrine-used')]),
     look('c-shrine-dry', 'Look into the basin', 'The basin is dry. A thin line of salt marks where the water was.', visibleIf=on('shrine-used')),
-    go('c-shrine-on', 'Follow the slope down', 'warden-hall'),
+    # one choice, routed: before the Warden is dealt with it leads to the ring; after, straight to the pillar (no bypass, even for the DM)
+    depends('c-shrine-on', 'Follow the slope down', [{'when': on('warden-down'), 'to': 'pillar'}], {'to': 'warden-hall'}),
     go('c-shrine-back', 'Back into the corridors', 'm33'),
 ])
-warden_hall = node('warden-hall', 'The hall before the pillar', '[Draft] A round hall with a ring of red stones set into the floor. Beyond it, through an arch, you can see the top of a red pillar.', 1300, 4380, [
-    go('c-warden-step', 'Step into the ring', 'enc-warden', visibleIf=off('warden-down')),
-    go('c-warden-arch', 'Go through the arch', 'pillar', visibleIf=on('warden-down')),
+warden_hall = node('warden-hall', 'The hall before the pillar', '[Draft] A round hall with a ring of red stones set into the floor. Beyond it, through an arch, you can see the top of a red pillar. A figure in a long red robe and a white mask stands in the ring, between you and the arch. It has been waiting.', 1300, 4380, [
+    go('c-warden-step', 'Step into the ring', 'enc-warden'),
     go('c-warden-back', 'Back up the slope', 'shrine'),
 ])
+# Every enemy turn is a dodge round; each form runs its own attacks in order (one per turn) with a warning line first.
+F1 = 'The Warden'
+F2 = 'The Warden, unmasked'
+F3 = 'What the Warden kept'
 warden_enemy = {
-    'id': 'warden', 'name': 'The Warden', 'description': '[Draft] Something in a long red robe and a smooth white mask. It has been standing in the ring for a very long time.',
-    'stats': {}, 'maxHp': 60, 'tags': [], 'damage': {'min': 1, 'max': 2},
-    'lines': ['Turn back.', 'The cup is not for you.', 'Every one of them said they had the right colour.', 'Turn back.'],
-    'dodge': {'patterns': ['rain', 'aimed'], 'seconds': 6, 'speed': 1, 'damagePerHit': 1},
+    'id': 'warden', 'name': F1, 'description': '[Draft] Something in a long red robe and a smooth white mask. It has been standing in the ring for a very long time.',
+    'stats': {}, 'maxHp': 54, 'tags': [], 'damage': {'min': 1, 'max': 2},
+    'lines': ['Turn back.', 'The cup is not for you.', 'Every one of them said they had the right colour.'],
+    'attacks': [
+        {'text': 'The Warden lifts one hand. Thin red lines cut across the ring: where the spears will fly.', 'patterns': ['lances'], 'seconds': 6, 'speed': 1.15, 'damagePerHit': 1},
+        {'text': 'It drags its hand down. Red rain, and spears through it.', 'patterns': ['rain', 'lances'], 'seconds': 6, 'speed': 1, 'damagePerHit': 1},
+        {'text': 'Its robe sweeps the floor, and the floor sweeps back.', 'patterns': ['sweep', 'aimed'], 'seconds': 6, 'speed': 1.05, 'damagePerHit': 1},
+    ],
     'spareAt': 100,
     'acts': [
-        {'id': 'act-kneel', 'name': 'Kneel', 'mercy': 4, 'text': 'You kneel at the edge of the ring. The Warden stops, and tilts its mask at you.', 'stages': [1, 2]},
-        {'id': 'act-orb', 'name': 'Show the crimson orb', 'mercy': 10, 'text': 'You hold up the crimson orb. The smoke inside it churns toward the Warden, and the Warden steps back.',
+        {'id': 'act-kneel', 'name': 'Kneel', 'mercy': 6, 'text': 'You kneel at the edge of the ring. The Warden stops, and tilts its mask at you.', 'stages': [1, 2]},
+        {'id': 'act-orb', 'name': 'Show the crimson orb', 'mercy': 14, 'text': 'You hold up the crimson orb. The smoke inside it churns toward the Warden, and the Warden steps back.',
          'when': {'type': 'hasItem', 'target': 'anyInGroup', 'itemId': 'crimson-orb'}},
-        {'id': 'act-words', 'name': "Speak the stranger's words", 'mercy': 20, 'stages': [2, 3], 'when': on('spell-true'),
+        {'id': 'act-words', 'name': "Speak the stranger's words", 'mercy': 25, 'stages': [2, 3], 'when': on('spell-true'),
          'text': 'You say the words the stranger whispered. The Warden goes very still. "Who taught you that?"'},
-        {'id': 'act-lower', 'name': 'Lower your weapon', 'mercy': 20, 'stages': [3], 'text': 'You let your weapon drop. It clatters in the silence. The Warden is shaking.'},
+        {'id': 'act-lower', 'name': 'Lower your weapon', 'mercy': 25, 'stages': [3], 'text': 'You let your weapon drop. It clatters in the silence. The Warden is shaking.'},
     ],
     'stages': [
-        {'atHp': 40, 'name': 'The Warden, unmasked', 'text': '[Draft] The white mask cracks straight down the middle and falls away in two pieces. Underneath is a face you almost recognise. The red stones in the floor light up, one by one.',
-         'lines': ['You have his face.', 'Why do you all have his face?', 'Stay out of the light.'],
-         'dodge': {'patterns': ['sweep', 'ring', 'sides'], 'seconds': 7, 'speed': 1.1, 'damagePerHit': 1}},
-        {'atHp': 18, 'name': 'What the Warden kept', 'text': '[Draft] The robe tears open and the red light pours out of it, out of the Warden itself. It isn\'t angry anymore. It\'s afraid.',
+        {'atHp': 36, 'name': F2, 'text': '[Draft] The white mask cracks straight down the middle and falls away. Underneath is a face you almost recognise. The ring shrinks around you, and your heart turns blue and heavy: you can only jump now.',
+         'lines': ['You have his face.', 'Why do you all have his face?'],
+         'attacks': [
+             {'text': 'Your heart is heavy and blue. Bones slide along the floor: jump them. Some hang from above: stay down.', 'patterns': ['bones'], 'soul': 'blue', 'box': 70, 'seconds': 7, 'speed': 1, 'damagePerHit': 1},
+             {'text': 'Bones along the floor, and spears from the walls.', 'patterns': ['bones', 'lances'], 'soul': 'blue', 'box': 70, 'seconds': 7, 'speed': 1, 'damagePerHit': 2},
+         ]},
+        {'atHp': 18, 'name': F3, 'text': '[Draft] The robe tears open and the red light pours out of it, out of the Warden itself. It isn\'t angry anymore. It\'s afraid. Your heart is red again, and the ring starts to close.',
          'lines': ['Please.', 'I was told to keep it shut.', "If I let you through, what am I for?"], 'spareAt': 60,
-         'dodge': {'patterns': ['spiral', 'walls', 'bounce'], 'seconds': 8, 'speed': 1.15, 'damagePerHit': 2}},
+         'attacks': [
+             {'text': 'The walls of the ring close in. Blue light: stand still and let it pass. Orange light: keep moving.', 'patterns': ['colors'], 'box': 85, 'shrinkTo': 55, 'seconds': 7, 'speed': 1, 'damagePerHit': 2},
+             {'text': 'Blue and orange, and red rain between them.', 'patterns': ['colors', 'rain'], 'box': 80, 'shrinkTo': 50, 'seconds': 8, 'speed': 1, 'damagePerHit': 2},
+             {'text': 'It throws everything it has left.', 'patterns': ['spiral', 'bounce'], 'box': 70, 'shrinkTo': 50, 'seconds': 7, 'speed': 1.1, 'damagePerHit': 2},
+         ]},
     ],
 }
 adv['enemies'] = adv.get('enemies', []) + [warden_enemy]
@@ -490,8 +505,8 @@ adv['pools'] = adv.get('pools', []) + [{'id': 'warden', 'name': 'The Warden', 'e
      'combat': {
         'style': 'dodge', 'attack': 'timing',
         'intro': 'The Warden raises one long hand, and the air fills with red light.',
-        'victory': {'to': 'warden-hall', 'text': '[Draft] The Warden folds in on itself like an empty robe. The red light drains into the floor. The arch is open.', 'effects': warden_done},
-        'pacifist': {'to': 'warden-hall', 'text': '[Draft] The Warden sits down in the middle of the ring, very slowly, like something that has been standing for a hundred years. "Go on, then," it says. "I hope it\'s the right colour."', 'effects': warden_done + [set_('warden-spared')]},
+        'victory': {'to': 'pillar', 'text': '[Draft] The Warden folds in on itself like an empty robe. The red light drains into the floor. You walk through the arch.', 'effects': warden_done},
+        'pacifist': {'to': 'pillar', 'text': '[Draft] The Warden sits down in the middle of the ring, very slowly, like something that has been standing for a hundred years. "Go on, then," it says. "I hope it\'s the right colour." You walk through the arch.', 'effects': warden_done + [set_('warden-spared')]},
         'defeat': {'to': 'shrine', 'text': '[Draft] Red light, and then nothing. You wake beside the basin, and it is full again.', 'effects': [{'type': 'removeTag', 'target': 'game', 'tagId': 'shrine-used'}]},
      }},
 ]}]

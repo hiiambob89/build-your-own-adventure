@@ -39,6 +39,7 @@ export function MinigameGame({ mg, dm, hasDm, onStart, onResult }: { mg: Minigam
         <span className="grow">
           🎮 <b>{mg.prompt}</b>
           {waitsForDm && !dm ? <span className="member-sub"> · waiting for the DM to start it</span> : null}
+          {mg.game.kind === 'dodge' && mg.game.intro ? <span className="mg-prestart-intro">{mg.game.intro}</span> : null}
         </span>
         {(!waitsForDm || dm) && (
           <button className="btn primary" onClick={() => (waitsForDm || (mg.start === 'dm' && onStart) ? onStart?.() : setReady(true))}>
@@ -85,7 +86,7 @@ function MinigameRunning({ mg, dm, onResult }: { mg: MinigameProps; dm?: boolean
             {g.kind === 'dodge' ? ` · ${result.score} hit${result.score === 1 ? '' : 's'}` : g.kind === 'platform' && result.score ? ` · ${result.score} fall${result.score === 1 ? '' : 's'}` : ''}
           </div>
         ) : g.kind === 'dodge' ? (
-          <Dodge seed={mg.seed} seconds={g.seconds} speed={g.speed} patterns={g.patterns} allowedHits={g.allowedHits} onDone={done} />
+          <Dodge seed={mg.seed} seconds={g.seconds} speed={g.speed} patterns={g.patterns} allowedHits={g.allowedHits} soul={g.soul} box={g.box} shrinkTo={g.shrinkTo} intro={g.intro} onDone={done} />
         ) : g.kind === 'timing' ? (
           <Timing seed={mg.seed} speed={g.speed} zone={g.zone} tries={g.tries} needed={g.needed} onDone={done} />
         ) : g.kind === 'memory' ? (

@@ -19,7 +19,7 @@ import { rollChance } from './odds'
 import { effectiveStat, inventoryOf, isDead, removeTag, setTag } from './state'
 import { SYSTEM_TAGS } from '../schema'
 import { evaluate } from './conditions'
-import { stageNumber, stageOf } from './stages'
+import { attackFor, stageNumber, stageOf } from './stages'
 
 const DEFAULTS = { baseHitChance: 60, perStatPoint: 5, minChance: 5, maxChance: 95, unarmed: { min: 1, max: 2 }, enemy: { min: 1, max: 3 } }
 
@@ -381,11 +381,24 @@ export function enemyTurn(ctx: EngineContext, enemyId: string, frame: ExecFrame)
   if (style === 'dodge' && !ability) {
     // Undertale-style: the targeted hero's player dodges; damage per hit taken
     const t = targets[0]
-    const dg = stageOf(ctx, enemyId)?.dodge ?? def?.dodge ?? {}
+    const dg = attackFor(ctx, enemyId, s.combat.turn ?? 0)
+    s.combat.turn = (s.combat.turn ?? 0) + 1
+    if (dg.text) log(ctx, { kind: 'message', message: dg.text })
     const fx: Effect[] = [
       {
         type: 'minigame',
-        game: { kind: 'dodge', seconds: dg.seconds ?? 5, speed: dg.speed ?? 1, ...(dg.patterns?.length ? { patterns: dg.patterns } : {}), damagePerHit: dg.damagePerHit ?? 1, allowedHits: 0 },
+        game: {
+          kind: 'dodge',
+          seconds: dg.seconds ?? 5,
+          speed: dg.speed ?? 1,
+          ...(dg.patterns?.length ? { patterns: dg.patterns } : {}),
+          damagePerHit: dg.damagePerHit ?? 1,
+          allowedHits: 0,
+          ...(dg.soul && dg.soul !== 'red' ? { soul: dg.soul } : {}),
+          ...(dg.box ? { box: dg.box } : {}),
+          ...(dg.shrinkTo ? { shrinkTo: dg.shrinkTo } : {}),
+          ...(dg.text ? { intro: dg.text } : {}),
+        },
         player: { type: 'character', characterId: t },
         label: `${name(ctx, enemyId)} attacks ${name(ctx, t)}`,
         success: [],

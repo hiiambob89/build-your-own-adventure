@@ -168,14 +168,16 @@ export type WeightedEffects = { weight: number; modifiers?: Modifier[]; effects:
  *             damagePerFall hurts the player per fall
  */
 export type MinigameSpec =
-  | { kind: 'dodge'; seconds?: number; speed?: number; patterns?: DodgePattern[]; damagePerHit?: number; allowedHits?: number }
+  | { kind: 'dodge'; seconds?: number; speed?: number; patterns?: DodgePattern[]; damagePerHit?: number; allowedHits?: number; soul?: 'red' | 'blue'; box?: number; shrinkTo?: number; intro?: string }
   | { kind: 'timing'; speed?: number; zone?: number; tries?: number; needed?: number }
   | { kind: 'memory'; length?: number }
   | { kind: 'slide'; size?: number; seconds?: number }
   | { kind: 'lights'; size?: number; seconds?: number }
   | { kind: 'riddle'; question: string; answers: string[]; attempts?: number; hint?: string }
   | { kind: 'platform'; level?: string[]; lives?: number; seconds?: number; damagePerFall?: number }
-export const DODGE_PATTERNS = ['rain', 'sweep', 'sides', 'aimed', 'spiral', 'ring', 'walls', 'bounce'] as const
+export const DODGE_PATTERNS = ['rain', 'sweep', 'sides', 'aimed', 'spiral', 'ring', 'walls', 'bounce', 'lances', 'bones', 'colors'] as const
+/** red: move freely. blue: gravity — the heart falls to the floor of the box and jumps (Undertale's blue soul). */
+export const DODGE_SOULS = ['red', 'blue'] as const
 export type DodgePattern = (typeof DODGE_PATTERNS)[number]
 /** When a mini-game begins: right away; when the player taps Start (time to read first); or when the DM starts it. */
 export const MINIGAME_STARTS = ['now', 'ready', 'dm'] as const
@@ -400,6 +402,10 @@ export const MinigameSpecSchema: z.ZodType<MinigameSpec> = z.discriminatedUnion(
     patterns: z.array(z.enum(DODGE_PATTERNS)).optional(),
     damagePerHit: z.number().int().min(0).optional(),
     allowedHits: z.number().int().min(0).optional(),
+    soul: z.enum(DODGE_SOULS).optional(),
+    box: z.number().min(30).max(100).optional(), // box size (100 = full)
+    shrinkTo: z.number().min(30).max(100).optional(), // the box closes in to this size over the round
+    intro: z.string().optional(), // shown above the box (a boss's warning: "Blue: stand still.")
   }),
   z.object({ kind: z.literal('timing'), speed: pos, zone: z.number().min(2).max(90).optional(), tries: posInt, needed: posInt }),
   z.object({ kind: z.literal('memory'), length: z.number().int().min(2).max(20).optional() }),

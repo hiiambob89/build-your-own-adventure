@@ -9,7 +9,7 @@ import { buildView, playerLog } from '../player/viewModel'
 import { loadAdventure, type Adventure } from '../schema'
 import { Driver } from './testkit'
 import { getCombatView } from './combat'
-import { botDodge } from '../minigames/dodgeBot'
+import { averageHits, botDodge } from '../minigames/dodgeBot'
 import { validateAdventure } from './validate'
 
 const r = loadAdventure(raw)
@@ -90,7 +90,7 @@ function fightWarden(d: Driver, seed: number, play: Play = {}) {
     const p = d.state.pendingInput
     if (p?.kind === 'minigame' && p.game.kind === 'dodge') {
       const g = p.game
-      const hits = botDodge(g.patterns ?? ['rain'], g.seconds ?? 5, g.speed ?? 1, seed * 31 + i) + (rand() < 0.7 ? sloppy : 0)
+      const hits = botDodge({ patterns: g.patterns ?? ['rain'], seconds: g.seconds, speed: g.speed, soul: g.soul, box: g.box, shrinkTo: g.shrinkTo }, 0, 0, seed * 31 + i) + (rand() < 0.7 ? sloppy : 0)
       d.act({ type: 'minigameResult', resumeToken: p.resumeToken, success: hits === 0, score: hits })
       continue
     }
@@ -218,9 +218,8 @@ describe('The Crimson Labyrinth', () => {
     pick(d, 'Step into the ring')
     expect(d.state.combat).toBeDefined()
     fightWarden(d, 7, { mercy: true })
-    at(d, 'The hall before the pillar')
+    at(d, 'The red pillar')
     expect(on(d, 'warden-spared')).toBe(true)
-    ;(pick(d, 'Go through the arch'), at(d, 'The red pillar'))
     d.act({ type: 'takeChoice', choiceId: 'c-pillar-orb', itemId: 'crimson-orb' })
     at(d, 'Through the red pillar')
     expect(d.state.status).toBe('ended')
@@ -440,38 +439,50 @@ describe('The Crimson Labyrinth', () => {
       return d
     }
     const warden = (d: Driver) => Object.values(d.state.characters).find((c) => c.enemy?.enemyId === 'warden')
-    it("you can't reach the pillar until it's beaten or spared", () => {
+    it("there's no way to the pillar but through the Warden (not even a DM-only one); afterwards the slope leads straight there", () => {
       const d = atHall(1)
-      expect(d.views().filter((v) => !v.hiddenFromPlayers).map((v) => v.choice.label)).toEqual(['Step into the ring', 'Back up the slope'])
+      expect(d.views().map((v) => v.choice.label)).toEqual(['Step into the ring', 'Back up the slope'])
+      pick(d, 'Back up the slope')
+      expect(d.views().map((v) => v.choice.label)).not.toContain('Go through the arch')
+      pick(d, 'Follow the slope down')
+      at(d, 'The hall before the pillar')
+      d.state.gameTags.push({ tagId: 'warden-down' }) // (as if it were beaten)
+      pick(d, 'Back up the slope')
+      pick(d, 'Follow the slope down')
+      at(d, 'The red pillar')
     })
-    it('three forms, each with its own attacks and lines; the stage pop-ups name the new form', () => {
+    it('three forms, each with its own scripted attacks (warned in the log), a new heart and a new box', () => {
       const d = atHall(2)
       pick(d, 'Step into the ring')
       const forms: string[] = []
-      const patterns: string[][] = []
+      const rounds: { form: string; patterns: string; soul?: string; box?: number; shrinkTo?: number }[] = []
       for (let i = 0; i < 300 && d.state.combat; i++) {
         const w = warden(d)
         if (w && forms[forms.length - 1] !== w.name) forms.push(w.name)
         const p = d.state.pendingInput
         if (p?.kind === 'minigame' && p.game.kind === 'dodge') {
-          const key = (p.game.patterns ?? []).join('+')
-          if (patterns.map((x) => x.join('+')).at(-1) !== key) patterns.push(p.game.patterns ?? [])
+          rounds.push({ form: w!.name, patterns: (p.game.patterns ?? []).join('+'), soul: p.game.soul, box: p.game.box, shrinkTo: p.game.shrinkTo })
           d.act({ type: 'minigameResult', resumeToken: p.resumeToken, success: true, score: 0 })
           continue
         }
         const cv = getCombatView(adv, d.state)!
         const hero = cv.heroes.find((h) => !h.acted)!
-        d.act({ type: 'combatAct', actorId: hero.id, act: 'attack', targetIds: [cv.enemies[0].id], power: 0.8 })
+        // gentle strikes, so every form gets a few turns
+        d.act({ type: 'combatAct', actorId: hero.id, act: 'attack', targetIds: [cv.enemies[0].id], power: 0.25 })
       }
       expect(forms).toEqual(['The Warden', 'The Warden, unmasked', 'What the Warden kept'])
-      expect(patterns).toEqual([['rain', 'aimed'], ['sweep', 'ring', 'sides'], ['spiral', 'walls', 'bounce']])
+      const of = (f: string) => rounds.filter((x) => x.form === f)
+      expect(of('The Warden').map((x) => x.patterns).slice(0, 3)).toEqual(['lances', 'rain+lances', 'sweep+aimed'])
+      expect(of('The Warden').every((x) => !x.soul && !x.box)).toBe(true)
+      expect(of('The Warden, unmasked').map((x) => x.patterns).slice(0, 2)).toEqual(['bones', 'bones+lances'])
+      expect(of('The Warden, unmasked').every((x) => x.soul === 'blue' && x.box === 70)).toBe(true)
+      expect(of('What the Warden kept')[0]).toEqual({ form: 'What the Warden kept', patterns: 'colors', soul: undefined, box: 85, shrinkTo: 55 })
+      expect(d.state.log.some((l) => l.message.startsWith('Your heart is heavy and blue.'))).toBe(true)
+      expect(d.state.log.some((l) => l.message.startsWith('The walls of the ring close in.'))).toBe(true)
       const popups = d.state.log.filter((l) => l.detail?.popup).map((l) => l.detail!.popup)
       expect(popups).toEqual(expect.arrayContaining(['The Warden, unmasked', 'What the Warden kept']))
-      expect(d.state.log.some((l) => l.message === 'The Warden, unmasked: “You have his face.”')).toBe(true)
-      at(d, 'The hall before the pillar')
-      expect(on(d, 'warden-down') && !on(d, 'warden-spared')).toBe(true)
-      pick(d, 'Go through the arch')
       at(d, 'The red pillar')
+      expect(on(d, 'warden-down') && !on(d, 'warden-spared')).toBe(true)
     })
     it("ACTs follow the form: kneeling early, the stranger's words only if you know them, lowering your weapon only at the end", () => {
       const d = atHall(3)
@@ -482,6 +493,12 @@ describe('The Crimson Labyrinth', () => {
       expect(acts()).toEqual(['Kneel'])
       warden(d)!.enemy!.stage = 2 // (straight to the last form for this check)
       expect(acts()).toEqual(["Speak the stranger's words", 'Lower your weapon'])
+    })
+    it('every one of its attacks can be survived with the keyboard (dodging bot, human reaction time)', () => {
+      const w = adv.enemies.find((e) => e.id === 'warden')!
+      const all = [...(w.attacks ?? []), ...(w.stages ?? []).flatMap((st) => st.attacks ?? [])]
+      expect(all.length).toBe(8)
+      for (const a of all) expect(averageHits({ patterns: a.patterns!, seconds: a.seconds, speed: a.speed, soul: a.soul, box: a.box, shrinkTo: a.shrinkTo }, 0, 0, 10), a.text).toBeLessThan(1.5)
     })
     it('it is beatable by an ordinary player: most fights are won from a full-health party', () => {
       let won = 0

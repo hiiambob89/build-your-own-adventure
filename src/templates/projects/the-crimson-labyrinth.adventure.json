@@ -502,7 +502,7 @@
       "name": "The Warden",
       "description": "[Draft] Something in a long red robe and a smooth white mask. It has been standing in the ring for a very long time.",
       "stats": {},
-      "maxHp": 60,
+      "maxHp": 54,
       "tags": [],
       "damage": {
         "min": 1,
@@ -511,24 +511,45 @@
       "lines": [
         "Turn back.",
         "The cup is not for you.",
-        "Every one of them said they had the right colour.",
-        "Turn back."
+        "Every one of them said they had the right colour."
       ],
-      "dodge": {
-        "patterns": [
-          "rain",
-          "aimed"
-        ],
-        "seconds": 6,
-        "speed": 1,
-        "damagePerHit": 1
-      },
+      "attacks": [
+        {
+          "text": "The Warden lifts one hand. Thin red lines cut across the ring: where the spears will fly.",
+          "patterns": [
+            "lances"
+          ],
+          "seconds": 6,
+          "speed": 1.15,
+          "damagePerHit": 1
+        },
+        {
+          "text": "It drags its hand down. Red rain, and spears through it.",
+          "patterns": [
+            "rain",
+            "lances"
+          ],
+          "seconds": 6,
+          "speed": 1,
+          "damagePerHit": 1
+        },
+        {
+          "text": "Its robe sweeps the floor, and the floor sweeps back.",
+          "patterns": [
+            "sweep",
+            "aimed"
+          ],
+          "seconds": 6,
+          "speed": 1.05,
+          "damagePerHit": 1
+        }
+      ],
       "spareAt": 100,
       "acts": [
         {
           "id": "act-kneel",
           "name": "Kneel",
-          "mercy": 4,
+          "mercy": 6,
           "text": "You kneel at the edge of the ring. The Warden stops, and tilts its mask at you.",
           "stages": [
             1,
@@ -538,7 +559,7 @@
         {
           "id": "act-orb",
           "name": "Show the crimson orb",
-          "mercy": 10,
+          "mercy": 14,
           "text": "You hold up the crimson orb. The smoke inside it churns toward the Warden, and the Warden steps back.",
           "when": {
             "type": "hasItem",
@@ -549,7 +570,7 @@
         {
           "id": "act-words",
           "name": "Speak the stranger's words",
-          "mercy": 20,
+          "mercy": 25,
           "stages": [
             2,
             3
@@ -564,7 +585,7 @@
         {
           "id": "act-lower",
           "name": "Lower your weapon",
-          "mercy": 20,
+          "mercy": 25,
           "stages": [
             3
           ],
@@ -573,45 +594,86 @@
       ],
       "stages": [
         {
-          "atHp": 40,
+          "atHp": 36,
           "name": "The Warden, unmasked",
-          "text": "[Draft] The white mask cracks straight down the middle and falls away in two pieces. Underneath is a face you almost recognise. The red stones in the floor light up, one by one.",
+          "text": "[Draft] The white mask cracks straight down the middle and falls away. Underneath is a face you almost recognise. The ring shrinks around you, and your heart turns blue and heavy: you can only jump now.",
           "lines": [
             "You have his face.",
-            "Why do you all have his face?",
-            "Stay out of the light."
+            "Why do you all have his face?"
           ],
-          "dodge": {
-            "patterns": [
-              "sweep",
-              "ring",
-              "sides"
-            ],
-            "seconds": 7,
-            "speed": 1.1,
-            "damagePerHit": 1
-          }
+          "attacks": [
+            {
+              "text": "Your heart is heavy and blue. Bones slide along the floor: jump them. Some hang from above: stay down.",
+              "patterns": [
+                "bones"
+              ],
+              "soul": "blue",
+              "box": 70,
+              "seconds": 7,
+              "speed": 1,
+              "damagePerHit": 1
+            },
+            {
+              "text": "Bones along the floor, and spears from the walls.",
+              "patterns": [
+                "bones",
+                "lances"
+              ],
+              "soul": "blue",
+              "box": 70,
+              "seconds": 7,
+              "speed": 1,
+              "damagePerHit": 2
+            }
+          ]
         },
         {
           "atHp": 18,
           "name": "What the Warden kept",
-          "text": "[Draft] The robe tears open and the red light pours out of it, out of the Warden itself. It isn't angry anymore. It's afraid.",
+          "text": "[Draft] The robe tears open and the red light pours out of it, out of the Warden itself. It isn't angry anymore. It's afraid. Your heart is red again, and the ring starts to close.",
           "lines": [
             "Please.",
             "I was told to keep it shut.",
             "If I let you through, what am I for?"
           ],
           "spareAt": 60,
-          "dodge": {
-            "patterns": [
-              "spiral",
-              "walls",
-              "bounce"
-            ],
-            "seconds": 8,
-            "speed": 1.15,
-            "damagePerHit": 2
-          }
+          "attacks": [
+            {
+              "text": "The walls of the ring close in. Blue light: stand still and let it pass. Orange light: keep moving.",
+              "patterns": [
+                "colors"
+              ],
+              "box": 85,
+              "shrinkTo": 55,
+              "seconds": 7,
+              "speed": 1,
+              "damagePerHit": 2
+            },
+            {
+              "text": "Blue and orange, and red rain between them.",
+              "patterns": [
+                "colors",
+                "rain"
+              ],
+              "box": 80,
+              "shrinkTo": 50,
+              "seconds": 8,
+              "speed": 1,
+              "damagePerHit": 2
+            },
+            {
+              "text": "It throws everything it has left.",
+              "patterns": [
+                "spiral",
+                "bounce"
+              ],
+              "box": 70,
+              "shrinkTo": 50,
+              "seconds": 7,
+              "speed": 1.1,
+              "damagePerHit": 2
+            }
+          ]
         }
       ]
     }
@@ -4161,8 +4223,20 @@
           "id": "c-shrine-on",
           "label": "Follow the slope down",
           "resolution": {
-            "type": "goto",
-            "to": "warden-hall"
+            "type": "branch",
+            "routes": [
+              {
+                "when": {
+                  "type": "hasTag",
+                  "target": "game",
+                  "tagId": "warden-down"
+                },
+                "to": "pillar"
+              }
+            ],
+            "otherwise": {
+              "to": "warden-hall"
+            }
           }
         },
         {
@@ -4179,7 +4253,7 @@
       "id": "warden-hall",
       "type": "story",
       "title": "The hall before the pillar",
-      "text": "[Draft] A round hall with a ring of red stones set into the floor. Beyond it, through an arch, you can see the top of a red pillar.",
+      "text": "[Draft] A round hall with a ring of red stones set into the floor. Beyond it, through an arch, you can see the top of a red pillar. A figure in a long red robe and a white mask stands in the ring, between you and the arch. It has been waiting.",
       "position": {
         "x": 1300,
         "y": 4380
@@ -4192,27 +4266,6 @@
           "resolution": {
             "type": "goto",
             "to": "enc-warden"
-          },
-          "visibleIf": {
-            "type": "not",
-            "condition": {
-              "type": "hasTag",
-              "target": "game",
-              "tagId": "warden-down"
-            }
-          }
-        },
-        {
-          "id": "c-warden-arch",
-          "label": "Go through the arch",
-          "resolution": {
-            "type": "goto",
-            "to": "pillar"
-          },
-          "visibleIf": {
-            "type": "hasTag",
-            "target": "game",
-            "tagId": "warden-down"
           }
         },
         {
@@ -4283,7 +4336,7 @@
           "label": "Back the way you came",
           "resolution": {
             "type": "goto",
-            "to": "warden-hall"
+            "to": "shrine"
           }
         }
       ]
@@ -4552,8 +4605,8 @@
             "attack": "timing",
             "intro": "The Warden raises one long hand, and the air fills with red light.",
             "victory": {
-              "to": "warden-hall",
-              "text": "[Draft] The Warden folds in on itself like an empty robe. The red light drains into the floor. The arch is open.",
+              "to": "pillar",
+              "text": "[Draft] The Warden folds in on itself like an empty robe. The red light drains into the floor. You walk through the arch.",
               "effects": [
                 {
                   "type": "addTag",
@@ -4563,8 +4616,8 @@
               ]
             },
             "pacifist": {
-              "to": "warden-hall",
-              "text": "[Draft] The Warden sits down in the middle of the ring, very slowly, like something that has been standing for a hundred years. \"Go on, then,\" it says. \"I hope it's the right colour.\"",
+              "to": "pillar",
+              "text": "[Draft] The Warden sits down in the middle of the ring, very slowly, like something that has been standing for a hundred years. \"Go on, then,\" it says. \"I hope it's the right colour.\" You walk through the arch.",
               "effects": [
                 {
                   "type": "addTag",

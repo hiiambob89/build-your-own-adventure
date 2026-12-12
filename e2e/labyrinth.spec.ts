@@ -214,7 +214,7 @@ async function strikeAt(page: Page, at: number) {
   )
 }
 
-test('The Warden: strike bar, dodge rounds, the boss changes form, and the arch opens', async ({ page }) => {
+test('The Warden: strike bar, spears, blue soul, blue/orange bars; three forms; beating it opens the pillar room', async ({ page }) => {
   test.setTimeout(180_000)
   const errs: string[] = []
   page.on('pageerror', (e) => errs.push(e.message))
@@ -224,7 +224,8 @@ test('The Warden: strike bar, dodge rounds, the boss changes form, and the arch 
   await page.getByRole('button', { name: 'Go', exact: true }).click()
   await choose(page, 'Drink from the basin')
   await choose(page, 'Follow the slope down')
-  await expect(page.getByRole('button', { name: /Go through the arch/ })).toContainText('hidden from players')
+  // no way past it, not even a DM-only one
+  await expect(page.getByRole('button', { name: /through the arch/ })).toHaveCount(0)
   await choose(page, 'Step into the ring')
   const fight = page.getByLabel('Fight')
   await expect(fight).toBeVisible()
@@ -252,6 +253,8 @@ test('The Warden: strike bar, dodge rounds, the boss changes form, and the arch 
   const game = page.getByLabel('Mini-game', { exact: true })
   const card = page.locator('.inspect-card')
   let sawDodge = false
+  let sawBlue = false
+  let sawColours = false
   let sawForm = false
   for (let i = 0; i < 40 && !sawForm; i++) {
     if (await card.count()) {
@@ -265,7 +268,10 @@ test('The Warden: strike bar, dodge rounds, the boss changes form, and the arch 
     if (await upcoming.count()) {
       await upcoming.getByRole('button', { name: 'Start', exact: true }).click()
       await expect(game.locator('canvas')).toBeVisible()
-      if (!sawDodge) await page.screenshot({ path: 'test-results/warden-dodge.png' })
+      if (!sawDodge) {
+        await page.waitForTimeout(1500)
+        await page.screenshot({ path: 'test-results/warden-dodge.png' })
+      }
       sawDodge = true
       await game.getByRole('button', { name: 'Pass' }).click()
       continue
@@ -281,7 +287,7 @@ test('The Warden: strike bar, dodge rounds, the boss changes form, and the arch 
   await expect(fight).toContainText('The Warden, unmasked')
 
   // finish it: through the last form
-  for (let i = 0; i < 80 && (await fight.count()); i++) {
+  for (let i = 0; i < 160 && (await fight.count()); i++) {
     if (await card.count()) {
       await card.getByRole('button', { name: 'Back' }).click()
       continue
@@ -290,24 +296,41 @@ test('The Warden: strike bar, dodge rounds, the boss changes form, and the arch 
       await upcoming.getByRole('button', { name: 'Start', exact: true }).click()
       await expect(game.locator('canvas')).toBeVisible()
       sawDodge = true
+      if (!sawBlue && (await game.getByText('Gravity!', { exact: false }).count())) {
+        await expect(game.getByText('Bones slide along the floor', { exact: false })).toBeVisible()
+        // the blue soul: jump with Space, and the touch pad is there
+        sawBlue = true
+        await expect(game.getByRole('button', { name: 'Jump' })).toBeVisible()
+        await page.waitForTimeout(1200)
+        await page.keyboard.down('Space')
+        await page.waitForTimeout(150)
+        await page.screenshot({ path: 'test-results/warden-blue-soul.png' })
+        await page.keyboard.up('Space')
+      }
+      if (!sawColours && (await game.getByText('blue: stand still').count())) {
+        sawColours = true
+        await page.waitForTimeout(3500)
+        await page.screenshot({ path: 'test-results/warden-colours.png' })
+      }
       await game.getByRole('button', { name: 'Pass' }).click()
       continue
     }
     const attack = fight.locator('fieldset:not([disabled])').getByRole('button', { name: /Attack/ }).first()
     if (await attack.isEnabled().catch(() => false)) {
       await attack.click()
-      await strikeAt(page, 49)
+      // softer strikes in the later forms, so each one gets its attacks in
+      await strikeAt(page, 22)
       await expect(page.getByRole('group', { name: 'Strike' })).toHaveCount(0)
     } else await page.waitForTimeout(150)
   }
   await expect(fight).toHaveCount(0)
   expect(sawDodge).toBe(true) // (strong strikes can change its form before its first attack, so this is checked over the whole fight)
+  expect(sawBlue).toBe(true)
+  expect(sawColours).toBe(true)
   for (let i = 0; i < 4 && (await card.count()); i++) await card.getByRole('button', { name: 'Back' }).click()
-  await expect(page.getByRole('heading', { name: 'The hall before the pillar' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Go through the arch/ })).not.toContainText('hidden')
-  // it talked on its turns (first form or second, depending on how fast it fell)
+  // it talked on its turns, and warned before each attack
   await expect(page.getByText(/The Warden(, unmasked)?: “(Turn back\.|You have his face\.)”/).first()).toBeVisible()
-  await choose(page, 'Go through the arch')
+  await expect(page.getByText(/Your heart is heavy and blue\./).first()).toBeVisible()
   await expect(page.getByRole('heading', { name: 'The red pillar' })).toBeVisible()
   expect(errs).toEqual([])
 })

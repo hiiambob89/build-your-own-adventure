@@ -509,3 +509,12 @@
 @keyframes grade-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes bar-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { .attackbar.crit, .attackbar-grade, .attackbar.struck .attackbar-needle { animation: none; } }
+
+/* dodge: blue soul + colour key */
+.mg-dodge.soul-blue .mg-canvas { box-shadow: 0 0 0 2px #2fa8ff55; }
+.dodge-pad { margin-top: 6px; }
+.mg-colour-key { display: flex; gap: 12px; justify-content: center; font-weight: 700; font-size: 0.95rem; }
+.mg-colour-key .ck.blue { color: #1d86d6; }
+.mg-colour-key .ck.orange { color: #e07800; }
+.mg-intro { margin: 0 0 6px; font-style: italic; max-width: 320px; }
+.mg-prestart-intro { display: block; font-style: italic; margin-top: 2px; }

@@ -33,6 +33,11 @@ export function defaultSpec(kind: MinigameSpec['kind']): MinigameSpec {
   }
 }
 
+export const PATTERN_LABELS: Partial<Record<DodgePattern, string>> = {
+  lances: 'spears (warned)',
+  bones: 'bones (jump; blue soul)',
+  colors: 'blue/orange bars',
+}
 export function PatternPicker({ value, onChange }: { value: DodgePattern[] | undefined; onChange: (v: DodgePattern[] | undefined) => void }) {
   const on = new Set(value ?? [])
   return (
@@ -48,7 +53,7 @@ export function PatternPicker({ value, onChange }: { value: DodgePattern[] | und
               onChange(next.length ? [...next] : undefined)
             }}
           />
-          {p}
+          {PATTERN_LABELS[p] ?? p}
         </label>
       ))}
       {!on.size && <span className="hint">(random)</span>}
@@ -70,6 +75,19 @@ export function MinigameSpecEditor({ value: g, onChange, fixedKind }: { value: M
           <div className="inline">
             <Num label="Damage per hit" min={0} value={g.damagePerHit} onChange={(damagePerHit) => set({ damagePerHit })} />
             <Num label="Hits allowed (still success)" min={0} value={g.allowedHits} onChange={(allowedHits) => set({ allowedHits })} />
+          </div>
+          <div className="inline">
+            <Sel
+              label="Heart"
+              value={g.soul ?? 'red'}
+              options={[
+                { value: 'red', label: 'red (moves freely)' },
+                { value: 'blue', label: 'blue (gravity, jumps)' },
+              ]}
+              onChange={(soul) => set({ soul: soul === 'blue' ? 'blue' : undefined })}
+            />
+            <Num label="Box size" min={30} max={100} value={g.box ?? 100} onChange={(n) => set({ box: !n || n >= 100 ? undefined : n })} />
+            <Num label="Closes in to" min={30} max={100} value={g.shrinkTo} onChange={(n) => set({ shrinkTo: n || undefined })} />
           </div>
           <PatternPicker value={g.patterns} onChange={(patterns) => set({ patterns })} />
         </>

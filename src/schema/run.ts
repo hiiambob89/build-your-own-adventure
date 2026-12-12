@@ -46,6 +46,7 @@ export const CombatState = z.object({
   fled: z.array(Id).optional(), // enemies that escaped (tagged when the fight ends)
   mercy: z.record(z.string(), z.number()).optional(), // enemy id -> mercy (ACT)
   said: z.number().int().optional(), // how many enemy lines have been said (to cycle through them)
+  turn: z.number().int().optional(), // enemy turns in the current boss stage (to step through its attack sequence)
   spared: z.array(Id).optional(), // enemies spared (leave the fight peacefully)
 })
 export type CombatState = z.infer<typeof CombatState>
