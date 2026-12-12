@@ -491,3 +491,21 @@
 .adv-row small.load-fixed {
   color: var(--warn, #9a6a00);
 }
+
+/* FIGHT bar (timing attacks) */
+.attackbar-wrap { display: flex; flex-direction: column; gap: 0.5rem; align-items: stretch; }
+.attackbar { position: relative; height: 64px; width: 100%; border: 2px solid var(--fg, #eee); border-radius: 8px; background: #0b0b10; overflow: hidden; cursor: crosshair; padding: 0; touch-action: manipulation; }
+.attackbar-zone { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); }
+.attackbar-zone.graze { width: 92%; background: linear-gradient(90deg, #2a1d10, #5a3a14 50%, #2a1d10); }
+.attackbar-zone.good { width: 40%; background: linear-gradient(90deg, #5a4214, #b8862a 50%, #5a4214); }
+.attackbar-zone.crit { width: 7%; background: #f4e7b0; box-shadow: 0 0 12px #f4e7b0; }
+.attackbar-needle { position: absolute; top: -2px; bottom: -2px; width: 6px; margin-left: -3px; background: #fff; box-shadow: 0 0 8px #fff; border-radius: 2px; left: 0; }
+.attackbar.struck .attackbar-needle { animation: strike-flash 0.15s 3 alternate; }
+.attackbar-grade { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.6rem; font-weight: 800; letter-spacing: 0.06em; text-shadow: 0 0 3px #000, 0 0 8px #000, 0 2px 0 #000; color: #fff; animation: grade-pop 0.35s ease-out; }
+.attackbar.crit .attackbar-grade { color: #ffe066; font-size: 2rem; }
+.attackbar.miss .attackbar-grade { color: #aaa; }
+.attackbar.crit { animation: bar-shake 0.3s; }
+@keyframes strike-flash { from { background: #fff; } to { background: #ff4d4d; } }
+@keyframes grade-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes bar-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .attackbar.crit, .attackbar-grade, .attackbar.struck .attackbar-needle { animation: none; } }

@@ -19,6 +19,7 @@ import { rollChance } from './odds'
 import { effectiveStat, inventoryOf, isDead, removeTag, setTag } from './state'
 import { SYSTEM_TAGS } from '../schema'
 import { evaluate } from './conditions'
+import { stageNumber, stageOf } from './stages'
 
 const DEFAULTS = { baseHitChance: 60, perStatPoint: 5, minChance: 5, maxChance: 95, unarmed: { min: 1, max: 2 }, enemy: { min: 1, max: 3 } }
 
@@ -48,7 +49,10 @@ const enemyDef = (ctx: EngineContext, id: string) => {
   const c = ctx.state.characters[id]
   return c?.enemy ? ctx.idx.enemies.get(c.enemy.enemyId) : undefined
 }
-export const spareAt = (ctx: EngineContext, id: string) => enemyDef(ctx, id)?.spareAt ?? 100
+export const spareAt = (ctx: EngineContext, id: string) => stageOf(ctx, id)?.spareAt ?? enemyDef(ctx, id)?.spareAt ?? 100
+/** ACT options available now: their `when`, and the stage they belong to. */
+const actsNow = (ctx: EngineContext, id: string, scope: { bindings: Record<string, string[]> }) =>
+  (enemyDef(ctx, id)?.acts ?? []).filter((x) => (!x.stages?.length || x.stages.includes(stageNumber(ctx, id))) && evaluate(ctx, x.when, scope))
 export const mercyOf = (ctx: EngineContext, id: string) => ctx.state.combat?.mercy?.[id] ?? 0
 export const livingHeroes = (ctx: EngineContext) => {
   const cb = ctx.state.combat
@@ -131,7 +135,7 @@ export function basicAttack(ctx: EngineContext, id: string): { damage: Amount; s
   const set = combatSettings(ctx)
   if (c?.enemy) {
     const def = ctx.idx.enemies.get(c.enemy.enemyId)
-    return { damage: def?.damage ?? set.enemyDamage, stat: def?.attackStat ?? set.attackStat }
+    return { damage: stageOf(ctx, id)?.damage ?? def?.damage ?? set.enemyDamage, stat: def?.attackStat ?? set.attackStat }
   }
   let best: { damage: Amount; stat?: string; with?: string } | undefined
   let bestAvg = -1
@@ -193,6 +197,26 @@ function actionFrames(ctx: EngineContext, userId: string, targets: string[], abi
   return frames
 }
 
+/**
+ * A timing strike (the FIGHT bar): power 0..1 is how close to the centre it landed.
+ * Under 0.08: a miss. Otherwise weapon damage × (0.5 + 1.5 × power); 0.93+ is a critical (×2 on top).
+ */
+export function strikeDamage(rolled: number, power: number): { damage: number; grade: 'miss' | 'graze' | 'hit' | 'critical' } {
+  if (power < 0.08) return { damage: 0, grade: 'miss' }
+  const crit = power >= 0.93
+  const damage = Math.max(1, Math.round(rolled * (0.5 + 1.5 * power) * (crit ? 2 : 1)))
+  return { damage, grade: crit ? 'critical' : power >= 0.6 ? 'hit' : 'graze' }
+}
+function strikeFrames(ctx: EngineContext, userId: string, targetId: string, power: number): ExecFrame[] {
+  const atk = basicAttack(ctx, userId)
+  const rolled = evalAmount(ctx, atk.damage, { bindings: {}, selfId: userId }, targetId)
+  const { damage, grade } = strikeDamage(rolled, power)
+  const words = { miss: 'misses', graze: 'grazes', hit: 'hits', critical: 'lands a critical hit on' }[grade]
+  log(ctx, { kind: 'effect', message: `${name(ctx, userId)} ${words} ${name(ctx, targetId)}${atk.with ? ` (${atk.with})` : ''}${grade === 'critical' ? '!' : '.'}`, detail: { outcome: grade === 'miss' ? 'failure' : 'success' } })
+  if (!damage) return []
+  return [{ effects: [damageFx(ctx, targetId, damage, userId)], index: 0, bindings: { target: [targetId] }, context: { reactionDepth: 0, selfId: userId, sourceIds: [userId], label: `Combat: ${name(ctx, userId)}` } }]
+}
+
 function resolveTargets(ctx: EngineContext, userId: string, who: AbilityDef['target'], picked: string[] | undefined): string[] {
   const heroSide = !isEnemy(ctx, userId)
   const foes = heroSide ? livingEnemies(ctx) : livingHeroes(ctx)
@@ -215,7 +239,7 @@ function resolveTargets(ctx: EngineContext, userId: string, who: AbilityDef['tar
 // Hero actions
 // ---------------------------------------------------------------------------
 
-export type CombatActInput = { actorId: string; act: 'attack' | 'ability' | 'defend' | 'flee' | 'item' | 'act' | 'spare'; abilityId?: string; itemId?: string; actId?: string; targetIds?: string[] }
+export type CombatActInput = { actorId: string; act: 'attack' | 'ability' | 'defend' | 'flee' | 'item' | 'act' | 'spare'; abilityId?: string; itemId?: string; actId?: string; targetIds?: string[]; power?: number }
 
 /** Validate and queue a hero's action. Returns an error message, or undefined when queued. useItem is injected to avoid a cycle. */
 export function combatAct(ctx: EngineContext, a: CombatActInput, useItem: (charId: string, itemId: string) => void): string | undefined {
@@ -230,7 +254,8 @@ export function combatAct(ctx: EngineContext, a: CombatActInput, useItem: (charI
     case 'attack': {
       const t = resolveTargets(ctx, a.actorId, 'enemy', a.targetIds)
       if (!t.length) return 'Pick an enemy to attack.'
-      queue(ctx, actionFrames(ctx, a.actorId, t))
+      const timing = combatSpecOf(ctx, cb.entryId)?.spec.attack === 'timing' && a.power !== undefined
+      queue(ctx, timing ? strikeFrames(ctx, a.actorId, t[0], a.power!) : actionFrames(ctx, a.actorId, t))
       break
     }
     case 'ability': {
@@ -269,7 +294,7 @@ export function combatAct(ctx: EngineContext, a: CombatActInput, useItem: (charI
       if (!t) return 'Pick who to ACT on.'
       const option = enemyDef(ctx, t)?.acts?.find((x) => x.id === a.actId)
       if (!option) return 'That enemy has no such ACT.'
-      if (!evaluate(ctx, option.when, { bindings: { self: [a.actorId], target: [t] } })) return `${who} can't do that yet.`
+      if (!actsNow(ctx, t, { bindings: { self: [a.actorId], target: [t] } }).includes(option)) return `${who} can't do that yet.`
       const mercy = { ...(cb.mercy ?? {}) }
       const wasReady = (mercy[t] ?? 0) >= spareAt(ctx, t)
       mercy[t] = Math.max(0, (mercy[t] ?? 0) + option.mercy)
@@ -346,10 +371,17 @@ export function enemyTurn(ctx: EngineContext, enemyId: string, frame: ExecFrame)
     s.combat.uses[`${enemyId}:${ability.id}`] = (s.combat.uses[`${enemyId}:${ability.id}`] ?? 0) + 1
   } else targets = [pickOne(heroes)]
   const style = combatSpecOf(ctx, s.combat.entryId)?.spec.style
+  // what it says this turn (a line per turn, in order, from its current stage)
+  const lines = stageOf(ctx, enemyId)?.lines ?? def?.lines
+  if (lines?.length) {
+    const said = (s.combat.said ?? 0) % lines.length
+    s.combat.said = (s.combat.said ?? 0) + 1
+    log(ctx, { kind: 'message', message: `${name(ctx, enemyId)}: “${lines[said]}”` })
+  }
   if (style === 'dodge' && !ability) {
     // Undertale-style: the targeted hero's player dodges; damage per hit taken
     const t = targets[0]
-    const dg = def?.dodge ?? {}
+    const dg = stageOf(ctx, enemyId)?.dodge ?? def?.dodge ?? {}
     const fx: Effect[] = [
       {
         type: 'minigame',
@@ -503,6 +535,8 @@ export interface CombatView {
   enemies: EnemyCombatView[]
   canFlee: boolean
   style: 'classic' | 'dodge'
+  /** timing: attacks are a strike bar (send `power`) */
+  attackStyle: 'roll' | 'timing'
 }
 
 export function getCombatView(adventure: Adventure, state: RunState): CombatView | undefined {
@@ -544,7 +578,7 @@ export function getCombatView(adventure: Adventure, state: RunState): CombatView
       mercy: mercyOf(ctx, id),
       spareAt: spareAt(ctx, id),
       spared: !!cb.spared?.includes(id),
-      acts: (enemyDef(ctx, id)?.acts ?? []).filter((x) => evaluate(ctx, x.when, { bindings: { target: [id] } })).map((x) => ({ id: x.id, name: x.name })),
+      acts: actsNow(ctx, id, { bindings: { target: [id] } }).map((x) => ({ id: x.id, name: x.name })),
     }))
-  return { round: cb.round, phase: cb.phase, heroes, enemies, canFlee: !!spec?.flee, style: spec?.style ?? 'classic' }
+  return { round: cb.round, phase: cb.phase, heroes, enemies, canFlee: !!spec?.flee, style: spec?.style ?? 'classic', attackStyle: spec?.attack ?? 'roll' }
 }

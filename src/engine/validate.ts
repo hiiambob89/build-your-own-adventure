@@ -15,6 +15,7 @@ export type ProblemCode =
   | 'heavyImages'
   | 'combatNoHealth'
   | 'combatNoEnemies'
+  | 'bossStages'
   | 'multipleStarts'
   | 'unreachable'
   | 'cannotFinish'
@@ -252,6 +253,13 @@ export function validateAdventure(adv: Adventure): Problem[] {
   adv.stats.forEach((s) => idCheck('stat', s.id))
   ;(adv.abilities ?? []).forEach((a) => idCheck('ability', a.id))
   adv.enemies.forEach((e) => idCheck('enemy', e.id))
+  for (const e of adv.enemies) {
+    let above = e.maxHp ?? adv.settings.defaultMaxHp ?? 10
+    for (const [i, st] of (e.stages ?? []).entries()) {
+      if (st.atHp >= above) push({ severity: 'warning', code: 'bossStages', message: `${e.name}: stage ${i + 2} starts at ${st.atHp} HP, which isn't below ${i === 0 ? 'its max HP' : `stage ${i + 1}`} (${above}), so it never plays the way you'd expect. Stages go in order of falling HP.` })
+      above = st.atHp
+    }
+  }
   ;(adv.calcs ?? []).forEach((c) => idCheck('calculation', c.id))
 
   // ---- inline images (data URLs) make storage and share links heavy

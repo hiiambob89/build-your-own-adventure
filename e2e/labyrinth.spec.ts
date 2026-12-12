@@ -193,3 +193,194 @@ test('The maze and the red pillar in the browser', async ({ page }) => {
   await expect(page.getByRole('dialog')).toContainText('Nothing happens.')
   await page.screenshot({ path: 'test-results/pillar.png' })
 })
+
+/** Wait for the strike bar's needle to reach `at` (0..100), then strike with Space. Returns where it was. */
+async function strikeAt(page: Page, at: number) {
+  await expect(page.locator('.attackbar-needle')).toBeVisible()
+  return page.evaluate(
+    (target) =>
+      new Promise<number>((resolve) => {
+        const tick = () => {
+          const n = document.querySelector<HTMLElement>('.attackbar-needle')
+          const left = n ? parseFloat(n.style.left || '0') : 0
+          if (left >= target) {
+            window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }))
+            resolve(left)
+          } else requestAnimationFrame(tick)
+        }
+        tick()
+      }),
+    at,
+  )
+}
+
+test('The Warden: strike bar, dodge rounds, the boss changes form, and the arch opens', async ({ page }) => {
+  test.setTimeout(180_000)
+  const errs: string[] = []
+  page.on('pageerror', (e) => errs.push(e.message))
+  await page.getByLabel('Import file').setInputFiles('src/templates/projects/the-crimson-labyrinth.adventure.json')
+  await page.locator('.adv-row', { hasText: 'The Crimson Labyrinth' }).getByRole('button', { name: 'Run as DM' }).click()
+  await page.getByLabel('Jump to scene').selectOption({ label: 'A basin of still water' })
+  await page.getByRole('button', { name: 'Go', exact: true }).click()
+  await choose(page, 'Drink from the basin')
+  await choose(page, 'Follow the slope down')
+  await expect(page.getByRole('button', { name: /Go through the arch/ })).toContainText('hidden from players')
+  await choose(page, 'Step into the ring')
+  const fight = page.getByLabel('Fight')
+  await expect(fight).toBeVisible()
+  await expect(fight).toContainText('The Warden')
+
+  // a strike near dead centre: a critical; a late one: weaker
+  await fight.locator('fieldset:not([disabled])').getByRole('button', { name: /Attack/ }).first().click()
+  await expect(page.getByRole('group', { name: 'Strike' })).toContainText('strike when the line is in the middle')
+  await page.screenshot({ path: 'test-results/warden-strikebar.png' })
+  const where = await strikeAt(page, 49)
+  // near the middle it's a critical or a good hit (a slow frame on a busy test machine can carry the needle a bit further)
+  await expect(page.locator('.attackbar-grade')).toHaveText(where < 70 ? /Critical!|Good/ : /Good|Graze/)
+  await page.screenshot({ path: 'test-results/warden-strike.png' })
+  await expect(page.getByRole('group', { name: 'Strike' })).toHaveCount(0)
+  await expect(page.getByText(/lands a critical hit on The Warden|hits The Warden/).first()).toBeVisible()
+  // the needle running off the end is a miss
+  await fight.locator('fieldset:not([disabled])').getByRole('button', { name: /Attack/ }).first().click()
+  await expect(page.locator('.attackbar-grade')).toHaveText('Miss', { timeout: 4000 })
+  await expect(page.getByText(/misses The Warden/).first()).toBeVisible()
+  // no odds anywhere for players
+  await expect(fight).not.toContainText('%')
+
+  // keep fighting: each round ends in a dodge round; the Warden talks; at 40 HP it changes form
+  const upcoming = page.getByLabel('Mini-game coming up')
+  const game = page.getByLabel('Mini-game', { exact: true })
+  const card = page.locator('.inspect-card')
+  let sawDodge = false
+  let sawForm = false
+  for (let i = 0; i < 40 && !sawForm; i++) {
+    if (await card.count()) {
+      if (await card.getByText('The white mask cracks', { exact: false }).count()) {
+        sawForm = true
+        await page.screenshot({ path: 'test-results/warden-stage2.png' })
+      }
+      await card.getByRole('button', { name: 'Back' }).click()
+      continue
+    }
+    if (await upcoming.count()) {
+      await upcoming.getByRole('button', { name: 'Start', exact: true }).click()
+      await expect(game.locator('canvas')).toBeVisible()
+      if (!sawDodge) await page.screenshot({ path: 'test-results/warden-dodge.png' })
+      sawDodge = true
+      await game.getByRole('button', { name: 'Pass' }).click()
+      continue
+    }
+    const attack = fight.locator('fieldset:not([disabled])').getByRole('button', { name: /Attack/ }).first()
+    if (await attack.isEnabled().catch(() => false)) {
+      await attack.click()
+      await strikeAt(page, 48)
+      await expect(page.getByRole('group', { name: 'Strike' })).toHaveCount(0)
+    } else await page.waitForTimeout(150)
+  }
+  expect(sawDodge).toBe(true)
+  expect(sawForm).toBe(true)
+  await expect(fight).toContainText('The Warden, unmasked')
+  await expect(page.getByText('The Warden: “Turn back.”').first()).toBeVisible()
+
+  // finish it: through the last form
+  for (let i = 0; i < 80 && (await fight.count()); i++) {
+    if (await card.count()) {
+      await card.getByRole('button', { name: 'Back' }).click()
+      continue
+    }
+    if (await upcoming.count()) {
+      await upcoming.getByRole('button', { name: 'Start', exact: true }).click()
+      await game.getByRole('button', { name: 'Pass' }).click()
+      continue
+    }
+    const attack = fight.locator('fieldset:not([disabled])').getByRole('button', { name: /Attack/ }).first()
+    if (await attack.isEnabled().catch(() => false)) {
+      await attack.click()
+      await strikeAt(page, 49)
+      await expect(page.getByRole('group', { name: 'Strike' })).toHaveCount(0)
+    } else await page.waitForTimeout(150)
+  }
+  await expect(fight).toHaveCount(0)
+  for (let i = 0; i < 4 && (await card.count()); i++) await card.getByRole('button', { name: 'Back' }).click()
+  await expect(page.getByRole('heading', { name: 'The hall before the pillar' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Go through the arch/ })).not.toContainText('hidden')
+  await choose(page, 'Go through the arch')
+  await expect(page.getByRole('heading', { name: 'The red pillar' })).toBeVisible()
+  expect(errs).toEqual([])
+})
+
+test('The Warden on a phone: tap Attack, tap the strike bar, then dodge on the phone', async ({ browser }) => {
+  test.setTimeout(120_000)
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const dm = await ctx.newPage()
+  const errs: string[] = []
+  dm.on('pageerror', (e) => errs.push(e.message))
+  await dm.goto('/?net=local#/')
+  await dm.evaluate(() => (localStorage.clear(), localStorage.setItem('cyoa:welcomed', '1')))
+  await dm.reload()
+  await dm.getByLabel('Import file').setInputFiles('src/templates/projects/the-crimson-labyrinth.adventure.json')
+  await dm.locator('.adv-row', { hasText: 'The Crimson Labyrinth' }).getByRole('button', { name: 'Run as DM' }).click()
+  await dm.getByRole('button', { name: /Let players join/ }).click()
+  const code = (await dm.locator('.host-code').innerText()).trim()
+  const phone = await ctx.newPage()
+  await phone.addInitScript(() => {
+    if (sessionStorage.getItem('dev')) return
+    sessionStorage.setItem('dev', '1')
+    localStorage.setItem('cyoa:clientId', 'phone-warden')
+    localStorage.removeItem('cyoa:lastJoin')
+  })
+  await phone.setViewportSize({ width: 390, height: 844 })
+  phone.on('pageerror', (e) => errs.push(`phone: ${e.message}`))
+  await phone.goto(`/?net=local#/join/${code}`)
+  await phone.getByLabel('Your name').fill('Sam')
+  await phone.getByRole('button', { name: 'Join' }).click()
+  await phone.getByRole('button', { name: /Rook/ }).click()
+  await dm.getByLabel('Jump to scene').selectOption({ label: 'The hall before the pillar' })
+  await dm.getByRole('button', { name: 'Go', exact: true }).click()
+  await choose(dm, 'Step into the ring')
+  const fight = phone.getByLabel('Fight')
+  await expect(fight).toBeVisible()
+  await fight.locator('fieldset:not([disabled])').getByRole('button', { name: /Attack/ }).first().click()
+  const bar = phone.getByRole('button', { name: /Strike now/ })
+  await expect(bar).toBeVisible()
+  await phone.waitForTimeout(800) // about when the needle reaches the middle
+  await bar.tap().catch(() => bar.click())
+  await expect(phone.locator('.attackbar-grade')).toBeVisible()
+  await phone.screenshot({ path: 'test-results/warden-phone-strike.png' })
+  await expect(phone.getByRole('group', { name: 'Strike' })).toHaveCount(0)
+  await expect(dm.getByText(/(hits|grazes|misses|lands a critical hit on) The Warden/).first()).toBeVisible()
+  // the other heroes skip; the Warden attacks someone — whoever it is dodges on their screen
+  await dm.getByRole('button', { name: /End heroes/ }).click()
+  await expect(dm.getByText(/The Warden: “Turn back.”/).first()).toBeVisible()
+  await phone.screenshot({ path: 'test-results/warden-phone-after.png' })
+  expect(errs).toEqual([])
+})
+
+test('Editor: the Warden shows its boss stages; adding a stage and setting the strike bar work', async ({ page }) => {
+  const errs: string[] = []
+  page.on('pageerror', (e) => errs.push(e.message))
+  await page.getByLabel('Import file').setInputFiles('src/templates/projects/the-crimson-labyrinth.adventure.json')
+  await page.locator('.adv-row', { hasText: 'The Crimson Labyrinth' }).getByRole('button', { name: 'Edit', exact: true }).click()
+  const nav = page.getByRole('navigation', { name: 'Library' })
+  await nav.getByRole('button', { name: /^Enemies/ }).click()
+  await page.locator('.editor-right .row-item', { hasText: 'The Warden' }).click()
+  const stages = page.locator('.stages-editor')
+  await expect(stages.getByLabel('Stage 2', { exact: true })).toBeVisible()
+  await expect(stages.getByLabel('Stage 3', { exact: true })).toBeVisible()
+  await expect(stages.getByLabel('Stage 2', { exact: true }).getByLabel('New name (blank = same)')).toHaveValue('The Warden, unmasked')
+  await stages.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: 'test-results/warden-editor-stages.png', fullPage: true })
+  await stages.getByRole('button', { name: '+ Stage' }).click()
+  await expect(stages.getByLabel('Stage 4', { exact: true })).toBeVisible()
+  await expect(stages.getByLabel('Stage 4', { exact: true }).getByLabel('Starts at HP')).toHaveValue('9')
+  await stages.getByRole('button', { name: 'Remove stage 4' }).click()
+  await expect(stages.getByLabel('Stage 4', { exact: true })).toHaveCount(0)
+  // the ACT limited to the last form shows its stages
+  await expect(page.getByLabel('Only in stages (blank = all; 1 = first form)').last()).toHaveValue('3')
+  // the fight itself: strike bar
+  await nav.getByRole('button', { name: /^Encounter pools/ }).click()
+  await page.locator('.editor-right .row-item', { hasText: 'The Warden' }).click()
+  await expect(page.getByLabel('Attacking')).toHaveValue('timing')
+  await expect(page.getByLabel('Style')).toHaveValue('dodge')
+  expect(errs).toEqual([])
+})

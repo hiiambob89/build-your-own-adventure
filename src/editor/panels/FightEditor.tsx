@@ -85,6 +85,15 @@ export function FightEditor({ adventure, value, onChange }: { adventure: Adventu
           Each enemy attack becomes a short bullet-dodge mini-game for the hero it targets. Damage is per hit (halved when defending). Tune each enemy under its Undertale-style section.
         </p>
       )}
+      <SelectField
+        label="Attacking"
+        value={spec.attack ?? 'roll'}
+        options={[
+          { value: 'roll', label: 'Roll to hit (stats vs defense)' },
+          { value: 'timing', label: 'Strike bar — press at the right moment; dead centre is a critical' },
+        ]}
+        onChange={(attack) => set({ attack: attack === 'timing' ? 'timing' : undefined })}
+      />
       <CheckField label="Ambush (enemies act first)" value={spec.enemiesFirst} onChange={(enemiesFirst) => set({ enemiesFirst: enemiesFirst || undefined })} />
       <OutcomeEditor adventure={adventure} title="🏆 Victory" value={spec.victory} onChange={(victory) => set({ victory })} />
       <CheckField

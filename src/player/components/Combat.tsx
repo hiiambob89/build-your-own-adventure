@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { CombatantView, CombatView, HeroCombatView } from '../../engine'
 import type { Action } from '../../schema'
 import { fxClass, useHpFx, type HpFx } from './useHpFx'
+import { AttackBar } from './AttackBar'
 
 type Pending = { heroId: string; act: 'attack' | 'ability' | 'spare'; abilityId?: string; side: 'enemy' | 'ally'; label: string }
 
@@ -47,6 +48,7 @@ function Tags({ c }: { c: CombatantView }) {
 
 export function CombatPanel({ combat, dm, showOdds, disabled, dispatch }: { combat: CombatView; dm: boolean; showOdds: boolean; disabled: boolean; dispatch: (a: Action) => void }) {
   const [pending, setPending] = useState<Pending>()
+  const [strike, setStrike] = useState<{ heroId: string; targetId: string; label: string }>()
   const fx = useHpFx([...combat.enemies, ...combat.heroes])
   const livingEnemies = combat.enemies.filter((e) => !e.dead && !e.spared)
   const actable = livingEnemies.filter((e) => e.acts.length)
@@ -97,7 +99,17 @@ export function CombatPanel({ combat, dm, showOdds, disabled, dispatch }: { comb
         })}
       </div>
 
-      {pending && waitingHero ? (
+      {strike ? (
+        <AttackBar
+          key={`${strike.heroId}-${strike.targetId}-${combat.round}`}
+          label={strike.label}
+          onCancel={() => setStrike(undefined)}
+          onStrike={(power) => {
+            setStrike(undefined)
+            act({ actorId: strike.heroId, act: 'attack', targetIds: [strike.targetId], power })
+          }}
+        />
+      ) : pending && waitingHero ? (
         <div className="combat-pick" role="group" aria-label="Pick a target">
           <span>
             {pending.label}: pick {pending.side === 'enemy' ? 'an enemy' : 'an ally'}
@@ -107,7 +119,11 @@ export function CombatPanel({ combat, dm, showOdds, disabled, dispatch }: { comb
               key={t.id}
               className={`btn small primary${pending.act === 'spare' && 'mercy' in t && t.mercy >= t.spareAt ? ' spare-ready' : ''}`}
               disabled={disabled}
-              onClick={() => act({ actorId: pending.heroId, act: pending.act, abilityId: pending.abilityId, targetIds: [t.id] })}
+              onClick={() =>
+                pending.act === 'attack' && combat.attackStyle === 'timing'
+                  ? (setPending(undefined), setStrike({ heroId: pending.heroId, targetId: t.id, label: `${pending.label} ${t.name}` }))
+                  : act({ actorId: pending.heroId, act: pending.act, abilityId: pending.abilityId, targetIds: [t.id] })
+              }
             >
               {t.name}
               {odds(waitingHero, t.id)}
@@ -140,7 +156,12 @@ export function CombatPanel({ combat, dm, showOdds, disabled, dispatch }: { comb
                 <button
                   className="btn small"
                   disabled={disabled || !livingEnemies.length}
-                  onClick={() => setPending({ heroId: h.id, act: 'attack', side: 'enemy', label: `${h.name} attacks${h.attack.with ? ` (${h.attack.with})` : ''}` })}
+                  onClick={() => {
+                    const label = `${h.name} attacks${h.attack.with ? ` (${h.attack.with})` : ''}`
+                    // timing fights with one foe: straight to the strike bar
+                    if (combat.attackStyle === 'timing' && livingEnemies.length === 1) setStrike({ heroId: h.id, targetId: livingEnemies[0].id, label })
+                    else setPending({ heroId: h.id, act: 'attack', side: 'enemy', label })
+                  }}
                 >
                   ⚔ Attack
                 </button>

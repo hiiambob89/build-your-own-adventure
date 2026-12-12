@@ -13,6 +13,7 @@
  *   'pushed' → executeEffect already advanced the index and pushed child frames
  *   'pause'  → waiting for human input; index not advanced (the same effect re-runs with frame.answer)
  */
+import { clampToNextStage, maybeAdvanceStage } from './stages'
 import { endRound, enemyTurn } from './combat'
 import { BUILTIN_CATEGORIES, SYSTEM_TAGS, type Effect, type ExecFrame, type MinigameSpec } from '../schema'
 import { evalAmount } from './amounts'
@@ -205,9 +206,12 @@ export function applyRaw(ctx: EngineContext, e0: CharacterEffect, id: string, am
     case 'damage': {
       if (!health || !c.hp) return log(ctx, { kind: 'effect', message: `${name} would take damage, but health is off.` })
       const before = c.hp.current
-      const d = -changeHp(ctx, id, -(amount ?? 0))
+      // a boss with stages: HP stops at the next stage's threshold (no skipping a stage)
+      const wanted = c.enemy ? clampToNextStage(ctx, id, before - (amount ?? 0)) : before - (amount ?? 0)
+      const d = -changeHp(ctx, id, wanted - before)
       log(ctx, { kind: 'effect', message: `${name} takes ${d} damage (${before} → ${c.hp.current}).` })
       if (c.hp.current <= 0 && ctx.idx.adventure.settings.deathAtZeroHealth && !isDead(ctx, id)) markDead(ctx, id)
+      if (c.enemy) maybeAdvanceStage(ctx, id)
       return
     }
     case 'heal': {

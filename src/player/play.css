@@ -1646,3 +1646,14 @@ fieldset.combat-actions.inactive {
 }
 
 .leads-to { display: block; font-size: 0.78em; opacity: 0.7; font-style: italic; margin-top: 1px; }
+
+/* boss names change mid-fight ("The Warden, unmasked"): give a lone enemy room, wrap long names, keep clear of the damage pop */
+.combat-enemies:has(> .combatant:only-child) {
+  grid-template-columns: minmax(180px, 380px);
+}
+.combatant.enemy .member-head {
+  padding-right: 26px;
+}
+.combatant.enemy .member-head strong {
+  overflow-wrap: anywhere;
+}

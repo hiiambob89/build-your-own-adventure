@@ -175,7 +175,7 @@ export type MinigameSpec =
   | { kind: 'lights'; size?: number; seconds?: number }
   | { kind: 'riddle'; question: string; answers: string[]; attempts?: number; hint?: string }
   | { kind: 'platform'; level?: string[]; lives?: number; seconds?: number; damagePerFall?: number }
-export const DODGE_PATTERNS = ['rain', 'sweep', 'sides', 'aimed', 'spiral'] as const
+export const DODGE_PATTERNS = ['rain', 'sweep', 'sides', 'aimed', 'spiral', 'ring', 'walls', 'bounce'] as const
 export type DodgePattern = (typeof DODGE_PATTERNS)[number]
 /** When a mini-game begins: right away; when the player taps Start (time to read first); or when the DM starts it. */
 export const MINIGAME_STARTS = ['now', 'ready', 'dm'] as const

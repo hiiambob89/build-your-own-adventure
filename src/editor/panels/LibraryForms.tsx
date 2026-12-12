@@ -3,7 +3,7 @@
  * including the visual reaction editor. Every form produces schema-valid values by construction.
  */
 import { ImageButton } from '../ImageButton'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { z } from 'zod'
 import {
   ReactionSchema,
@@ -631,6 +631,17 @@ function MercyEditor({ adventure, value, onChange }: Props<EnemyDef>) {
             </button>
           </div>
           <Txt label="It says" wide value={a.text} placeholder="e.g. The slime wobbles happily." onChange={(text) => setAct(i, { text: text || undefined })} />
+          {!!value.stages?.length && (
+            <Txt
+              label="Only in stages (blank = all; 1 = first form)"
+              value={a.stages?.join(', ')}
+              placeholder="e.g. 2, 3"
+              onChange={(t) => {
+                const nums = t.split(/[^0-9]+/).filter(Boolean).map(Number).filter((n) => n >= 1)
+                setAct(i, { stages: nums.length ? nums : undefined })
+              }}
+            />
+          )}
           <EffectsField
             title="Also (target = this enemy, self = the hero)"
             value={a.effects}
@@ -651,13 +662,93 @@ function MercyEditor({ adventure, value, onChange }: Props<EnemyDef>) {
       </button>
       <Num label="Spare when mercy reaches" value={value.spareAt ?? 100} min={0} onChange={(n) => onChange({ ...value, spareAt: n === 100 ? undefined : n })} />
       <div className="hint">In dodge-style fights, each attack from this enemy is a dodge round:</div>
-      <div className="inline">
-        <Num label="Seconds" value={dodge.seconds ?? 5} min={1} onChange={(n) => setDodge({ seconds: n === 5 ? undefined : n })} />
-        <Num label="Speed" value={dodge.speed ?? 1} min={0.3} step={0.1} onChange={(n) => setDodge({ speed: n === 1 ? undefined : n })} />
-        <Num label="Damage per hit" value={dodge.damagePerHit ?? 1} min={0} onChange={(n) => setDodge({ damagePerHit: n === 1 ? undefined : n })} />
-      </div>
-      <PatternPicker value={dodge.patterns} onChange={(patterns) => setDodge({ patterns })} />
+      <DodgeFields value={dodge} onChange={setDodge} />
+      <LinesField label="What it says on its turns (one line per turn, in order)" value={value.lines} onChange={(lines) => onChange({ ...value, lines })} />
+      <StagesEditor value={value} onChange={onChange} />
     </details>
+  )
+}
+
+type Dodge = NonNullable<EnemyDef['dodge']>
+function DodgeFields({ value, onChange }: { value: Dodge; onChange: (patch: Partial<Dodge>) => void }) {
+  return (
+    <>
+      <div className="inline">
+        <Num label="Seconds" value={value.seconds ?? 5} min={1} onChange={(n) => onChange({ seconds: n === 5 ? undefined : n })} />
+        <Num label="Speed" value={value.speed ?? 1} min={0.3} step={0.1} onChange={(n) => onChange({ speed: n === 1 ? undefined : n })} />
+        <Num label="Damage per hit" value={value.damagePerHit ?? 1} min={0} onChange={(n) => onChange({ damagePerHit: n === 1 ? undefined : n })} />
+      </div>
+      <PatternPicker value={value.patterns} onChange={(patterns) => onChange({ patterns })} />
+    </>
+  )
+}
+
+function LinesField({ label, value, onChange }: { label: string; value: string[] | undefined; onChange: (v: string[] | undefined) => void }) {
+  // keep blank lines while typing; drop them when saving
+  const [draft, setDraft] = useState((value ?? []).join('\n'))
+  return (
+    <label className="field wide">
+      <span>{label}</span>
+      <textarea
+        rows={3}
+        value={draft}
+        onChange={(e) => {
+          setDraft(e.target.value)
+          const lines = e.target.value.split('\n').map((l) => l.trim()).filter(Boolean)
+          onChange(lines.length ? lines : undefined)
+        }}
+      />
+    </label>
+  )
+}
+
+/** A boss with several forms: each stage starts when its HP falls to a threshold (a hit can't skip one). */
+function StagesEditor({ value, onChange }: Pick<Props<EnemyDef>, 'value' | 'onChange'>) {
+  const stages = value.stages ?? []
+  const set = (next: NonNullable<EnemyDef['stages']>) => onChange({ ...value, stages: next.length ? next : undefined })
+  const setStage = (i: number, patch: Partial<(typeof stages)[number]>) => set(stages.map((st, k) => (k === i ? { ...st, ...patch } : st)))
+  return (
+    <div className="stages-editor">
+      <H>Boss stages</H>
+      <p className="hint">
+        When its HP falls to a stage’s threshold it changes form: a pop-up shows the text, and it can take a new name, new attacks and new lines. A hit never skips a stage. ACTs can be limited to
+        stages above.
+      </p>
+      {stages.map((st, i) => (
+        <div key={i} className="branch" aria-label={`Stage ${i + 2}`}>
+          <div className="inline">
+            <strong>Stage {i + 2}</strong>
+            <Num label="Starts at HP" value={st.atHp} min={1} onChange={(n) => setStage(i, { atHp: Math.max(1, n || 1) })} />
+            <Num label="Heal to (blank = no)" value={st.healTo} min={1} onChange={(n) => setStage(i, { healTo: n || undefined })} />
+            <button className="btn small ghost danger" aria-label={`Remove stage ${i + 2}`} onClick={() => set(stages.filter((_, k) => k !== i))}>
+              ✕
+            </button>
+          </div>
+          <Txt label="New name (blank = same)" value={st.name} onChange={(name) => setStage(i, { name: name || undefined })} />
+          <Area label="When it changes (pop-up)" value={st.text} onChange={(text) => setStage(i, { text: text || undefined })} />
+          <LinesField label="What it says in this stage" value={st.lines} onChange={(lines) => setStage(i, { lines })} />
+          <Num label="Spare when mercy reaches (blank = same)" value={st.spareAt} min={0} onChange={(n) => setStage(i, { spareAt: n === undefined ? undefined : n })} />
+          <div className="hint">Its attacks in this stage (dodge fights):</div>
+          <DodgeFields
+            value={st.dodge ?? {}}
+            onChange={(patch) => {
+              const next = Object.fromEntries(Object.entries({ ...st.dodge, ...patch }).filter(([, v]) => v !== undefined))
+              setStage(i, { dodge: Object.keys(next).length ? next : undefined })
+            }}
+          />
+        </div>
+      ))}
+      <button
+        className="btn small"
+        onClick={() => {
+          const max = value.maxHp ?? 10
+          const last = stages[stages.length - 1]?.atHp ?? max
+          set([...stages, { atHp: Math.max(1, Math.round(last / 2)) }])
+        }}
+      >
+        + Stage
+      </button>
+    </div>
   )
 }
 const slug = (s: string) =>

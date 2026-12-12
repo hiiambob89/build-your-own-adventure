@@ -212,6 +212,7 @@ export function mergeGroups(ctx: EngineContext): void {
     if (into) {
       into.characterIds = sortByParty(ctx, [...into.characterIds, ...g.characterIds])
       if (s.activeGroupId === g.id) s.activeGroupId = into.id
+      if (s.combat?.groupId === g.id) s.combat.groupId = into.id // the fight goes on with the merged party
       log(ctx, { kind: 'system', message: 'The party is reunited.' })
     } else keep.push(g)
   }

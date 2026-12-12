@@ -14,6 +14,7 @@ export interface Bullet {
   vx: number
   vy: number
   r: number
+  bounce?: number // walls it can still bounce off (bounce pattern)
 }
 export interface DodgeState {
   t: number
@@ -21,7 +22,7 @@ export interface DodgeState {
   angle: number // spiral emitter
   bullets: Bullet[]
 }
-export const DODGE_INTERVAL: Record<DodgePattern, number> = { rain: 0.22, sweep: 1.25, sides: 0.95, aimed: 0.55, spiral: 0.11 }
+export const DODGE_INTERVAL: Record<DodgePattern, number> = { rain: 0.22, sweep: 1.25, sides: 0.95, aimed: 0.55, spiral: 0.11, ring: 1.7, walls: 2.1, bounce: 1.3 }
 
 /** Which pattern plays at time t (one pattern, or rotate every 2.5 s through the list for longer rounds). */
 export function patternAt(patterns: DodgePattern[], t: number, seconds: number): DodgePattern {
@@ -61,6 +62,37 @@ export function spawn(p: DodgePattern, rng: Rng, speed: number, heart: { x: numb
       st.angle += 0.47
       return [{ x: 50, y: 50, vx: Math.cos(st.angle) * v * 0.7, vy: Math.sin(st.angle) * v * 0.7, r: 1.9 }]
     }
+    case 'ring': {
+      // an expanding ring from a random point near the middle, with one gap to slip through
+      const cx = 30 + rng.float() * 40
+      const cy = 25 + rng.float() * 40
+      const n = 26
+      const gapAt = rng.int(0, n - 1)
+      const out: Bullet[] = []
+      for (let k = 0; k < n; k++) {
+        const d = (k - gapAt + n) % n
+        if (d < 4) continue // the gap: 4 bullets missing
+        const a = (k / n) * Math.PI * 2
+        out.push({ x: cx, y: cy, vx: Math.cos(a) * v * 0.6, vy: Math.sin(a) * v * 0.6, r: 2 })
+      }
+      return out
+    }
+    case 'walls': {
+      // two walls slide in from the sides; each has a gap at a different height
+      const out: Bullet[] = []
+      const g1 = 8 + rng.float() * 62
+      const g2 = 8 + rng.float() * 62
+      for (let y = 2; y < 100; y += 5) {
+        if (y < g1 || y > g1 + 24) out.push({ x: -3, y, vx: v * 0.55, vy: 0, r: 2.1 })
+        if (y < g2 || y > g2 + 24) out.push({ x: 103, y, vx: -v * 0.55, vy: 0, r: 2.1 })
+      }
+      return out
+    }
+    case 'bounce': {
+      // a slow, heavy orb that ricochets off the walls a few times
+      const a = (0.2 + rng.float() * 0.6) * Math.PI
+      return [{ x: 5 + rng.float() * 90, y: 4, vx: Math.cos(a) * v * 0.7, vy: Math.sin(a) * v * 0.7, r: 3.4, bounce: 3 }]
+    }
   }
 }
 
@@ -76,6 +108,10 @@ export function stepDodge(st: DodgeState, dt: number, patterns: DodgePattern[], 
   for (const b of st.bullets) {
     b.x += b.vx * dt
     b.y += b.vy * dt
+    if (b.bounce) {
+      if ((b.x < b.r && b.vx < 0) || (b.x > 100 - b.r && b.vx > 0)) ((b.vx = -b.vx), b.bounce--)
+      else if ((b.y < b.r && b.vy < 0) || (b.y > 100 - b.r && b.vy > 0)) ((b.vy = -b.vy), b.bounce--)
+    }
     if (Math.hypot(b.x - heart.x, b.y - heart.y) < b.r + heart.r) hit = true
   }
   st.bullets = st.bullets.filter((b) => b.x > -8 && b.x < 108 && b.y > -8 && b.y < 108)

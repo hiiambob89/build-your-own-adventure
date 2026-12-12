@@ -154,6 +154,36 @@
       "description": "The merchant's spell: opens the courtyard door and the whistling hole."
     },
     {
+      "id": "shrine-used",
+      "name": "Basin used",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "description": "The basin before the Warden has been drunk from (it refills if the Warden beats you)."
+    },
+    {
+      "id": "warden-down",
+      "name": "Warden beaten",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "description": "The Warden is beaten or spared; the arch to the pillar is open."
+    },
+    {
+      "id": "warden-spared",
+      "name": "Warden spared",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "description": "The party spared the Warden."
+    },
+    {
       "id": "spell-true",
       "name": "The stranger's words",
       "kind": "plain",
@@ -463,6 +493,124 @@
           },
           "do": {
             "type": "block"
+          }
+        }
+      ]
+    },
+    {
+      "id": "warden",
+      "name": "The Warden",
+      "description": "[Draft] Something in a long red robe and a smooth white mask. It has been standing in the ring for a very long time.",
+      "stats": {},
+      "maxHp": 60,
+      "tags": [],
+      "damage": {
+        "min": 1,
+        "max": 2
+      },
+      "lines": [
+        "Turn back.",
+        "The cup is not for you.",
+        "Every one of them said they had the right colour.",
+        "Turn back."
+      ],
+      "dodge": {
+        "patterns": [
+          "rain",
+          "aimed"
+        ],
+        "seconds": 6,
+        "speed": 1,
+        "damagePerHit": 1
+      },
+      "spareAt": 100,
+      "acts": [
+        {
+          "id": "act-kneel",
+          "name": "Kneel",
+          "mercy": 4,
+          "text": "You kneel at the edge of the ring. The Warden stops, and tilts its mask at you.",
+          "stages": [
+            1,
+            2
+          ]
+        },
+        {
+          "id": "act-orb",
+          "name": "Show the crimson orb",
+          "mercy": 10,
+          "text": "You hold up the crimson orb. The smoke inside it churns toward the Warden, and the Warden steps back.",
+          "when": {
+            "type": "hasItem",
+            "target": "anyInGroup",
+            "itemId": "crimson-orb"
+          }
+        },
+        {
+          "id": "act-words",
+          "name": "Speak the stranger's words",
+          "mercy": 20,
+          "stages": [
+            2,
+            3
+          ],
+          "when": {
+            "type": "hasTag",
+            "target": "game",
+            "tagId": "spell-true"
+          },
+          "text": "You say the words the stranger whispered. The Warden goes very still. \"Who taught you that?\""
+        },
+        {
+          "id": "act-lower",
+          "name": "Lower your weapon",
+          "mercy": 20,
+          "stages": [
+            3
+          ],
+          "text": "You let your weapon drop. It clatters in the silence. The Warden is shaking."
+        }
+      ],
+      "stages": [
+        {
+          "atHp": 40,
+          "name": "The Warden, unmasked",
+          "text": "[Draft] The white mask cracks straight down the middle and falls away in two pieces. Underneath is a face you almost recognise. The red stones in the floor light up, one by one.",
+          "lines": [
+            "You have his face.",
+            "Why do you all have his face?",
+            "Stay out of the light."
+          ],
+          "dodge": {
+            "patterns": [
+              "sweep",
+              "ring",
+              "sides"
+            ],
+            "seconds": 7,
+            "speed": 1.1,
+            "damagePerHit": 1
+          }
+        },
+        {
+          "atHp": 18,
+          "name": "What the Warden kept",
+          "text": "[Draft] The robe tears open and the red light pours out of it, out of the Warden itself. It isn't angry anymore. It's afraid.",
+          "lines": [
+            "Please.",
+            "I was told to keep it shut.",
+            "If I let you through, what am I for?"
+          ],
+          "spareAt": 60,
+          "dodge": {
+            "patterns": [
+              "spiral",
+              "walls",
+              "bounce"
+            ],
+            "seconds": 8,
+            "speed": 1.15,
+            "damagePerHit": 2
           }
         }
       ]
@@ -3918,7 +4066,7 @@
           "label": "Go east",
           "resolution": {
             "type": "goto",
-            "to": "pillar"
+            "to": "shrine"
           }
         },
         {
@@ -3948,6 +4096,134 @@
         }
       ],
       "hideTitle": true
+    },
+    {
+      "id": "shrine",
+      "type": "story",
+      "title": "A basin of still water",
+      "text": "[Draft] The corridor widens. A stone basin stands against the wall, full to the brim with water so still it looks like glass. Past it, the passage slopes down toward a faint red light.",
+      "position": {
+        "x": 1300,
+        "y": 4140
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-shrine-drink",
+          "label": "Drink from the basin",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "The water is cold and tastes of nothing at all. Your cuts close. Your breathing slows. **Everyone is healed.**"
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "game",
+              "tagId": "shrine-used"
+            }
+          },
+          "effects": [
+            {
+              "type": "heal",
+              "target": {
+                "type": "select",
+                "pick": "all",
+                "from": "party"
+              },
+              "amount": 99
+            },
+            {
+              "type": "addTag",
+              "target": "game",
+              "tagId": "shrine-used"
+            }
+          ]
+        },
+        {
+          "id": "c-shrine-dry",
+          "label": "Look into the basin",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "The basin is dry. A thin line of salt marks where the water was."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "hasTag",
+            "target": "game",
+            "tagId": "shrine-used"
+          }
+        },
+        {
+          "id": "c-shrine-on",
+          "label": "Follow the slope down",
+          "resolution": {
+            "type": "goto",
+            "to": "warden-hall"
+          }
+        },
+        {
+          "id": "c-shrine-back",
+          "label": "Back into the corridors",
+          "resolution": {
+            "type": "goto",
+            "to": "m33"
+          }
+        }
+      ]
+    },
+    {
+      "id": "warden-hall",
+      "type": "story",
+      "title": "The hall before the pillar",
+      "text": "[Draft] A round hall with a ring of red stones set into the floor. Beyond it, through an arch, you can see the top of a red pillar.",
+      "position": {
+        "x": 1300,
+        "y": 4380
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-warden-step",
+          "label": "Step into the ring",
+          "resolution": {
+            "type": "goto",
+            "to": "enc-warden"
+          },
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "game",
+              "tagId": "warden-down"
+            }
+          }
+        },
+        {
+          "id": "c-warden-arch",
+          "label": "Go through the arch",
+          "resolution": {
+            "type": "goto",
+            "to": "pillar"
+          },
+          "visibleIf": {
+            "type": "hasTag",
+            "target": "game",
+            "tagId": "warden-down"
+          }
+        },
+        {
+          "id": "c-warden-back",
+          "label": "Back up the slope",
+          "resolution": {
+            "type": "goto",
+            "to": "shrine"
+          }
+        }
+      ]
     },
     {
       "id": "pillar",
@@ -4004,10 +4280,10 @@
         },
         {
           "id": "c-pillar-back",
-          "label": "Back into the corridors",
+          "label": "Back the way you came",
           "resolution": {
             "type": "goto",
-            "to": "m33"
+            "to": "warden-hall"
           }
         }
       ]
@@ -4239,6 +4515,79 @@
                   }
                 ]
               }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "warden",
+      "name": "The Warden",
+      "entries": [
+        {
+          "id": "warden-fight",
+          "name": "The Warden",
+          "weight": 0,
+          "resolution": "combat",
+          "node": {
+            "id": "enc-warden",
+            "type": "encounter",
+            "title": "The Warden",
+            "text": "[Draft] The red stones flare. The Warden lifts its head.",
+            "position": {
+              "x": 1600,
+              "y": 4380
+            },
+            "tags": [],
+            "choices": []
+          },
+          "enemies": [
+            {
+              "enemyId": "warden",
+              "count": 1
+            }
+          ],
+          "combat": {
+            "style": "dodge",
+            "attack": "timing",
+            "intro": "The Warden raises one long hand, and the air fills with red light.",
+            "victory": {
+              "to": "warden-hall",
+              "text": "[Draft] The Warden folds in on itself like an empty robe. The red light drains into the floor. The arch is open.",
+              "effects": [
+                {
+                  "type": "addTag",
+                  "target": "game",
+                  "tagId": "warden-down"
+                }
+              ]
+            },
+            "pacifist": {
+              "to": "warden-hall",
+              "text": "[Draft] The Warden sits down in the middle of the ring, very slowly, like something that has been standing for a hundred years. \"Go on, then,\" it says. \"I hope it's the right colour.\"",
+              "effects": [
+                {
+                  "type": "addTag",
+                  "target": "game",
+                  "tagId": "warden-down"
+                },
+                {
+                  "type": "addTag",
+                  "target": "game",
+                  "tagId": "warden-spared"
+                }
+              ]
+            },
+            "defeat": {
+              "to": "shrine",
+              "text": "[Draft] Red light, and then nothing. You wake beside the basin, and it is full again.",
+              "effects": [
+                {
+                  "type": "removeTag",
+                  "target": "game",
+                  "tagId": "shrine-used"
+                }
+              ]
             }
           }
         }

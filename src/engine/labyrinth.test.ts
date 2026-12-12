@@ -8,6 +8,8 @@ import { parseLevel, solveLevel } from '../minigames/platform'
 import { buildView, playerLog } from '../player/viewModel'
 import { loadAdventure, type Adventure } from '../schema'
 import { Driver } from './testkit'
+import { getCombatView } from './combat'
+import { botDodge } from '../minigames/dodgeBot'
 import { validateAdventure } from './validate'
 
 const r = loadAdventure(raw)
@@ -69,10 +71,38 @@ function throughMaze(d: Driver) {
     ['Corridors D3', 'Go south'],
     ['Corridors D4', 'Go east'],
   ]
-  for (let i = 0; i < 60 && title(d) !== 'The red pillar' && d.state.status === 'playing'; i++) {
+  for (let i = 0; i < 60 && title(d) !== 'A basin of still water' && d.state.status === 'playing'; i++) {
     const step = route.find(([room]) => room === title(d))
     if (!step) throw new Error(`lost in the maze at ${title(d)}`)
     pick(d, step[1])
+  }
+}
+/**
+ * The Warden fight, played like a person would: strikes land anywhere from a graze to a good hit (rarely dead centre),
+ * and each dodge round takes the dodging bot's hits plus `sloppy` extra (a human misjudging). `mercy`: ACT and SPARE instead.
+ */
+type Play = { mercy?: boolean; sloppy?: number; lo?: number; hi?: number }
+function fightWarden(d: Driver, seed: number, play: Play = {}) {
+  let r = seed * 2654435761
+  const rand = () => ((r = (r * 1103515245 + 12345) >>> 0), r / 2 ** 32)
+  const { lo = 0.3, hi = 0.95, sloppy = 1 } = play
+  for (let i = 0; i < 400 && d.state.combat; i++) {
+    const p = d.state.pendingInput
+    if (p?.kind === 'minigame' && p.game.kind === 'dodge') {
+      const g = p.game
+      const hits = botDodge(g.patterns ?? ['rain'], g.seconds ?? 5, g.speed ?? 1, seed * 31 + i) + (rand() < 0.7 ? sloppy : 0)
+      d.act({ type: 'minigameResult', resumeToken: p.resumeToken, success: hits === 0, score: hits })
+      continue
+    }
+    const cv = getCombatView(adv, d.state)!
+    const hero = cv.heroes.find((h) => !h.dead && !h.acted)
+    const foe = cv.enemies.find((e) => !e.dead && !e.spared)
+    if (!hero || !foe || cv.phase !== 'heroes') throw new Error(`stuck in the fight: ${JSON.stringify(d.state.pendingInput ?? cv.phase)}`)
+    if (play.mercy) {
+      if (foe.mercy >= foe.spareAt) d.act({ type: 'combatAct', actorId: hero.id, act: 'spare', targetIds: [foe.id] })
+      else if (foe.acts.length) d.act({ type: 'combatAct', actorId: hero.id, act: 'act', actId: foe.acts[foe.acts.length - 1].id, targetIds: [foe.id] })
+      else d.act({ type: 'combatAct', actorId: hero.id, act: 'attack', targetIds: [foe.id], power: lo + rand() * (hi - lo) })
+    } else d.act({ type: 'combatAct', actorId: hero.id, act: 'attack', targetIds: [foe.id], power: lo + rand() * (hi - lo) })
   }
 }
 const attackOnce = (d: Driver, actor: string) => {
@@ -182,7 +212,15 @@ describe('The Crimson Labyrinth', () => {
     for (const l of ['Go into the wooden structure', 'Climb the ladder', 'Go up', 'Push the heavy door']) walk(d, l)
     at(d, 'Beyond the structure')
     throughMaze(d)
-    at(d, 'The red pillar')
+    at(d, 'A basin of still water')
+    pick(d, 'Drink from the basin')
+    ;(pick(d, 'Follow the slope down'), at(d, 'The hall before the pillar'))
+    pick(d, 'Step into the ring')
+    expect(d.state.combat).toBeDefined()
+    fightWarden(d, 7, { mercy: true })
+    at(d, 'The hall before the pillar')
+    expect(on(d, 'warden-spared')).toBe(true)
+    ;(pick(d, 'Go through the arch'), at(d, 'The red pillar'))
     d.act({ type: 'takeChoice', choiceId: 'c-pillar-orb', itemId: 'crimson-orb' })
     at(d, 'Through the red pillar')
     expect(d.state.status).toBe('ended')
@@ -393,6 +431,98 @@ describe('The Crimson Labyrinth', () => {
     d.act({ type: 'useItem', characterId: 'pc-1', itemId: 'flask' } as never)
     expect(d.char('pc-1').hp!.current).toBe(7)
     expect(has(d, 'flask')).toBe(false)
+  })
+
+  describe('the Warden (boss before the pillar)', () => {
+    const atHall = (seed: number) => {
+      const d = new Driver(adv, seed, 'dm')
+      d.act({ type: 'dmJump', groupId: d.state.groups[0].id, nodeId: 'warden-hall', runOnEnter: false }, 'dm')
+      return d
+    }
+    const warden = (d: Driver) => Object.values(d.state.characters).find((c) => c.enemy?.enemyId === 'warden')
+    it("you can't reach the pillar until it's beaten or spared", () => {
+      const d = atHall(1)
+      expect(d.views().filter((v) => !v.hiddenFromPlayers).map((v) => v.choice.label)).toEqual(['Step into the ring', 'Back up the slope'])
+    })
+    it('three forms, each with its own attacks and lines; the stage pop-ups name the new form', () => {
+      const d = atHall(2)
+      pick(d, 'Step into the ring')
+      const forms: string[] = []
+      const patterns: string[][] = []
+      for (let i = 0; i < 300 && d.state.combat; i++) {
+        const w = warden(d)
+        if (w && forms[forms.length - 1] !== w.name) forms.push(w.name)
+        const p = d.state.pendingInput
+        if (p?.kind === 'minigame' && p.game.kind === 'dodge') {
+          const key = (p.game.patterns ?? []).join('+')
+          if (patterns.map((x) => x.join('+')).at(-1) !== key) patterns.push(p.game.patterns ?? [])
+          d.act({ type: 'minigameResult', resumeToken: p.resumeToken, success: true, score: 0 })
+          continue
+        }
+        const cv = getCombatView(adv, d.state)!
+        const hero = cv.heroes.find((h) => !h.acted)!
+        d.act({ type: 'combatAct', actorId: hero.id, act: 'attack', targetIds: [cv.enemies[0].id], power: 0.8 })
+      }
+      expect(forms).toEqual(['The Warden', 'The Warden, unmasked', 'What the Warden kept'])
+      expect(patterns).toEqual([['rain', 'aimed'], ['sweep', 'ring', 'sides'], ['spiral', 'walls', 'bounce']])
+      const popups = d.state.log.filter((l) => l.detail?.popup).map((l) => l.detail!.popup)
+      expect(popups).toEqual(expect.arrayContaining(['The Warden, unmasked', 'What the Warden kept']))
+      expect(d.state.log.some((l) => l.message === 'The Warden, unmasked: “You have his face.”')).toBe(true)
+      at(d, 'The hall before the pillar')
+      expect(on(d, 'warden-down') && !on(d, 'warden-spared')).toBe(true)
+      pick(d, 'Go through the arch')
+      at(d, 'The red pillar')
+    })
+    it("ACTs follow the form: kneeling early, the stranger's words only if you know them, lowering your weapon only at the end", () => {
+      const d = atHall(3)
+      pick(d, 'Step into the ring')
+      const acts = () => getCombatView(adv, d.state)!.enemies[0].acts.map((a) => a.name)
+      expect(acts()).toEqual(['Kneel'])
+      d.state.gameTags.push({ tagId: 'spell-true' }) // (as if they'd revived the stranger)
+      expect(acts()).toEqual(['Kneel'])
+      warden(d)!.enemy!.stage = 2 // (straight to the last form for this check)
+      expect(acts()).toEqual(["Speak the stranger's words", 'Lower your weapon'])
+    })
+    it('it is beatable by an ordinary player: most fights are won from a full-health party', () => {
+      let won = 0
+      const runs = 24
+      for (let seed = 1; seed <= runs; seed++) {
+        const d = atHall(100 + seed)
+        pick(d, 'Step into the ring')
+        fightWarden(d, seed, { sloppy: 1 })
+        if (on(d, 'warden-down')) won++
+      }
+      expect(won / runs).toBeGreaterThanOrEqual(0.75)
+    })
+    it("but it isn't a pushover: a careless player (weak strikes, two extra hits a round) usually loses", () => {
+      let won = 0
+      for (let seed = 1; seed <= 16; seed++) {
+        const d = atHall(200 + seed)
+        pick(d, 'Step into the ring')
+        fightWarden(d, seed, { sloppy: 3, lo: 0.05, hi: 0.55 })
+        if (on(d, 'warden-down')) won++
+      }
+      expect(won).toBeLessThan(8)
+    })
+    it('losing is not the end: you wake by the basin, it has refilled, and you can try again', () => {
+      const d = atHall(9)
+      pick(d, 'Step into the ring')
+      for (let i = 0; i < 200 && d.state.combat; i++) {
+        const p = d.state.pendingInput
+        if (p?.kind === 'minigame') d.act({ type: 'minigameResult', resumeToken: p.resumeToken, success: false, score: 6 })
+        else {
+          const cv = getCombatView(adv, d.state)!
+          d.act({ type: 'combatAct', actorId: cv.heroes.find((h) => !h.dead && !h.acted)!.id, act: 'defend' })
+        }
+      }
+      at(d, 'A basin of still water')
+      expect(d.state.status).toBe('playing')
+      expect(d.views().map((v) => v.choice.label)).toContain('Drink from the basin')
+      pick(d, 'Drink from the basin')
+      expect(heroes.every((h) => d.char(h).hp!.current === d.char(h).hp!.max)).toBe(true)
+      ;(pick(d, 'Follow the slope down'), pick(d, 'Step into the ring'))
+      expect(d.state.combat).toBeDefined()
+    })
   })
 
   it('the red pillar: the blue orb harvests everyone; anything else does nothing', () => {

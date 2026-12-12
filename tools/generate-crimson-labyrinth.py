@@ -42,6 +42,9 @@ adv['tags'] += [
     tag('body-burned', 'Body handed over', 'The party gave the stripped man to the merchant. He burned it.'),
     tag('man-revived', 'Man revived', 'The stripped man was brought back at the altar.'),
     tag('spell-merchant', "Merchant's words", "The merchant's spell: opens the courtyard door and the whistling hole."),
+    tag('shrine-used', 'Basin used', 'The basin before the Warden has been drunk from (it refills if the Warden beats you).'),
+    tag('warden-down', 'Warden beaten', 'The Warden is beaten or spared; the arch to the pillar is open.'),
+    tag('warden-spared', 'Warden spared', 'The party spared the Warden.'),
     tag('spell-true', "The stranger's words", "The revived man's spell: opens the courtyard door and the quiet hole."),
     tag('hole-hard-open', 'Whistling hole open'),
     tag('hole-easy-open', 'Quiet hole open'),
@@ -348,7 +351,7 @@ def maze_cell(cid):
     x, y = int(cid[1]), int(cid[2])
     dirs = [('north', f'm{x}{y-1}'), ('east', f'm{x+1}{y}'), ('south', f'm{x}{y+1}'), ('west', f'm{x-1}{y}')]
     exits = [(d, t) for d, t in dirs if (cid, t) in OPEN]
-    if cid == 'm33': exits.append(('east', 'pillar'))
+    if cid == 'm33': exits.append(('east', 'shrine'))
     if cid == 'm00': exits.append(('up the stair', 'w-exit'))
     names = [d for d, _ in exits]
     say_exits = names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' and ' + names[-1]
@@ -386,7 +389,7 @@ pillar = node('pillar', 'The red pillar', '[Draft] The corridor opens into a rou
         ],
         'otherwise': {'to': '$stay', 'text': 'It sits in the cup. Nothing happens.'},
     }},
-    go('c-pillar-back', 'Back into the corridors', 'm33'),
+    go('c-pillar-back', 'Back the way you came', 'warden-hall'),
 ])
 red_end = node('red-ending', 'Through the red pillar', '[Draft] Beyond the pillar, stairs climb toward daylight. (The ending: write what waits up there.)', 1300, 4860, [], type='ending')
 harvest = node('harvest', 'The harvest', '[Draft] One by one, something is drawn out of each of you, thin and pale as breath, and pulled into the stone. The pillar glows blue. Your bodies stay standing for a long time.', 1600, 4860, [], type='ending')
@@ -441,9 +444,61 @@ adv['triggers'] = adv.get('triggers', []) + [
     {'id': 't-phantom-calm', 'name': 'The next room is safe again', 'on': 'afterChoice', 'priority': 9, 'when': all_(on('phantom-just'), {'type': 'hasTag', 'target': 'currentNode', 'tagId': 'structure'}),
      'effects': [{'type': 'removeTag', 'target': 'game', 'tagId': 'phantom-just'}]},
 ]
+# ---------------------------------------------------------------- the boss: the Warden (before the pillar)
+# A three-stage, Undertale-style fight: every enemy turn is a dodge round; attacks are a strike bar (timing);
+# ACTs build mercy, and sparing it is an ending of its own. Losing is not death: you wake by the shrine and can try again.
+shrine = node('shrine', 'A basin of still water', '[Draft] The corridor widens. A stone basin stands against the wall, full to the brim with water so still it looks like glass. Past it, the passage slopes down toward a faint red light.', 1300, 4140, [
+    look('c-shrine-drink', 'Drink from the basin', 'The water is cold and tastes of nothing at all. Your cuts close. Your breathing slows. **Everyone is healed.**', visibleIf=off('shrine-used'),
+         effects=[{'type': 'heal', 'target': EVERYONE, 'amount': 99}, set_('shrine-used')]),
+    look('c-shrine-dry', 'Look into the basin', 'The basin is dry. A thin line of salt marks where the water was.', visibleIf=on('shrine-used')),
+    go('c-shrine-on', 'Follow the slope down', 'warden-hall'),
+    go('c-shrine-back', 'Back into the corridors', 'm33'),
+])
+warden_hall = node('warden-hall', 'The hall before the pillar', '[Draft] A round hall with a ring of red stones set into the floor. Beyond it, through an arch, you can see the top of a red pillar.', 1300, 4380, [
+    go('c-warden-step', 'Step into the ring', 'enc-warden', visibleIf=off('warden-down')),
+    go('c-warden-arch', 'Go through the arch', 'pillar', visibleIf=on('warden-down')),
+    go('c-warden-back', 'Back up the slope', 'shrine'),
+])
+warden_enemy = {
+    'id': 'warden', 'name': 'The Warden', 'description': '[Draft] Something in a long red robe and a smooth white mask. It has been standing in the ring for a very long time.',
+    'stats': {}, 'maxHp': 60, 'tags': [], 'damage': {'min': 1, 'max': 2},
+    'lines': ['Turn back.', 'The cup is not for you.', 'Every one of them said they had the right colour.', 'Turn back.'],
+    'dodge': {'patterns': ['rain', 'aimed'], 'seconds': 6, 'speed': 1, 'damagePerHit': 1},
+    'spareAt': 100,
+    'acts': [
+        {'id': 'act-kneel', 'name': 'Kneel', 'mercy': 4, 'text': 'You kneel at the edge of the ring. The Warden stops, and tilts its mask at you.', 'stages': [1, 2]},
+        {'id': 'act-orb', 'name': 'Show the crimson orb', 'mercy': 10, 'text': 'You hold up the crimson orb. The smoke inside it churns toward the Warden, and the Warden steps back.',
+         'when': {'type': 'hasItem', 'target': 'anyInGroup', 'itemId': 'crimson-orb'}},
+        {'id': 'act-words', 'name': "Speak the stranger's words", 'mercy': 20, 'stages': [2, 3], 'when': on('spell-true'),
+         'text': 'You say the words the stranger whispered. The Warden goes very still. "Who taught you that?"'},
+        {'id': 'act-lower', 'name': 'Lower your weapon', 'mercy': 20, 'stages': [3], 'text': 'You let your weapon drop. It clatters in the silence. The Warden is shaking.'},
+    ],
+    'stages': [
+        {'atHp': 40, 'name': 'The Warden, unmasked', 'text': '[Draft] The white mask cracks straight down the middle and falls away in two pieces. Underneath is a face you almost recognise. The red stones in the floor light up, one by one.',
+         'lines': ['You have his face.', 'Why do you all have his face?', 'Stay out of the light.'],
+         'dodge': {'patterns': ['sweep', 'ring', 'sides'], 'seconds': 7, 'speed': 1.1, 'damagePerHit': 1}},
+        {'atHp': 18, 'name': 'What the Warden kept', 'text': '[Draft] The robe tears open and the red light pours out of it, out of the Warden itself. It isn\'t angry anymore. It\'s afraid.',
+         'lines': ['Please.', 'I was told to keep it shut.', "If I let you through, what am I for?"], 'spareAt': 60,
+         'dodge': {'patterns': ['spiral', 'walls', 'bounce'], 'seconds': 8, 'speed': 1.15, 'damagePerHit': 2}},
+    ],
+}
+adv['enemies'] = adv.get('enemies', []) + [warden_enemy]
+warden_done = [set_('warden-down')]
+adv['pools'] = adv.get('pools', []) + [{'id': 'warden', 'name': 'The Warden', 'entries': [
+    {'id': 'warden-fight', 'name': 'The Warden', 'weight': 0, 'resolution': 'combat', 'node': node('enc-warden', 'The Warden', '[Draft] The red stones flare. The Warden lifts its head.', 1600, 4380, [], type='encounter'),
+     'enemies': [{'enemyId': 'warden', 'count': 1}],
+     'combat': {
+        'style': 'dodge', 'attack': 'timing',
+        'intro': 'The Warden raises one long hand, and the air fills with red light.',
+        'victory': {'to': 'warden-hall', 'text': '[Draft] The Warden folds in on itself like an empty robe. The red light drains into the floor. The arch is open.', 'effects': warden_done},
+        'pacifist': {'to': 'warden-hall', 'text': '[Draft] The Warden sits down in the middle of the ring, very slowly, like something that has been standing for a hundred years. "Go on, then," it says. "I hope it\'s the right colour."', 'effects': warden_done + [set_('warden-spared')]},
+        'defeat': {'to': 'shrine', 'text': '[Draft] Red light, and then nothing. You wake beside the basin, and it is full again.', 'effects': [{'type': 'removeTag', 'target': 'game', 'tagId': 'shrine-used'}]},
+     }},
+]}]
+
 over = node(OVER, 'Lost in the labyrinth', '[Draft] The labyrinth keeps you.', 950, 2520, [], type='ending')
 
-adv['nodes'] = [n for n in adv['nodes']] + [court, obby, merchant, trial, body, holes, hard, easy, w_gate, w_hall, w_collapsed, w_well, w_stair, w_store, w_gallery, w_exit, *maze, pillar, red_end, harvest, over]
+adv['nodes'] = [n for n in adv['nodes']] + [court, obby, merchant, trial, body, holes, hard, easy, w_gate, w_hall, w_collapsed, w_well, w_stair, w_store, w_gallery, w_exit, *maze, shrine, warden_hall, pillar, red_end, harvest, over]
 out = os.path.join(HERE, '..', 'src', 'templates', 'projects', 'the-crimson-labyrinth.adventure.json')
 json.dump(adv, open(out, 'w'), indent=2, ensure_ascii=False)
 print('scenes', len(adv['nodes']), 'items', len(adv['items']), 'tags', len(adv['tags']))

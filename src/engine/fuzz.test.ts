@@ -63,10 +63,14 @@ function randomAction(adv: Adventure, s: RunState, rng: ReturnType<typeof create
     for (const h of cv.heroes.filter((x) => !x.dead && !x.acted)) {
       const foes = cv.enemies.filter((e) => !e.dead).map((e) => e.id)
       const friends = cv.heroes.filter((e) => !e.dead).map((e) => e.id)
-      if (foes.length) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'attack', targetIds: [rng.pick(foes)] }))
+      if (foes.length) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'attack', targetIds: [rng.pick(foes)], ...(rng.int(0, 1) ? { power: rng.float() } : {}) }))
       for (const a of h.abilities)
         opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'ability', abilityId: a.id, targetIds: [rng.pick(a.target === 'ally' ? friends : foes.length ? foes : friends)] }))
       opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'defend' }))
+      for (const e of cv.enemies.filter((x) => !x.dead && !x.spared)) {
+        for (const act of e.acts) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'act', actId: act.id, targetIds: [e.id] }))
+        if (e.mercy >= e.spareAt) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'spare', targetIds: [e.id] }))
+      }
       if (cv.canFlee) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'flee' }))
       for (const it of h.items) opts.push(() => ({ type: 'combatAct', actorId: h.id, act: 'item', itemId: it.id }))
     }

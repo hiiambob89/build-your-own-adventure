@@ -16,7 +16,7 @@ export const CharacterState = z.object({
   money: z.record(z.string(), z.number().int()).optional(), // currencyId -> amount; used when inventoryMode = 'individual'
   joinOrder: z.number().int(), // for pick 'firstJoined'
   deathSeq: z.number().int().optional(), // set when 'dead' is applied, cleared on revive; for firstDied/lastDied
-  enemy: z.object({ enemyId: Id }).optional(), // a combatant spawned for a fight (not in any group; removed when the fight ends)
+  enemy: z.object({ enemyId: Id, stage: z.number().int().optional() }).optional(), // stage: index into the enemy's stages (0 = its first form) // a combatant spawned for a fight (not in any group; removed when the fight ends)
 })
 export type CharacterState = z.infer<typeof CharacterState>
 
@@ -45,6 +45,7 @@ export const CombatState = z.object({
   uses: z.record(z.string(), z.number().int()), // `${characterId}:${abilityId}` -> uses this fight
   fled: z.array(Id).optional(), // enemies that escaped (tagged when the fight ends)
   mercy: z.record(z.string(), z.number()).optional(), // enemy id -> mercy (ACT)
+  said: z.number().int().optional(), // how many enemy lines have been said (to cycle through them)
   spared: z.array(Id).optional(), // enemies spared (leave the fight peacefully)
 })
 export type CombatState = z.infer<typeof CombatState>

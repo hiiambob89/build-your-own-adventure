@@ -167,6 +167,28 @@ export const ShopDef = z.object({
 })
 export type ShopDef = z.infer<typeof ShopDef>
 
+const DodgeSpec = z
+  .object({
+    seconds: z.number().positive().optional(),
+    speed: z.number().positive().optional(),
+    patterns: z.array(z.enum(DODGE_PATTERNS)).optional(),
+    damagePerHit: z.number().int().min(0).optional(),
+  })
+  .optional()
+
+/** A boss stage: when its HP falls to `atHp`, the enemy changes (a hit can't skip a stage: HP stops at the threshold). */
+export const EnemyStage = z.object({
+  atHp: z.number().int().min(1),
+  name: optStr, // renamed (e.g. "The Keeper, unmasked")
+  text: optStr, // shown as a pop-up when it changes
+  lines: z.array(z.string()).optional(), // what it says on its turns in this stage
+  dodge: DodgeSpec, // its attacks in this stage
+  damage: AmountSchema.optional(),
+  spareAt: z.number().int().min(0).optional(),
+  healTo: z.number().int().min(1).optional(), // a second wind: HP jumps to this
+})
+export type EnemyStage = z.infer<typeof EnemyStage>
+
 export const EnemyDef = z.object({
   id: Id,
   name: z.string(),
@@ -180,16 +202,11 @@ export const EnemyDef = z.object({
   abilityChance: z.number().min(0).max(100).optional(), // % chance per turn to use an ability instead of attacking (default 30)
   targeting: z.enum(['random', 'weakest', 'strongest', 'lowestHp']).optional(), // default random
   // Undertale-style: ACT options build mercy; at spareAt (default 100) the enemy can be spared
-  acts: z.array(z.object({ id: Id, name: z.string(), text: optStr, mercy: z.number().int(), effects: z.array(EffectSchema).optional(), when: ConditionSchema.optional() })).optional(), // when: the ACT only shows up while this is true (e.g. the party holds the music box)
+  acts: z.array(z.object({ id: Id, name: z.string(), text: optStr, mercy: z.number().int(), effects: z.array(EffectSchema).optional(), when: ConditionSchema.optional(), stages: z.array(z.number().int().min(1)).optional() })).optional(), // stages: only in these stages (1 = first form) // when: the ACT only shows up while this is true (e.g. the party holds the music box)
   spareAt: z.number().int().min(0).optional(),
-  dodge: z
-    .object({
-      seconds: z.number().positive().optional(),
-      speed: z.number().positive().optional(),
-      patterns: z.array(z.enum(DODGE_PATTERNS)).optional(),
-      damagePerHit: z.number().int().min(0).optional(),
-    })
-    .optional(), // its attacks in 'dodge' fights
+  dodge: DodgeSpec, // its attacks in 'dodge' fights
+  lines: z.array(z.string()).optional(), // what it says on its turns (one per turn, in order)
+  stages: z.array(EnemyStage).optional(), // a boss with several forms (in order of falling HP)
   reactions: z.array(ReactionSchema).optional(),
   triggers: z.array(TriggerSchema).optional(),
 })
@@ -385,6 +402,7 @@ export const CombatSpec = z.object({
   flee: z.object({ chance: ChanceSchema, outcome: Outcome, fledTag: optStr }).optional(), // omitted: can't flee
   enemiesFirst: z.boolean().optional(), // ambush: enemies act before the first hero round
   style: z.enum(['classic', 'dodge']).optional(), // dodge: enemy attacks are Undertale-style dodge rounds (mini-game)
+  attack: z.enum(['roll', 'timing']).optional(), // timing: heroes play a strike bar (accuracy → damage) instead of rolling to hit
   pacifist: Outcome.optional(), // every enemy spared, none killed (falls back to victory)
   intro: optStr,
 })

@@ -52,6 +52,7 @@ export const Action = z.discriminatedUnion('type', [
     abilityId: Id.optional(),
     itemId: Id.optional(),
     targetIds: z.array(Id).optional(),
+    power: z.number().min(0).max(1).optional(), // a timing attack: how close to the centre the strike landed (1 = dead centre)
   }),
   z.object({ type: z.literal('combatEndTurn') }),
   z.object({
