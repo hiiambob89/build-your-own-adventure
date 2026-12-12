@@ -441,7 +441,7 @@ export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): 
       return 'next'
     }
     case 'message':
-      log(ctx, { kind: 'message', message: renderText(ctx, e.text, scope) })
+      log(ctx, { kind: 'message', message: renderText(ctx, e.text, scope), ...(e.popup !== undefined ? { detail: { popup: e.popup.trim() || 'What happens' } } : {}) })
       return 'next'
     case 'revealLore':
       revealLore(ctx, e.loreId, e.show ?? true)

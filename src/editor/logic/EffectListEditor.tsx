@@ -379,10 +379,16 @@ export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e
       )
     case 'message':
       return (
-        <label className="field">
-          <span>Text (players see this)</span>
-          <textarea value={e.text} onChange={(ev) => set({ text: ev.target.value })} placeholder="e.g. A stone clips {victim.name}." />
-        </label>
+        <>
+          <label className="field">
+            <span>Text (players see this)</span>
+            <textarea value={e.text} onChange={(ev) => set({ text: ev.target.value })} placeholder="e.g. A stone clips {victim.name}." />
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={e.popup !== undefined} onChange={(ev) => set({ popup: ev.target.checked ? '' : undefined })} /> Show it as a pop-up card (so nobody misses it)
+          </label>
+          {e.popup !== undefined && <Txt label="Pop-up title" value={e.popup} placeholder="e.g. The door" onChange={(popup) => set({ popup })} />}
+        </>
       )
     case 'whisper':
       return (

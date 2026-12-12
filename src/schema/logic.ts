@@ -199,7 +199,7 @@ export type Effect = EffectBase &
     | { type: 'removeItem'; target: Target; itemId: string; qty: Amount } // multi-candidate target: taken from the first holder
     | { type: 'transferItem'; from: Target; to: Target; itemId: string; qty: Amount }
     | { type: 'bind'; target: Target } // just resolves a target and binds it via `as`
-    | { type: 'message'; text: string } // narration shown to players and logged
+    | { type: 'message'; text: string; popup?: string } // narration shown to players and logged; popup: also shown as a pop-up card with this title
     | { type: 'whisper'; target: Target; text: string; cover?: string; as?: string } // only the target's player sees `text`; everyone else sees `cover`
     | { type: 'revealLore'; loreId: string; show?: boolean } // add to the journal; show = display the text now (default true)
     | { type: 'giveMoney'; target: Target; currencyId: string; amount: Amount }
@@ -430,7 +430,7 @@ export const EffectSchema: z.ZodType<Effect> = z.lazy(() =>
     z.object({ ...effectBase, type: z.literal('removeItem'), target: TargetSchema, itemId: Id, qty: AmountSchema }),
     z.object({ ...effectBase, type: z.literal('transferItem'), from: TargetSchema, to: TargetSchema, itemId: Id, qty: AmountSchema }),
     z.object({ ...effectBase, type: z.literal('bind'), target: TargetSchema }),
-    z.object({ ...effectBase, type: z.literal('message'), text: z.string() }),
+    z.object({ ...effectBase, type: z.literal('message'), text: z.string(), popup: z.string().optional() }),
     z.object({ ...effectBase, type: z.literal('whisper'), target: TargetSchema, text: z.string(), cover: optStr }), // private text for the target's player
     z.object({ ...effectBase, type: z.literal('revealLore'), loreId: Id, show: z.boolean().optional() }),
     z.object({ ...effectBase, type: z.literal('teleport'), target: TargetSchema, nodeId: Id }),

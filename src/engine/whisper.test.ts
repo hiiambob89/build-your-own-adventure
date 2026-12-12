@@ -49,3 +49,25 @@ describe('whisper', () => {
     expect(validateAdventure(adv()).filter((p) => p.code === 'badPlaceholder')).toEqual([])
   })
 })
+
+describe('message pop-ups', () => {
+  it('a message with popup is logged as a pop-up card with that title (blank title → a default)', () => {
+    const adv = adventure({
+      nodes: [
+        {
+          id: 'a', type: 'start', title: 'A', text: '', position: { x: 0, y: 0 }, tags: [],
+          choices: [
+            { id: 'c1', label: 'Ask', resolution: { type: 'goto', to: '$stay' }, effects: [{ type: 'message', text: 'The door says no.', popup: 'The door' }] },
+            { id: 'c2', label: 'Ask again', resolution: { type: 'goto', to: '$stay' }, effects: [{ type: 'message', text: 'Still no.', popup: '' }, { type: 'message', text: 'Plain.' }] },
+          ],
+        },
+      ] as never,
+    })
+    const d = new Driver(adv, 1)
+    d.choose('Ask')
+    expect(d.state.log.find((l) => l.message === 'The door says no.')?.detail?.popup).toBe('The door')
+    d.choose('Ask again')
+    expect(d.state.log.find((l) => l.message === 'Still no.')?.detail?.popup).toBe('What happens')
+    expect(d.state.log.find((l) => l.message === 'Plain.')?.detail?.popup).toBeUndefined()
+  })
+})
