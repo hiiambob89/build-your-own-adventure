@@ -180,6 +180,25 @@
         "game"
       ],
       "quiet": true
+    },
+    {
+      "id": "vines-cleared",
+      "name": "Vines cleared",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "description": "The vines in the whistling tunnel are gone."
+    },
+    {
+      "id": "blade",
+      "name": "Blade",
+      "kind": "plain",
+      "scopes": [
+        "item"
+      ],
+      "description": "Can cut things (vines, rope)."
     }
   ],
   "classes": [],
@@ -189,14 +208,24 @@
       "name": "Rook",
       "stats": {},
       "tags": [],
-      "items": []
+      "items": [
+        {
+          "itemId": "short-sword",
+          "qty": 1
+        }
+      ]
     },
     {
       "id": "pc-2",
       "name": "Wren",
       "stats": {},
       "tags": [],
-      "items": []
+      "items": [
+        {
+          "itemId": "hatchet",
+          "qty": 1
+        }
+      ]
     },
     {
       "id": "pc-3",
@@ -207,6 +236,26 @@
     }
   ],
   "items": [
+    {
+      "id": "short-sword",
+      "name": "Short sword",
+      "description": "Notched, but sharp enough.",
+      "tags": [
+        {
+          "tagId": "blade"
+        }
+      ]
+    },
+    {
+      "id": "hatchet",
+      "name": "Hatchet",
+      "description": "A small woodsman's hatchet.",
+      "tags": [
+        {
+          "tagId": "blade"
+        }
+      ]
+    },
     {
       "id": "copper-key",
       "name": "Copper key",
@@ -1312,7 +1361,7 @@
           "resolution": {
             "type": "goto",
             "to": "$stay",
-            "text": "Grey-purple, fine as flour. It smells sharp, acidic. \"Throw it on anything that blocks your way,\" he says. \"Trust me.\""
+            "text": "Grey-purple, fine as flour. It smells sharp, acidic. \"Throw it on any vines in your way,\" he says. \"Eats right through them. Trust me.\""
           },
           "kind": "explore",
           "visibleIf": {
@@ -1749,7 +1798,7 @@
       "id": "whistling-tunnel",
       "type": "story",
       "title": "The whistling tunnel",
-      "text": "[Draft] The wind never stops down here. It screams past you toward the surface, so loud you have to shout. There is no climbing back up.",
+      "text": "[Draft] The wind never stops down here. It screams past you toward the surface, so loud you have to shout. A few steps in, the tunnel is choked with thick grey vines. There is no climbing back up.",
       "position": {
         "x": 450,
         "y": 2250
@@ -1757,41 +1806,88 @@
       "tags": [],
       "choices": [
         {
-          "id": "c-hard-powder",
-          "label": "Use the powder",
+          "id": "c-hard-vines-look",
+          "label": "Look at the vines",
           "resolution": {
             "type": "goto",
             "to": "$stay",
-            "text": "You open the pouch. The wind rips the powder out of it and **straight back into your face**. It burns your eyes and throat like acid."
+            "text": "Thick as your wrist, grey, and tough as rope. They don't budge when you pull."
           },
           "kind": "explore",
           "visibleIf": {
-            "type": "hasItem",
-            "target": "actingCharacter",
-            "itemId": "powder"
-          },
-          "effects": [
-            {
-              "type": "removeItem",
-              "target": "actingCharacter",
-              "itemId": "powder",
-              "qty": 1
-            },
-            {
-              "type": "damage",
-              "target": "actingCharacter",
-              "amount": 3
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "game",
+              "tagId": "vines-cleared"
             }
-          ],
-          "keywords": [
-            "use powder",
-            "throw powder",
-            "powder"
-          ]
+          }
+        },
+        {
+          "id": "c-hard-vines",
+          "label": "Deal with the vines",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "game",
+              "tagId": "vines-cleared"
+            }
+          },
+          "resolution": {
+            "type": "goto",
+            "to": "$stay"
+          },
+          "useItem": {
+            "routes": [
+              {
+                "itemTag": "blade",
+                "to": "$stay",
+                "text": "It takes a while, and the wind tears at you the whole time, but you hack a way through.",
+                "effects": [
+                  {
+                    "type": "addTag",
+                    "target": "game",
+                    "tagId": "vines-cleared"
+                  }
+                ]
+              },
+              {
+                "itemIds": [
+                  "powder"
+                ],
+                "consume": true,
+                "to": "$stay",
+                "text": "You throw the powder at the vines. They hiss and blacken and fall apart. Then the wind catches the rest and throws it **straight back into your face**. It burns your eyes and throat like acid.",
+                "effects": [
+                  {
+                    "type": "addTag",
+                    "target": "game",
+                    "tagId": "vines-cleared"
+                  },
+                  {
+                    "type": "damage",
+                    "target": "actingCharacter",
+                    "amount": 3
+                  }
+                ]
+              }
+            ],
+            "otherwise": {
+              "to": "$stay",
+              "text": "That does nothing to the vines."
+            }
+          }
         },
         {
           "id": "c-hard-push",
           "label": "Push on into the wind",
+          "enabledIf": {
+            "type": "hasTag",
+            "target": "game",
+            "tagId": "vines-cleared"
+          },
+          "lockedText": "The vines are in the way.",
           "resolution": {
             "type": "check",
             "chance": {
@@ -1827,34 +1923,6 @@
       },
       "tags": [],
       "choices": [
-        {
-          "id": "c-easy-powder",
-          "label": "Use the powder",
-          "resolution": {
-            "type": "goto",
-            "to": "$stay",
-            "text": "The powder drifts down and settles. Nothing happens, except that the whole tunnel now smells sharp and acidic."
-          },
-          "kind": "explore",
-          "visibleIf": {
-            "type": "hasItem",
-            "target": "actingCharacter",
-            "itemId": "powder"
-          },
-          "effects": [
-            {
-              "type": "removeItem",
-              "target": "actingCharacter",
-              "itemId": "powder",
-              "qty": 1
-            }
-          ],
-          "keywords": [
-            "use powder",
-            "throw powder",
-            "powder"
-          ]
-        },
         {
           "id": "c-easy-on",
           "label": "Follow the tunnel",

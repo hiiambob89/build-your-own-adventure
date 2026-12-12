@@ -6,7 +6,7 @@ interface Props {
   view: PlayView
   dm: boolean
   disabled: boolean
-  onChoose: (choiceId: string, actorIds?: string[]) => void
+  onChoose: (choiceId: string, actorIds?: string[], itemId?: string) => void
   onTake: (placementId: string) => void
   onCommand?: (text: string) => void // typed commands ("play piano"); only passed when the adventure has trigger words
 }
@@ -17,8 +17,10 @@ function ChoiceButton({ v, n, view, dm, disabled, onChoose }: { v: ChoiceView; n
   const pool = dm ? view.party.filter((c) => c.groupId === view.groups.find((g) => g.active)?.id).map((c) => c.id) : v.allowedActorIds
   const [sel, setSel] = useState<string[]>([])
   const name = (id: string) => view.party.find((c) => c.id === id)?.name ?? id
+  const [pickingItem, setPickingItem] = useState(false)
   const click = () => {
-    if (multi && pool.length > 1) {
+    if (v.items) setPickingItem(true)
+    else if (multi && pool.length > 1) {
       setSel(v.allowedActorIds.slice(0, v.minActors))
       setPicking(true)
     } else onChoose(v.choice.id)
@@ -50,6 +52,27 @@ function ChoiceButton({ v, n, view, dm, disabled, onChoose }: { v: ChoiceView; n
         {v.lockedReason && v.enabled && dm && <span className="dm-lock">🔒 {v.lockedReason} (DM can bypass)</span>}
         {v.odds && v.enabled && <span className={`odds ${v.odds.chance >= 66 ? 'good' : v.odds.chance >= 34 ? 'mid' : 'bad'}`}>{v.odds.chance}%</span>}
       </button>
+      {pickingItem && v.items && (
+        <div className="actor-picker item-picker" role="group" aria-label={`Use what for "${v.label}"`}>
+          <span>Use what?</span>
+          {v.items.length === 0 && <span className="hint">You aren't carrying anything.</span>}
+          {v.items.map((it) => (
+            <button
+              key={it.id}
+              className="btn small"
+              onClick={() => {
+                setPickingItem(false)
+                onChoose(v.choice.id, undefined, it.id)
+              }}
+            >
+              {it.name}
+            </button>
+          ))}
+          <button className="btn small ghost" onClick={() => setPickingItem(false)}>
+            Cancel
+          </button>
+        </div>
+      )}
       {picking && (
         <div className="actor-picker" role="group" aria-label={`Who does "${v.choice.label}"`}>
           <span>Who? ({v.minActors === v.maxActors ? v.minActors : `${v.minActors}–${v.maxActors}`})</span>

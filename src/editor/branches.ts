@@ -78,8 +78,10 @@ export function choiceBranches(choice: Choice, names: NameLookup, pools: Encount
   const encounters: Branch[] = []
   const finals: { to: string; why: string[]; kind: BranchKind }[] = []
   const r = choice.resolution
-  const outcomes: { to: string; why?: string; kind: BranchKind; effects?: Effect[] }[] =
-    r.type === 'goto'
+  // a "use an item" choice ignores its result: the item rows below decide
+  const outcomes: { to: string; why?: string; kind: BranchKind; effects?: Effect[] }[] = choice.useItem
+    ? []
+    : r.type === 'goto'
       ? [{ to: r.to, kind: 'goto' }]
       : r.type === 'check'
         ? [
@@ -126,6 +128,14 @@ export function choiceBranches(choice: Choice, names: NameLookup, pools: Encount
     const said = cmd.keywords[0] ? `“${short(cmd.keywords[0], 24)}”` : 'typed'
     const cond = cmd.when ? [`if ${short(describeCondition(cmd.when, names))}`] : []
     for (const q of paths([...(cmd.effects ?? []), ...after], names, encounters, pools)) finals.push({ to: q.to ?? cmd.to, why: [said, ...cond, ...q.why], kind: 'logic' })
+  }
+  if (choice.useItem) {
+    for (const row of choice.useItem.routes) {
+      const what = row.itemIds?.length ? row.itemIds.map((id) => names('item', id)).join(' / ') : row.itemTag ? `any ${names('tag', row.itemTag)}` : 'an item'
+      for (const q of paths([...(row.effects ?? []), ...after], names, encounters, pools)) finals.push({ to: q.to ?? row.to, why: [`use ${short(what, 24)}`, ...q.why], kind: 'logic' })
+    }
+    const other = choice.useItem.otherwise
+    if (other) for (const q of paths([...(other.effects ?? []), ...after], names, encounters, pools)) finals.push({ to: q.to ?? other.to, why: ['anything else', ...q.why], kind: 'logic' })
   }
   if (choice.gateFailOutcome) finals.push({ to: choice.gateFailOutcome.to, why: ["can't"], kind: 'failure' })
 

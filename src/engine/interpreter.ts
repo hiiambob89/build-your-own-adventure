@@ -575,7 +575,7 @@ export function executeEffect(ctx: EngineContext, e: Effect, frame: ExecFrame): 
       return 'next'
     }
     case '__resolveChoice':
-      return resolveChoice(ctx, e.choiceId, frame, e.commandId)
+      return resolveChoice(ctx, e.choiceId, frame, e.commandId, e.itemId)
     case '__enterNode':
       frame.index++
       if (e.unlessMoved && movedAway(ctx)) return 'next' // an outcome's "go to" replaces its scene

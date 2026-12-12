@@ -311,6 +311,11 @@ export function walkNode(n: StoryNode, path: string, inEncounterNode: boolean, v
     const r = ch.resolution
     const outcomes = choiceOutcomes(ch)
     ch.commands?.forEach((o, k) => o.when && walkCondition(o.when, sub(cc, `.commands[${k}].when`), v))
+    ch.useItem?.routes.forEach((o, k) => {
+      const rc = sub(cc, `.useItem.routes[${k}]`)
+      o.itemIds?.forEach((id) => v.ref?.('item', id, rc))
+      if (o.itemTag) v.ref?.('tag', o.itemTag, rc)
+    })
     if (r.type === 'branch') r.routes.forEach((o, k) => walkCondition(o.when, sub(cc, `.resolution.routes[${k}].when`), v))
     if (r.type === 'check') walkChance(r.chance, sub(cc, '.resolution.chance'), v)
     if (r.type === 'weighted') r.outcomes.forEach((o, k) => walkModifiers(o.modifiers, sub(cc, `.resolution.outcomes[${k}]`), v))

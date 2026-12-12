@@ -45,11 +45,15 @@ adv['tags'] += [
     tag('spell-true', "The stranger's words", "The revived man's spell: opens the courtyard door and the quiet hole."),
     tag('hole-hard-open', 'Whistling hole open'),
     tag('hole-easy-open', 'Quiet hole open'),
+    tag('vines-cleared', 'Vines cleared', 'The vines in the whistling tunnel are gone.'),
+    {'id': 'blade', 'name': 'Blade', 'kind': 'plain', 'scopes': ['item'], 'description': 'Can cut things (vines, rope).'},
 ]
 
 def item(id, name, desc, **k):
     return {'id': id, 'name': name, 'description': desc, 'tags': [], **k}
 adv['items'] = [
+    item('short-sword', 'Short sword', 'Notched, but sharp enough.', tags=[{'tagId': 'blade'}]),
+    item('hatchet', 'Hatchet', 'A small woodsman\'s hatchet.', tags=[{'tagId': 'blade'}]),
     item('copper-key', 'Copper key', 'Small, green at the edges. Warm to the touch.'),
     item('iron-key', 'Iron key', 'Heavy and plain. It hums faintly near the doors.'),
     item('glass-orb', 'Glass orb', 'Clear glass, fist-sized, perfectly smooth.'),
@@ -59,8 +63,8 @@ adv['items'] = [
     item('body', 'The stripped man', 'A man, stripped bare, cold but not stiff. He looks a lot like the merchant. Heavy.'),
 ]
 adv['characters'] = [
-    {'id': 'pc-1', 'name': 'Rook', 'stats': {}, 'tags': [], 'items': []},
-    {'id': 'pc-2', 'name': 'Wren', 'stats': {}, 'tags': [], 'items': []},
+    {'id': 'pc-1', 'name': 'Rook', 'stats': {}, 'tags': [], 'items': [{'itemId': 'short-sword', 'qty': 1}]},
+    {'id': 'pc-2', 'name': 'Wren', 'stats': {}, 'tags': [], 'items': [{'itemId': 'hatchet', 'qty': 1}]},
     {'id': 'pc-3', 'name': 'Ash', 'stats': {}, 'tags': [], 'items': []},
 ]
 
@@ -191,7 +195,7 @@ merchant = node(MERCHANT, 'The merchant', '[Draft] On the far side, a man sits o
     look('c-merch-talk', 'Talk to him', '"Travellers! Thank the stones. My brother went on ahead, past the trial, and never came back. Bring him to me, alive or... however you find him. Do that, and I\'ll teach you the words that open the way out of here."\n\nHe presses a small pouch into your hands. "For the road. It helps."',
          once=True, effects=[set_('met-merchant'), give('powder')]),
     look('c-merch-talk-again', 'Talk to him again', '"My brother," he says. "Past the trial. Bring him to me."', visibleIf=on('met-merchant')),
-    look('c-merch-powder', 'Ask about the powder', 'Grey-purple, fine as flour. It smells sharp, acidic. "Throw it on anything that blocks your way," he says. "Trust me."',
+    look('c-merch-powder', 'Ask about the powder', 'Grey-purple, fine as flour. It smells sharp, acidic. "Throw it on any vines in your way," he says. "Eats right through them. Trust me."',
          visibleIf=has('powder')),
     look('c-merch-give', 'Hand over the body', 'His face goes still. He takes the body without a word, drags it behind the crates, and a moment later you smell burning.\n\nWhen he comes back he is smiling again. "Thank you. The words you need are these." He says them slowly, twice.',
          visibleIf=all_(has('body'), on('met-merchant'), off('merchant-cold')), effects=[take('body'), set_('body-burned'), set_('spell-merchant')]),
@@ -252,13 +256,19 @@ holes = node(HOLES, 'Two sealed holes', '[Draft] Behind the door, a round chambe
     {**go('c-holes-hard', 'Climb down the whistling hole', HARD), 'enabledIf': on('hole-hard-open'), 'lockedText': 'Sealed with stone.', 'takenBy': 'some'},
     {**go('c-holes-easy', 'Climb down the quiet hole', EASY), 'enabledIf': on('hole-easy-open'), 'lockedText': 'Sealed with stone.', 'takenBy': 'some'},
 ], tags=[{'tagId': 'allow-split'}])
-hard = node(HARD, 'The whistling tunnel', '[Draft] The wind never stops down here. It screams past you toward the surface, so loud you have to shout. There is no climbing back up.', 450, 2250, [
-    look('c-hard-powder', 'Use the powder', 'You open the pouch. The wind rips the powder out of it and **straight back into your face**. It burns your eyes and throat like acid.',
-         visibleIf=has('powder'), effects=[take('powder'), hurt(3)], keywords=['use powder', 'throw powder', 'powder']),
-    {'id': 'c-hard-push', 'label': 'Push on into the wind', 'resolution': {'type': 'check', 'chance': {'base': 55}, 'success': {'to': ONWARDS, 'text': 'Head down, step by step, you fight your way through.'}, 'failure': {'to': '$stay', 'text': 'The wind knocks you off your feet and drags you back over the stones.', 'effects': [hurt(2)]}}},
+hard = node(HARD, 'The whistling tunnel', '[Draft] The wind never stops down here. It screams past you toward the surface, so loud you have to shout. A few steps in, the tunnel is choked with thick grey vines. There is no climbing back up.', 450, 2250, [
+    look('c-hard-vines-look', 'Look at the vines', 'Thick as your wrist, grey, and tough as rope. They don\'t budge when you pull.', visibleIf=off('vines-cleared')),
+    {'id': 'c-hard-vines', 'label': 'Deal with the vines', 'visibleIf': off('vines-cleared'), 'resolution': {'type': 'goto', 'to': '$stay'}, 'useItem': {
+        'routes': [
+            {'itemTag': 'blade', 'to': '$stay', 'text': 'It takes a while, and the wind tears at you the whole time, but you hack a way through.', 'effects': [set_('vines-cleared')]},
+            {'itemIds': ['powder'], 'consume': True, 'to': '$stay', 'text': 'You throw the powder at the vines. They hiss and blacken and fall apart. Then the wind catches the rest and throws it **straight back into your face**. It burns your eyes and throat like acid.', 'effects': [set_('vines-cleared'), hurt(3)]},
+        ],
+        'otherwise': {'to': '$stay', 'text': "That does nothing to the vines."},
+    }},
+    {'id': 'c-hard-push', 'label': 'Push on into the wind', 'enabledIf': on('vines-cleared'), 'lockedText': 'The vines are in the way.',
+     'resolution': {'type': 'check', 'chance': {'base': 55}, 'success': {'to': ONWARDS, 'text': 'Head down, step by step, you fight your way through.'}, 'failure': {'to': '$stay', 'text': 'The wind knocks you off your feet and drags you back over the stones.', 'effects': [hurt(2)]}}},
 ])
 easy = node(EASY, 'The quiet tunnel', '[Draft] Still air, soft earth underfoot. Roots hang from the ceiling. There is no climbing back up.', 760, 2250, [
-    look('c-easy-powder', 'Use the powder', 'The powder drifts down and settles. Nothing happens, except that the whole tunnel now smells sharp and acidic.', visibleIf=has('powder'), effects=[take('powder')], keywords=['use powder', 'throw powder', 'powder']),
     go('c-easy-on', 'Follow the tunnel', ONWARDS),
 ])
 onwards = keep(ONWARDS, type='ending', title='Onwards and upwards', text='[Draft] The two tunnels meet in a cavern lit from somewhere far above. (To be continued: this is where the orb comes into play.)', position={'x': 600, 'y': 2520}, choices=[])

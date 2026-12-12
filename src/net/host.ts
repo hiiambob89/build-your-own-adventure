@@ -141,7 +141,9 @@ export const useHost = create<HostState>((set, get) => {
             id: `p${++pid}`,
             clientId,
             action,
-            label: describeAction(action, nameOf, choiceLabel, target),
+            label:
+              describeAction(action, nameOf, choiceLabel, target) +
+              (action.type === 'takeChoice' && action.itemId ? ` (${usePlayer.getState().adventure?.items.find((i) => i.id === action.itemId)?.name ?? action.itemId})` : ''),
             freeform: (action.type === 'tryCommand' && !target(action.text)) || undefined,
           }
           setLobby((l) => ({ ...l, proposals: [...l.proposals.filter((x) => x.clientId !== clientId), p] }))

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { newId, type TypedCommand } from '../../schema'
-import type { Adventure, BranchRoute, Choice, Outcome } from '../../schema'
+import type { Adventure, BranchRoute, Choice, Outcome, UseItem, UseItemRoute } from '../../schema'
 import { Section, TargetSelect, TextField } from '../fields'
 import { ConditionField, EffectsField } from '../logic/fields'
 
@@ -187,5 +187,82 @@ export function TypedCommands({
         + Typed command
       </button>
     </Section>
+  )
+}
+
+/** "Use an item": players pick something they carry. Each row: which item (or any item with a tag) → what happens. */
+export function UseItemRows({
+  adventure,
+  value,
+  onChange,
+  allowReturn,
+  bindings = [],
+  nodeId,
+}: {
+  adventure: Adventure
+  value: UseItem
+  onChange: (v: UseItem) => void
+  allowReturn: boolean
+  bindings?: string[]
+  nodeId?: string
+}) {
+  const ctx = { adventure, inEncounter: allowReturn, bindings }
+  const setRow = (i: number, p: Partial<UseItemRoute>) => onChange({ ...value, routes: value.routes.map((x, k) => (k === i ? { ...x, ...p } : x)) })
+  const itemTags = adventure.tags.filter((t) => t.scopes.includes('item'))
+  return (
+    <div className="use-item-rows">
+      <p className="hint">Players pick anything they carry. Only the items below do something; anything else gets the last result.</p>
+      {value.routes.map((row, i) => (
+        <div className="subcard" key={i} aria-label={`Item ${i + 1}`}>
+          <div className="inline" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <label className="inline">
+              <span>{i === 0 ? 'Using' : 'Or using'}</span>
+              <select
+                aria-label="Item"
+                value={row.itemTag ? `tag:${row.itemTag}` : (row.itemIds?.[0] ?? '')}
+                onChange={(e) => {
+                  const v = e.target.value
+                  setRow(i, v.startsWith('tag:') ? { itemTag: v.slice(4), itemIds: undefined } : { itemIds: v ? [v] : [], itemTag: undefined })
+                }}
+              >
+                <option value="">(pick an item)</option>
+                {adventure.items.map((it) => (
+                  <option key={it.id} value={it.id}>
+                    {it.name}
+                  </option>
+                ))}
+                {itemTags.map((t) => (
+                  <option key={t.id} value={`tag:${t.id}`}>
+                    any item tagged {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button className="btn small ghost danger" disabled={value.routes.length <= 1} onClick={() => onChange({ ...value, routes: value.routes.filter((_, k) => k !== i) })}>
+              Remove
+            </button>
+          </div>
+          <TargetSelect adventure={adventure} value={row.to} onChange={(to) => setRow(i, { to })} allowReturn={allowReturn} />
+          <TextField label={row.to === '$stay' ? 'What happens (pops up)' : 'Text shown'} value={row.text ?? ''} onChange={(t) => setRow(i, { text: t || undefined })} multiline />
+          <label className="inline">
+            <input type="checkbox" checked={!!row.consume} onChange={(e) => setRow(i, { consume: e.target.checked || undefined })} />
+            <span>Used up</span>
+          </label>
+          <EffectsField title="Effects" value={row.effects} onChange={(e) => setRow(i, { effects: e })} ctx={ctx} nodeId={nodeId} />
+        </div>
+      ))}
+      <button className="btn small" onClick={() => onChange({ ...value, routes: [...value.routes, { itemIds: [], to: '$stay' }] })}>
+        + Another item
+      </button>
+      <OutcomeEditor
+        adventure={adventure}
+        title="Anything else"
+        value={value.otherwise ?? { to: '$stay', text: 'Nothing happens.' }}
+        onChange={(o: Outcome) => onChange({ ...value, otherwise: o })}
+        allowReturn={allowReturn}
+        bindings={bindings}
+        nodeId={nodeId}
+      />
+    </div>
   )
 }

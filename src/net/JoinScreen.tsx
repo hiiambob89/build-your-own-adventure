@@ -106,9 +106,9 @@ function Phone() {
       .filter((v) => v.allowedActorIds.length > 0 && !v.hiddenFromPlayers),
     combat: view.combat && { ...view.combat, heroes: view.combat.heroes.filter((h) => mine.includes(h.id)), enemies: view.combat.enemies },
   }
-  const choose = (choiceId: string, actorIds?: string[]) => {
+  const choose = (choiceId: string, actorIds?: string[], itemId?: string) => {
     const v = [...myView.actions, ...myView.explore].find((x) => x.choice.id === choiceId)
-    act({ type: 'takeChoice', choiceId, actorIds: actorIds?.length ? actorIds : (v?.allowedActorIds ?? mine).slice(0, Math.max(1, v?.minActors ?? 1)) })
+    act({ type: 'takeChoice', choiceId, actorIds: actorIds?.length ? actorIds : (v?.allowedActorIds ?? mine).slice(0, Math.max(1, v?.minActors ?? 1)), ...(itemId ? { itemId } : {}) })
   }
   const myActor = mine.find((id) => run.currentActorIds.includes(id)) ?? mine[0]
   const askingMe = run.pendingInput?.kind === 'chooseTarget' && run.pendingInput.by !== 'dm' && mine.includes(run.currentActorIds[0])

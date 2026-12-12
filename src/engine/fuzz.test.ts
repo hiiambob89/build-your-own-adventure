@@ -79,7 +79,9 @@ function randomAction(adv: Adventure, s: RunState, rng: ReturnType<typeof create
     opts.push(() => {
       const n = rng.int(v.minActors, Math.max(v.minActors, v.maxActors))
       const actorIds = v.allowedActorIds.length ? rng.shuffle(v.allowedActorIds).slice(0, n) : undefined
-      return { type: 'takeChoice', choiceId: v.choice.id, actorIds }
+      // a "use an item" choice: sometimes pick something carried (or something not carried), sometimes nothing
+      const itemId = v.items && rng.int(0, 3) > 0 ? (rng.int(0, 4) ? v.items.length && rng.pick(v.items).id : adv.items.length && rng.pick(adv.items).id) || undefined : undefined
+      return { type: 'takeChoice', choiceId: v.choice.id, actorIds, ...(itemId ? { itemId } : {}) }
     })
   opts.push(() => ({ type: 'advanceBeat' }))
   // typed commands: a trigger word from this scene (secrets included), a label, or nonsense

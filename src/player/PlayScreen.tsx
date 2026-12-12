@@ -121,7 +121,7 @@ export function PlayScreen({ dm }: { dm: boolean }) {
           view={view}
           dm={dm}
           disabled={waiting}
-          onChoose={(choiceId, actorIds) => dispatch({ type: 'takeChoice', choiceId, actorIds })}
+          onChoose={(choiceId, actorIds, itemId) => dispatch({ type: 'takeChoice', choiceId, actorIds, ...(itemId ? { itemId } : {}) })}
           onTake={(placementId) => dispatch({ type: 'takePlacement', placementId })}
           onCommand={hasTriggerWords(adventure) ? (text) => dispatch({ type: 'tryCommand', text }) : undefined}
         />

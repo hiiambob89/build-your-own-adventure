@@ -35,7 +35,7 @@ export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('readItem'), characterId: Id, itemId: Id }), // read a note item
   z.object({ type: z.literal('buyItem'), shopId: Id, itemId: Id, characterId: Id, qty: z.number().int().min(1) }),
   z.object({ type: z.literal('sellItem'), shopId: Id, itemId: Id, characterId: Id, qty: z.number().int().min(1) }),
-  z.object({ type: z.literal('takeChoice'), choiceId: Id, actorIds: z.array(Id).optional() }),
+  z.object({ type: z.literal('takeChoice'), choiceId: Id, actorIds: z.array(Id).optional(), itemId: Id.optional() }), // itemId: what they picked for a "use an item" choice
   z.object({ type: z.literal('minigameStart'), resumeToken: z.string() }), // the DM starts a mini-game that waits for them
   z.object({ type: z.literal('tryCommand'), text: z.string().max(200), actorIds: z.array(Id).optional() }), // typed: "play piano"
   z.object({ type: z.literal('useItem'), characterId: Id, itemId: Id }),

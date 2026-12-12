@@ -213,6 +213,12 @@ export type WeightedOutcome = z.infer<typeof WeightedOutcome>
 export const TypedCommand = Outcome.extend({ id: Id, keywords: z.array(z.string()), when: ConditionSchema.optional() })
 export type TypedCommand = z.infer<typeof TypedCommand>
 
+/** "Use an item": which item(s) (or any item with a tag) do this; anything else falls to `otherwise`. */
+export const UseItemRoute = Outcome.extend({ itemIds: z.array(Id).optional(), itemTag: optStr, consume: z.boolean().optional() })
+export type UseItemRoute = z.infer<typeof UseItemRoute>
+export const UseItem = z.object({ routes: z.array(UseItemRoute), otherwise: Outcome.optional() })
+export type UseItem = z.infer<typeof UseItem>
+
 /** One row of a "depends on" result: if `when` holds, go to `to` (first true row wins). */
 export const BranchRoute = Outcome.extend({ when: ConditionSchema, label: optStr })
 export type BranchRoute = z.infer<typeof BranchRoute>
@@ -283,6 +289,7 @@ export const Choice = z.object({
   keywords: z.array(z.string()).optional(), // trigger words / phrases for typed commands; work on any choice
   staysFound: z.boolean().optional(), // a secret, once found by typing, shows as a normal choice from then on
   commands: z.array(TypedCommand).optional(), // typed command groups: different words → different results
+  useItem: UseItem.optional(), // players pick something they carry; only the items set up here do anything
   revealDestination: z.boolean().optional(), // once the party has been to where it goes, show "→ <scene>" under the label
   visitedLabel: optStr, // label to use once the party has been to where it goes
 })
@@ -452,6 +459,11 @@ export const DEFAULT_SETTINGS: CampaignSettings = {
 }
 
 /** The result's outcomes plus every typed command's (paths inside the choice). */
-export function choiceOutcomes(c: { resolution: Resolution; commands?: TypedCommand[] }): (Outcome & { seg: string })[] {
-  return [...resolutionOutcomes(c.resolution), ...(c.commands ?? []).map((o, k) => ({ ...o, seg: `.commands[${k}]` }))]
+export function choiceOutcomes(c: { resolution: Resolution; commands?: TypedCommand[]; useItem?: UseItem }): (Outcome & { seg: string })[] {
+  return [
+    ...resolutionOutcomes(c.resolution),
+    ...(c.commands ?? []).map((o, k) => ({ ...o, seg: `.commands[${k}]` })),
+    ...(c.useItem?.routes ?? []).map((o, k) => ({ ...o, seg: `.useItem.routes[${k}]` })),
+    ...(c.useItem?.otherwise ? [{ ...c.useItem.otherwise, seg: '.useItem.otherwise' }] : []),
+  ]
 }

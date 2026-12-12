@@ -9,7 +9,7 @@ import { childFrame, pushAfter, type Step } from './interpreter'
 import { emit } from './events'
 import { computeChance, pickWeighted, rollChance } from './odds'
 import { createRng } from './rng'
-import { activeGroup, isDead, isGhost, sortByParty } from './state'
+import { activeGroup, inventoryOf, isDead, isGhost, sortByParty } from './state'
 import { filterCandidates } from './targets'
 import { renderText } from './text'
 
@@ -21,6 +21,8 @@ export interface ChoiceView {
   label: string
   /** "→ <scene>" once they've been there, when the choice reveals it */
   leadsTo?: string
+  /** a "use an item" choice: what the people who can take it are carrying */
+  items?: { id: string; name: string }[]
   kind: 'action' | 'explore'
   /** DM view only: players can't see this choice right now */
   hiddenFromPlayers?: boolean
@@ -150,6 +152,7 @@ export function availableChoices(ctx: EngineContext): ChoiceView[] {
       choice,
       label: (been && choice.visitedLabel) || choice.label,
       leadsTo: been && choice.revealDestination && (!dest!.hideTitle || dm) ? dest!.title : undefined,
+      items: choice.useItem ? carried(ctx, allowed) : undefined,
       kind: choiceKind(choice),
       hiddenFromPlayers: hiddenFromPlayers || undefined,
       secret: (dm && secretHidden) || undefined,
@@ -166,7 +169,7 @@ export function availableChoices(ctx: EngineContext): ChoiceView[] {
 
 /** Validate actors, then queue [choice effects, __resolveChoice, afterChoice triggers]. */
 /** viaCommand: the choice was found by typing, so a secret one may be taken. */
-export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: string[], viaCommand = false, commandId?: string, typed?: string): void {
+export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: string[], viaCommand = false, commandId?: string, typed?: string, itemId?: string): void {
   const s = ctx.state
   const node = ctx.idx.nodes.get(activeGroup(ctx).nodeId)
   const choice = node?.choices.find((c) => c.id === choiceId)
@@ -205,12 +208,19 @@ export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: stri
     log(ctx, { kind: 'system', message: "That choice isn't available here." })
     return
   }
+  // "use an item": they must actually carry what they picked
+  const usedItem = choice.useItem && itemId ? itemId : undefined
+  if (usedItem && !actors.some((a) => (inventoryOf(ctx, a)[usedItem] ?? 0) > 0)) {
+    log(ctx, { kind: 'system', message: "You don't have that." })
+    return
+  }
   s.turns = (s.turns ?? 0) + 1
   const gateOk = evaluate(ctx, choice.enabledIf, scope)
   const display = gateDisplayOf(ctx, choice)
   const who = actors.map((a) => s.characters[a]?.name ?? a).join(', ')
   // a typed command group: show what they typed, not the label of the choice it hangs off
-  log(ctx, { kind: 'move', message: `${who ? who + ': ' : ''}${commandId && typed ? `“${typed}”` : choice.label}` })
+  const itemName = usedItem ? (ctx.idx.adventure.items.find((i) => i.id === usedItem)?.name ?? usedItem) : undefined
+  log(ctx, { kind: 'move', message: `${who ? who + ': ' : ''}${commandId && typed ? `“${typed}”` : choice.label}${itemName ? ` (${itemName})` : ''}` })
   const label = `Choice: ${choice.label}`
   if (!gateOk && !dm) {
     if (display !== 'tryAndFail') {
@@ -230,7 +240,11 @@ export function takeChoice(ctx: EngineContext, choiceId: string, actorIds?: stri
   }
   if (!gateOk && dm) log(ctx, { kind: 'override', message: `DM bypasses the requirement on "${choice.label}".` })
   s.execStack.push({
-    effects: [...(choice.effects ?? []), { type: '__resolveChoice', choiceId, ...(commandId ? { commandId } : {}) }, { type: '__emit', event: 'afterChoice' }],
+    effects: [
+      ...(choice.effects ?? []),
+      { type: '__resolveChoice', choiceId, ...(commandId ? { commandId } : {}), ...(usedItem ? { itemId: usedItem } : {}) },
+      { type: '__emit', event: 'afterChoice' },
+    ],
     index: 0,
     bindings: {},
     context: { reactionDepth: 0, label, sourceIds: actors },
@@ -246,7 +260,7 @@ export function movedAway(ctx: EngineContext): boolean {
 }
 
 /** __resolveChoice: roll the resolution, maybe insert an encounter, then move. */
-export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecFrame, commandId?: string): Step {
+export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecFrame, commandId?: string, itemId?: string): Step {
   const found = ctx.idx.choices.get(choiceId)
   if (!found) {
     log(ctx, { kind: 'warning', message: `Unknown choice "${choiceId}".` })
@@ -259,7 +273,8 @@ export function resolveChoice(ctx: EngineContext, choiceId: string, frame: ExecF
   let outcome: Outcome
   const r = choice.resolution
   const cmd = commandId ? choice.commands?.find((x) => x.id === commandId) : undefined
-  if (cmd) outcome = cmd
+  if (choice.useItem && !cmd) outcome = itemOutcome(ctx, choice.useItem, itemId)
+  else if (cmd) outcome = cmd
   else if (r.type === 'goto') outcome = { to: r.to, text: r.text }
   else if (r.type === 'check') outcome = rollChance(ctx, r.chance, scope, choice.label) ? r.success : r.failure
   else if (r.type === 'branch') outcome = r.routes.find((x) => evaluate(ctx, x.when, scope)) ?? r.otherwise
@@ -317,4 +332,20 @@ function availableToTry(ctx: EngineContext, nodeId: string, choice: Choice): boo
   if ((choice.fromBeat ?? node.beats?.length ?? 0) > beat) return false
   if (choice.once && (ctx.state.usedChoices ?? []).includes(`${nodeId}:${choice.id}`)) return false
   return evaluate(ctx, choice.visibleIf, { bindings: {} })
+}
+
+/** "Use an item": the row for the picked item (by id, or by one of its tags), else "anything else" (default: nothing happens). */
+function itemOutcome(ctx: EngineContext, use: NonNullable<Choice['useItem']>, itemId: string | undefined): Outcome {
+  const def = itemId ? ctx.idx.adventure.items.find((i) => i.id === itemId) : undefined
+  const row = itemId ? use.routes.find((r) => r.itemIds?.includes(itemId) || (!!r.itemTag && !!def?.tags.some((t) => t.tagId === r.itemTag))) : undefined
+  if (!row) return use.otherwise ?? { to: '$stay', text: 'Nothing happens.' }
+  if (!row.consume || !itemId) return row
+  return { ...row, effects: [{ type: 'removeItem', target: 'actingCharacter', itemId, qty: 1 }, ...(row.effects ?? [])] }
+}
+
+/** Items the given characters carry (shared inventory included), by name. */
+function carried(ctx: EngineContext, ids: string[]): { id: string; name: string }[] {
+  const out = new Map<string, string>()
+  for (const id of ids) for (const [itemId, qty] of Object.entries(inventoryOf(ctx, id))) if (qty > 0) out.set(itemId, ctx.idx.adventure.items.find((i) => i.id === itemId)?.name ?? itemId)
+  return [...out].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
 }

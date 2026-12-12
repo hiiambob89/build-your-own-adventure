@@ -1,7 +1,7 @@
 import type { Adventure, Choice, Effect, StoryNode, WeightedOutcome } from '../../schema'
 import { CheckField, NumberField, Section, SelectField, TargetSelect, TextField } from '../fields'
 import { ChanceField, ConditionField, EffectsField, ModifiersField } from '../logic/fields'
-import { BranchRoutes, KeywordsField, OutcomeEditor, TypedCommands } from './OutcomeEditors'
+import { BranchRoutes, KeywordsField, OutcomeEditor, TypedCommands, UseItemRows } from './OutcomeEditors'
 import { findNodeAnywhere, useEditor } from '../store'
 import { poolOfNode } from '../util'
 import { describeCondition } from '../../engine'
@@ -71,12 +71,29 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
             ['branch', '⑂ Depends on…'],
           ] as const
         ).map(([t, label]) => (
-          <button key={t} role="radio" aria-checked={r.type === t} className={r.type === t ? 'on' : ''} onClick={() => changeType(t)}>
+          <button
+            key={t}
+            role="radio"
+            aria-checked={!choice.useItem && r.type === t}
+            className={!choice.useItem && r.type === t ? 'on' : ''}
+            onClick={() => (choice.useItem ? (set({ useItem: undefined }), changeType(t)) : changeType(t))}
+          >
             {label}
           </button>
         ))}
+        <button
+          role="radio"
+          aria-checked={!!choice.useItem}
+          className={choice.useItem ? 'on' : ''}
+          onClick={() =>
+            !choice.useItem && set({ useItem: { routes: [{ itemIds: adventure.items[0] ? [adventure.items[0].id] : [], to: '$stay' }], otherwise: { to: '$stay', text: 'Nothing happens.' } } })
+          }
+        >
+          🎒 Use an item
+        </button>
       </div>
-      {r.type === 'goto' && (
+      {choice.useItem && <UseItemRows {...oProps} value={choice.useItem} onChange={(useItem) => set({ useItem })} />}
+      {!choice.useItem && r.type === 'goto' && (
         <>
           <TargetSelect adventure={adventure} value={r.to} onChange={(to) => set({ resolution: { ...r, to } })} allowReturn={allowReturn} />
           <TextField
@@ -104,15 +121,15 @@ export function ChoicePanel({ adventure, node, choice }: { adventure: Adventure;
           )}
         </>
       )}
-      {r.type === 'check' && (
+      {!choice.useItem && r.type === 'check' && (
         <>
           <ChanceField title="Odds" value={r.chance} onChange={(chance) => set({ resolution: { ...r, chance } })} ctx={ctx} />
           <OutcomeEditor {...oProps} title="✓ Success" value={r.success} onChange={(o) => set({ resolution: { ...r, success: o } })} />
           <OutcomeEditor {...oProps} title="✗ Failure" value={r.failure} onChange={(o) => set({ resolution: { ...r, failure: o } })} />
         </>
       )}
-      {r.type === 'branch' && <BranchRoutes {...oProps} value={r} onChange={(v) => set({ resolution: v })} />}
-      {r.type === 'weighted' && (
+      {!choice.useItem && r.type === 'branch' && <BranchRoutes {...oProps} value={r} onChange={(v) => set({ resolution: v })} />}
+      {!choice.useItem && r.type === 'weighted' && (
         <>
           {r.outcomes.map((o, i) => {
             const setO = (p: Partial<WeightedOutcome>) => set({ resolution: { ...r, outcomes: r.outcomes.map((x, k) => (k === i ? { ...x, ...p } : x)) } })
@@ -282,6 +299,14 @@ function summarizeChoice(a: Adventure, c: Choice): string {
   const once = (c.once ? ' Can be taken once.' : '') + (c.secret ? ` Secret: ${c.keywords?.length ? `players find it by typing “${c.keywords[0]}”` : 'only the DM can take it'}.` : '')
   const enc = c.encounterRoll ? ` Then ${typeof c.encounterRoll.chance.base === 'number' ? `${c.encounterRoll.chance.base}%` : 'a'} chance of a random encounter.` : ''
   const fx = c.effects?.length ? ` Runs ${c.effects.length} effect${c.effects.length === 1 ? '' : 's'} first.` : ''
+  if (c.useItem) {
+    const item = (id: string) => a.items.find((i) => i.id === id)?.name ?? '?'
+    const rows = c.useItem.routes.map(
+      (x: NonNullable<Choice['useItem']>['routes'][number]) =>
+        `${x.itemTag ? `any ${a.tags.find((t) => t.id === x.itemTag)?.name ?? '?'}` : (x.itemIds ?? []).map(item).join(' / ') || '(no item)'} → ${destName(a, x.to)}`,
+    )
+    return `Use an item: ${rows.join('; ')}; anything else → ${destName(a, c.useItem.otherwise?.to ?? '$stay')}.${fx}${gate}${once}${enc}`
+  }
   if (r.type === 'goto') return `${r.to === '$stay' ? (r.text ? 'Pops up its description, then they stay here.' : 'Stays here.') : `Goes to ${destName(a, r.to)}.`}${fx}${gate}${once}${enc}`
   if (r.type === 'check') {
     const base = typeof r.chance.base === 'number' ? `${r.chance.base}%` : 'formula'

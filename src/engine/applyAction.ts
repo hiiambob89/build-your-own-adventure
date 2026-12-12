@@ -76,7 +76,7 @@ export function applyAction(adventure: Adventure, state: RunState, action: Actio
       sellItem(ctx, action.shopId, action.itemId, action.characterId, action.qty)
       break
     case 'takeChoice':
-      takeChoice(ctx, action.choiceId, action.actorIds)
+      takeChoice(ctx, action.choiceId, action.actorIds, false, undefined, undefined, action.itemId)
       break
     case 'minigameStart': {
       const p = draft.pendingInput

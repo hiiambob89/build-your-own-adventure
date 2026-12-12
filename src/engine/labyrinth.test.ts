@@ -162,10 +162,19 @@ describe('The Crimson Labyrinth', () => {
     ;(pick(d, 'Try the heavy door'), at(d, 'Two sealed holes'))
     pick(d, "Speak the merchant's words over the left hole")
     ;(pick(d, 'Climb down the whistling hole'), at(d, 'The whistling tunnel'))
+    // the vines: no "use the powder" button; you pick what to use
+    expect(d.views().some((v) => /powder/i.test(v.choice.label))).toBe(false)
+    expect(d.views().find((v) => v.choice.label === 'Push on into the wind')?.enabled).toBe(false)
+    const vines = d.views().find((v) => v.choice.label === 'Deal with the vines')!
+    expect(vines.items?.map((i) => i.id)).toEqual(expect.arrayContaining(['short-sword', 'hatchet', 'powder', 'blue-orb']))
+    d.act({ type: 'takeChoice', choiceId: vines.choice.id, itemId: 'blue-orb' })
+    expect(d.lastLogs(1)[0]).toBe('That does nothing to the vines.')
     const actor = d.state.currentActorIds[0] ?? 'pc-1'
     const h0 = d.char(actor).hp!.current
-    pick(d, 'Use the powder')
+    d.act({ type: 'takeChoice', choiceId: vines.choice.id, itemId: 'powder' }) // works, but the wind blows it back
     expect(d.char(actor).hp!.current).toBe(h0 - 3)
+    expect(has(d, 'powder')).toBe(false)
+    expect(on(d, 'vines-cleared')).toBe(true)
     for (let i = 0; i < 20 && title(d) === 'The whistling tunnel' && d.state.status === 'playing'; i++) pick(d, 'Push on into the wind')
     expect(['Onwards and upwards', 'Lost in the labyrinth']).toContain(title(d))
   })
@@ -211,5 +220,16 @@ describe('The Crimson Labyrinth', () => {
     expect(d.char('pc-1').hp!.current).toBe(5)
     expect(d.lastLogs(6)).toContain('Rook: “revive our friend”')
     expect(d.lastLogs(6).join('\n')).not.toContain('Examine the altar')
+  })
+
+  it('a blade cuts the vines without hurting anyone', () => {
+    const d = new Driver(adv, 4, 'dm')
+    d.act({ type: 'dmJump', groupId: d.state.groups[0].id, nodeId: 'whistling-tunnel', runOnEnter: false }, 'dm')
+    const hp = Object.values(d.state.characters).map((c) => c.hp!.current)
+    d.act({ type: 'takeChoice', choiceId: 'c-hard-vines', itemId: 'hatchet' })
+    expect(on(d, 'vines-cleared')).toBe(true)
+    expect(Object.values(d.state.characters).map((c) => c.hp!.current)).toEqual(hp)
+    expect(has(d, 'hatchet')).toBe(true) // not used up
+    expect(d.views().find((v) => v.choice.label === 'Push on into the wind')?.enabled).toBe(true)
   })
 })

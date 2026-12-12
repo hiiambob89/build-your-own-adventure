@@ -1,70 +1,224 @@
 {
-  "schemaVersion": 1,
-  "kind": "adventure",
-  "id": "obby-demo",
-  "title": "Obby demo",
-  "description": "Plain choose-your-own-adventure: no stats, items, or dice.",
-  "settings": {
-    "inventoryMode": "shared",
-    "partyMode": "together",
-    "defaultShowOdds": "hidden",
-    "healthEnabled": false,
-    "defaultMaxHp": 10,
-    "deathAtZeroHealth": true,
-    "ghostsEnabled": false,
-    "allowPlayerCharacterCreation": false,
-    "defaultChanceMin": 0,
-    "defaultChanceMax": 100,
-    "reactionDepthLimit": 10
+ "schemaVersion": 1,
+ "kind": "adventure",
+ "id": "obby-demo",
+ "title": "Obby demo",
+ "description": "Plain choose-your-own-adventure: no stats, items, or dice.",
+ "settings": {
+  "inventoryMode": "shared",
+  "partyMode": "together",
+  "defaultShowOdds": "hidden",
+  "healthEnabled": true,
+  "defaultMaxHp": 10,
+  "deathAtZeroHealth": true,
+  "ghostsEnabled": false,
+  "allowPlayerCharacterCreation": false,
+  "defaultChanceMin": 0,
+  "defaultChanceMax": 100,
+  "reactionDepthLimit": 10
+ },
+ "stats": [],
+ "tags": [
+  {
+   "id": "dead",
+   "name": "Dead",
+   "kind": "status",
+   "scopes": [
+    "character",
+    "enemy"
+   ],
+   "system": true,
+   "description": "Cannot act. Applied at 0 HP when death is enabled."
   },
-  "stats": [],
-  "tags": [
-    { "id": "dead", "name": "Dead", "kind": "status", "scopes": ["character", "enemy"], "system": true, "description": "Cannot act. Applied at 0 HP when death is enabled." },
-    { "id": "ghost", "name": "Ghost", "kind": "status", "scopes": ["character"], "system": true, "description": "Dead but may take choices marked ghost-allowed." },
-    { "id": "allow-split", "name": "Allow split", "kind": "plain", "scopes": ["node"], "system": true, "description": "The party may split up at this node." }
-  ],
-  "classes": [],
-  "characters": [{ "id": "mira", "name": "Mira", "stats": {}, "tags": [], "items": [] }],
-  "items": [],
-  "enemies": [],
-  "pools": [],
-  "nodes": [
+  {
+   "id": "ghost",
+   "name": "Ghost",
+   "kind": "status",
+   "scopes": [
+    "character"
+   ],
+   "system": true,
+   "description": "Dead but may take choices marked ghost-allowed."
+  },
+  {
+   "id": "allow-split",
+   "name": "Allow split",
+   "kind": "plain",
+   "scopes": [
+    "node"
+   ],
+   "system": true,
+   "description": "The party may split up at this node."
+  }
+ ],
+ "classes": [],
+ "characters": [
+  {
+   "id": "mira",
+   "name": "Mira",
+   "stats": {},
+   "tags": [],
+   "items": [
     {
-      "id": "s",
-      "type": "start",
-      "title": "The gap",
-      "text": "A run of ledges.",
-      "position": { "x": 0, "y": 0 },
-      "tags": [],
-      "choices": [
-        {
-          "id": "c-run",
-          "label": "Run the ledges",
-          "resolution": { "type": "goto", "to": "$stay" },
-          "effects": [
-            {
-              "type": "minigame",
-              "game": { "kind": "platform", "level": ["..........", ".S......G.", "##########"], "lives": 3 },
-              "success": [{ "type": "gotoNode", "nodeId": "win" }],
-              "failure": [{ "type": "message", "text": "You fall." }]
-            }
-          ]
-        },
-        {
-          "id": "c-pit",
-          "label": "Try the pit",
-          "resolution": { "type": "goto", "to": "$stay" },
-          "effects": [
-            {
-              "type": "minigame",
-              "game": { "kind": "platform", "level": ["..........", ".S.....G..", "###....###"], "lives": 2 },
-              "success": [],
-              "failure": [{ "type": "message", "text": "Down you go." }]
-            }
-          ]
-        }
-      ]
+     "itemId": "sword",
+     "qty": 1
     },
-    { "id": "win", "type": "ending", "title": "Across", "text": "You made it.", "position": { "x": 0, "y": 200 }, "tags": [], "choices": [] }
-  ]
+    {
+     "itemId": "powder",
+     "qty": 1
+    },
+    {
+     "itemId": "rope",
+     "qty": 1
+    }
+   ]
+  }
+ ],
+ "items": [
+  {
+   "id": "sword",
+   "name": "Short sword",
+   "tags": []
+  },
+  {
+   "id": "powder",
+   "name": "Grey-purple powder",
+   "tags": []
+  },
+  {
+   "id": "rope",
+   "name": "Rope",
+   "tags": []
+  }
+ ],
+ "enemies": [],
+ "pools": [],
+ "nodes": [
+  {
+   "id": "s",
+   "type": "start",
+   "title": "The gap",
+   "text": "A run of ledges.",
+   "position": {
+    "x": 0,
+    "y": 0
+   },
+   "tags": [],
+   "choices": [
+    {
+     "id": "c-run",
+     "label": "Run the ledges",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "effects": [
+      {
+       "type": "minigame",
+       "game": {
+        "kind": "platform",
+        "level": [
+         "..........",
+         ".S......G.",
+         "##########"
+        ],
+        "lives": 3
+       },
+       "success": [
+        {
+         "type": "gotoNode",
+         "nodeId": "win"
+        }
+       ],
+       "failure": [
+        {
+         "type": "message",
+         "text": "You fall."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "c-pit",
+     "label": "Try the pit",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "effects": [
+      {
+       "type": "minigame",
+       "game": {
+        "kind": "platform",
+        "level": [
+         "..........",
+         ".S.....G..",
+         "###....###"
+        ],
+        "lives": 2
+       },
+       "success": [],
+       "failure": [
+        {
+         "type": "message",
+         "text": "Down you go."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "c-vines",
+     "label": "Deal with the vines",
+     "resolution": {
+      "type": "goto",
+      "to": "$stay"
+     },
+     "useItem": {
+      "routes": [
+       {
+        "itemIds": [
+         "sword"
+        ],
+        "to": "$stay",
+        "text": "You hack through the vines."
+       },
+       {
+        "itemIds": [
+         "powder"
+        ],
+        "consume": true,
+        "to": "$stay",
+        "text": "The vines wither. The wind throws the powder back in your face.",
+        "effects": [
+         {
+          "type": "damage",
+          "target": "actingCharacter",
+          "amount": 3
+         }
+        ]
+       }
+      ],
+      "otherwise": {
+       "to": "$stay",
+       "text": "That does nothing to the vines."
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "win",
+   "type": "ending",
+   "title": "Across",
+   "text": "You made it.",
+   "position": {
+    "x": 0,
+    "y": 200
+   },
+   "tags": [],
+   "choices": []
+  }
+ ]
 }
