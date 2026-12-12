@@ -37,8 +37,6 @@ function game(d: Driver, success: boolean) {
   d.act({ type: 'minigameResult', resumeToken: p.resumeToken, success, score: 0 })
 }
 const at = (d: Driver, t: string) => expect(title(d)).toBe(t)
-/** The current scene's text as players read it (conditional bits filled in). */
-const renderSceneText = (d: Driver) => buildView(adv, d.state).slides[0]
 /** Take a choice; if a phantom turns up on the way, keep still until it's gone. */
 function walk(d: Driver, label: string) {
   pick(d, label)
@@ -57,26 +55,6 @@ function meetPhantom(d: Driver) {
   at(d, 'A phantom')
 }
 const heroes = ['pc-1', 'pc-2', 'pc-3']
-/** The shortest way through the maze: A1 → A2 → A3 → B3 → B4 → C4 → C3 → D3 → D4 → the pillar (the hinged floor in B4 can drop you back to B3). */
-function throughMaze(d: Driver) {
-  pick(d, 'Go down into the corridors')
-  const route: [string, string][] = [
-    ['Corridors A1', 'Go south'],
-    ['Corridors A2', 'Go south'],
-    ['Corridors A3', 'Go east'],
-    ['Corridors B3', 'Go south'],
-    ['Corridors B4', 'Go east'],
-    ['Corridors C4', 'Go north'],
-    ['Corridors C3', 'Go east'],
-    ['Corridors D3', 'Go south'],
-    ['Corridors D4', 'Go east'],
-  ]
-  for (let i = 0; i < 60 && title(d) !== 'A basin of still water' && d.state.status === 'playing'; i++) {
-    const step = route.find(([room]) => room === title(d))
-    if (!step) throw new Error(`lost in the maze at ${title(d)}`)
-    pick(d, step[1])
-  }
-}
 /**
  * The Warden fight, played like a person would: strikes land anywhere from a graze to a good hit (rarely dead centre),
  * and each dodge round takes the dodging bot's hits plus `sloppy` extra (a human misjudging). `mercy`: ACT and SPARE instead.
@@ -211,8 +189,7 @@ describe('The Crimson Labyrinth', () => {
     // the wooden structure: phantoms may turn up on the way; keep still and carry on
     for (const l of ['Go into the wooden structure', 'Climb the ladder', 'Go up', 'Push the heavy door']) walk(d, l)
     at(d, 'Beyond the structure')
-    throughMaze(d)
-    at(d, 'A basin of still water')
+    ;(pick(d, 'Go down the stair'), at(d, 'A basin of still water'))
     pick(d, 'Drink from the basin')
     ;(pick(d, 'Follow the slope down'), at(d, 'The hall before the pillar'))
     pick(d, 'Step into the ring')
@@ -395,41 +372,11 @@ describe('The Crimson Labyrinth', () => {
     expect(d.views().find((v) => v.choice.label === 'Climb down the well')?.hiddenFromPlayers).toBe(true) // DM still sees it, players don't
   })
 
-  it('the maze: marks are remembered, traps can be spotted or searched out, the hinged floor drops you back', () => {
+  it('the structure leads straight down to the basin, and the basin back up', () => {
     const d = new Driver(adv, 9, 'dm')
-    d.act({ type: 'dmJump', groupId: d.state.groups[0].id, nodeId: 'm00', runOnEnter: true }, 'dm')
-    at(d, 'Corridors A1')
-    expect(renderSceneText(d)).not.toContain('scratched an X')
-    pick(d, 'Scratch a mark on the wall')
-    ;(pick(d, 'Go east'), at(d, 'Corridors B1')) // darts
-    ;(pick(d, 'Go west'), at(d, 'Corridors A1'))
-    expect(renderSceneText(d)).toContain('scratched an X')
-    // a trap that is searched out stays safe
-    d.act({ type: 'dmJump', groupId: d.state.groups[0].id, nodeId: 'm13', runOnEnter: false }, 'dm')
-    d.dm({ type: 'dmForceRoll', override: { type: 'success' } })
-    pick(d, 'Search for traps')
-    const hp = Object.values(d.state.characters).map((c) => c.hp!.current)
-    ;(pick(d, 'Go north'), pick(d, 'Go south')) // B4 → B3 → B4 again: no slide now
-    at(d, 'Corridors B4')
-    expect(Object.values(d.state.characters).map((c) => c.hp!.current)).toEqual(hp)
-    // the hinged floor (unsearched copy in a fresh run): a missed spot drops them back to B3
-    const e = new Driver(adv, 9, 'dm')
-    e.act({ type: 'dmJump', groupId: e.state.groups[0].id, nodeId: 'm12', runOnEnter: false }, 'dm')
-    e.dm({ type: 'dmForceRoll', override: { type: 'failure' } })
-    pick(e, 'Go south')
-    at(e, 'Corridors B3')
-    expect(e.state.log.some((l) => l.message.includes('slide back down'))).toBe(true)
-  })
-
-  it('the skeleton has a flask that heals', () => {
-    const d = new Driver(adv, 3, 'dm')
-    d.act({ type: 'dmJump', groupId: d.state.groups[0].id, nodeId: 'm03', runOnEnter: false }, 'dm')
-    pick(d, 'Search the skeleton')
-    expect(has(d, 'flask')).toBe(true)
-    d.state.characters['pc-1'].hp!.current = 3
-    d.act({ type: 'useItem', characterId: 'pc-1', itemId: 'flask' } as never)
-    expect(d.char('pc-1').hp!.current).toBe(7)
-    expect(has(d, 'flask')).toBe(false)
+    d.act({ type: 'dmJump', groupId: d.state.groups[0].id, nodeId: 'w-exit', runOnEnter: false }, 'dm')
+    ;(pick(d, 'Go down the stair'), at(d, 'A basin of still water'))
+    ;(pick(d, 'Back up the stair'), at(d, 'Beyond the structure'))
   })
 
   describe('the Warden (boss before the pillar)', () => {
