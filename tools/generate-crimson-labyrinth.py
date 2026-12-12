@@ -49,6 +49,9 @@ adv['tags'] += [
     {'id': 'phantoms_left', 'name': 'Phantoms left', 'kind': 'plain', 'scopes': ['game'], 'hasValue': True, 'start': 4, 'quiet': True, 'description': 'Phantoms still haunting the wooden structure. They stop appearing at 0.'},
     tag('phantom-just', 'Phantom just now', 'Set after a phantom encounter so the next room is safe; cleared after the next choice.'),
     tag('sword-taken', 'Encrusted sword taken'),
+    {'id': 'marked', 'name': 'Marked', 'kind': 'plain', 'scopes': ['node'], 'description': 'A maze room the party scratched a mark into.'},
+    {'id': 'disarmed', 'name': 'Disarmed', 'kind': 'plain', 'scopes': ['node'], 'description': 'A maze trap that has been found and jammed.'},
+    tag('flask-taken', 'Flask taken'),
     {'id': 'structure', 'name': 'Wooden structure', 'kind': 'plain', 'scopes': ['node'], 'description': 'Rooms of the wooden structure: phantoms can appear here.'},
     {'id': 'blade', 'name': 'Blade', 'kind': 'plain', 'scopes': ['item'], 'description': 'Can cut things (vines, rope).'},
 ]
@@ -59,6 +62,7 @@ adv['items'] = [
     item('short-sword', 'Short sword', 'Notched, but sharp enough.', tags=[{'tagId': 'blade'}], damage={'min': 1, 'max': 3}),
     item('hatchet', 'Hatchet', 'A small woodsman\'s hatchet.', tags=[{'tagId': 'blade'}], damage={'min': 1, 'max': 3}),
     item('encrusted_sword', 'Encrusted sword', 'An old sword crusted over with something pale that glitters. It hums faintly, and the hum gets louder in the dark.', tags=[{'tagId': 'blade'}], damage={'min': 3, 'max': 5}),
+    item('flask', 'Small flask', 'Something thick and sweet. Drinking it closes wounds.', consumable=True, onUse=[{'type': 'heal', 'target': 'actingCharacter', 'amount': 4}]),
     item('copper-key', 'Copper key', 'Small, green at the edges. Warm to the touch.'),
     item('iron-key', 'Iron key', 'Heavy and plain. It hums faintly near the doors.'),
     item('glass-orb', 'Glass orb', 'Clear glass, fist-sized, perfectly smooth.'),
@@ -321,7 +325,71 @@ w_gallery = wroom('w-gallery', 'The upper gallery', '[Draft] A walkway high abov
     go('c-wga-stair', 'Go down to the stairwell', 'w-stair'),
     go('c-wga-well', 'Go down the narrow stairs', 'w-well'),
 ])
-w_exit = node('w-exit', 'Beyond the structure', '[Draft] The door opens onto cold air and a long way down. (To be continued.)', 650, 3650, [], type='ending')
+w_exit = node('w-exit', 'Beyond the structure', '[Draft] The door opens onto a stair cut into the rock. It goes down a long way, into stone corridors that all look the same.', 650, 3650, [
+    go('c-wx-down', 'Go down into the corridors', 'm00'),
+    go('c-wx-back', 'Back through the door', 'w-gallery'),
+])
+
+# ---------------------------------------------------------------- the maze (4×4), booby traps
+OPEN = {('m00', 'm10'), ('m10', 'm20'), ('m00', 'm01'), ('m20', 'm21'), ('m30', 'm31'), ('m01', 'm02'), ('m11', 'm21'), ('m11', 'm12'), ('m31', 'm32'),
+        ('m02', 'm12'), ('m22', 'm32'), ('m12', 'm13'), ('m22', 'm23'), ('m32', 'm33'), ('m13', 'm23'), ('m02', 'm03')}
+OPEN |= {(b, a) for a, b in OPEN}
+RANDOM_ONE = {'type': 'select', 'pick': 'random', 'from': 'group'}
+here_has = lambda t: {'type': 'hasTag', 'target': 'currentNode', 'tagId': t}
+TRAPS = {
+    'm10': ('Darts hiss out of holes in the walls.', 'A tripwire, ankle-high. You step over it.', [hurt(2, RANDOM_ONE)]),
+    'm21': ('The floor drops away under one of you into a shallow pit full of broken stone.', 'One flagstone sits a little lower than the others. You go around it.', [hurt(3, RANDOM_ONE)]),
+    'm02': ('A blade swings down out of the ceiling.', 'A thin slot runs across the ceiling. You wait, and a blade swings through it, and you time your way past.', [hurt(3, RANDOM_ONE)]),
+    'm13': ('The floor tilts, and you slide back down the way you came.', 'The floor here is hinged. You keep to the very edge.', [hurt(1, RANDOM_ONE), {'type': 'gotoNode', 'nodeId': 'm12'}]),
+    'm22': ('A vent in the wall coughs out yellow gas. Everyone chokes.', 'There is a vent low in the wall with a crust of yellow around it. You hold your breath and hurry.', [hurt(1, EVERYONE)]),
+    'm31': ('A plate clicks underfoot. Stones come rolling out of a gap in the wall.', 'A loose plate in the floor. You step over it.', [hurt(2, RANDOM_ONE)]),
+}
+def maze_cell(cid):
+    x, y = int(cid[1]), int(cid[2])
+    dirs = [('north', f'm{x}{y-1}'), ('east', f'm{x+1}{y}'), ('south', f'm{x}{y+1}'), ('west', f'm{x-1}{y}')]
+    exits = [(d, t) for d, t in dirs if (cid, t) in OPEN]
+    if cid == 'm33': exits.append(('east', 'pillar'))
+    if cid == 'm00': exits.append(('up the stair', 'w-exit'))
+    names = [d for d, _ in exits]
+    say_exits = names[0] if len(names) == 1 else ', '.join(names[:-1]) + ' and ' + names[-1]
+    text = f"[Draft] Grey stone corridors, all the same. Passages lead {say_exits}.{{if node.marked}} Someone has scratched an X into the wall here. Probably you.{{end}}"
+    choices = [go(f'c-{cid}-{d.split()[0]}', f'Go {d}', t) for d, t in exits]
+    choices.append(look(f'c-{cid}-mark', 'Scratch a mark on the wall', 'You scratch an X into the stone, deep enough to find again.', visibleIf={'type': 'not', 'condition': here_has('marked')}, effects=[{'type': 'addTag', 'target': 'currentNode', 'tagId': 'marked'}]))
+    on_enter = []
+    if cid in TRAPS:
+        hit, spot, harm = TRAPS[cid]
+        on_enter = [{'type': 'if', 'when': {'type': 'not', 'condition': here_has('disarmed')}, 'then': [
+            {'type': 'roll', 'label': 'Spot the trap', 'chance': {'base': 35}, 'words': ['spotted', 'missed'],
+             'success': [say(spot), {'type': 'addTag', 'target': 'currentNode', 'tagId': 'disarmed'}],
+             'failure': [say(hit), *harm]},
+        ]}]
+        choices.append({'id': f'c-{cid}-search', 'label': 'Search for traps', 'visibleIf': {'type': 'not', 'condition': here_has('disarmed')},
+                        'resolution': {'type': 'check', 'chance': {'base': 60}, 'label': 'Search',
+                                       'success': {'to': '$stay', 'text': 'You find the mechanism and jam it with a sliver of stone. Safe, now.', 'effects': [{'type': 'addTag', 'target': 'currentNode', 'tagId': 'disarmed'}]},
+                                       'failure': {'to': '$stay', 'text': "You search every crack and find nothing. That doesn't mean there's nothing."}}})
+    if cid == 'm03':
+        text += " A skeleton sits slumped against the end wall."
+        choices.append(look('c-m03-skeleton', 'Search the skeleton', 'Its hand is closed around a small stoppered flask. It gives it up easily. **You take the flask.**', visibleIf=off('flask-taken'), effects=[give('flask'), set_('flask-taken')]))
+    if cid == 'm30':
+        text += " Words are scratched into the wall at the dead end."
+        choices.append(look('c-m30-words', 'Read the scratched words', '"IT WANTS THE RIGHT COLOUR. I HAD THE WRONG ONE."\n\nUnderneath, in a different hand, just a tally of days.'))
+    n = node(cid, f'Corridors {"ABCD"[x]}{y + 1}', text, 300 + x * 260, 3900 + y * 240, choices, hideTitle=True)  # players see no title; the DM sees the grid square
+    if on_enter: n['onEnter'] = on_enter
+    return n
+maze = [maze_cell(f'm{x}{y}') for y in range(4) for x in range(4)]
+pillar = node('pillar', 'The red pillar', '[Draft] The corridor opens into a round chamber. In the middle stands a pillar of deep red stone, taller than any of you, with a shallow cup carved into its top. The air smells like iron.', 1300, 4620, [
+    look('c-pillar-read', 'Read the inscription', 'Letters cut around the base of the pillar, worn shallow:\n\n*Give me the colour of what was spilled, and I will open. Give me the colour of the cold, and I will take what I am owed.*'),
+    {'id': 'c-pillar-orb', 'label': 'Place something in the cup', 'resolution': {'type': 'goto', 'to': '$stay'}, 'useItem': {
+        'routes': [
+            {'itemIds': ['crimson-orb'], 'consume': True, 'to': 'red-ending', 'text': 'The crimson orb settles into the cup. The smoke inside it pours down into the pillar, and the pillar splits along a seam you never saw, and opens.'},
+            {'itemIds': ['blue-orb'], 'consume': True, 'to': 'harvest', 'text': 'The blue orb settles into the cup. The pillar goes cold. Then it starts to pull.'},
+        ],
+        'otherwise': {'to': '$stay', 'text': 'It sits in the cup. Nothing happens.'},
+    }},
+    go('c-pillar-back', 'Back into the corridors', 'm33'),
+])
+red_end = node('red-ending', 'Through the red pillar', '[Draft] Beyond the pillar, stairs climb toward daylight. (The ending: write what waits up there.)', 1300, 4860, [], type='ending')
+harvest = node('harvest', 'The harvest', '[Draft] One by one, something is drawn out of each of you, thin and pale as breath, and pulled into the stone. The pillar glows blue. Your bodies stay standing for a long time.', 1600, 4860, [], type='ending')
 
 phantom_enemy = {
     'id': 'phantom', 'name': 'Phantom', 'description': 'A pale shape that glows when it is close. Ordinary weapons pass right through it.',
@@ -375,7 +443,7 @@ adv['triggers'] = adv.get('triggers', []) + [
 ]
 over = node(OVER, 'Lost in the labyrinth', '[Draft] The labyrinth keeps you.', 950, 2520, [], type='ending')
 
-adv['nodes'] = [n for n in adv['nodes']] + [court, obby, merchant, trial, body, holes, hard, easy, w_gate, w_hall, w_collapsed, w_well, w_stair, w_store, w_gallery, w_exit, over]
+adv['nodes'] = [n for n in adv['nodes']] + [court, obby, merchant, trial, body, holes, hard, easy, w_gate, w_hall, w_collapsed, w_well, w_stair, w_store, w_gallery, w_exit, *maze, pillar, red_end, harvest, over]
 out = os.path.join(HERE, '..', 'src', 'templates', 'projects', 'the-crimson-labyrinth.adventure.json')
 json.dump(adv, open(out, 'w'), indent=2, ensure_ascii=False)
 print('scenes', len(adv['nodes']), 'items', len(adv['items']), 'tags', len(adv['tags']))

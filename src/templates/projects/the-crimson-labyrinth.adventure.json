@@ -223,6 +223,33 @@
       "quiet": true
     },
     {
+      "id": "marked",
+      "name": "Marked",
+      "kind": "plain",
+      "scopes": [
+        "node"
+      ],
+      "description": "A maze room the party scratched a mark into."
+    },
+    {
+      "id": "disarmed",
+      "name": "Disarmed",
+      "kind": "plain",
+      "scopes": [
+        "node"
+      ],
+      "description": "A maze trap that has been found and jammed."
+    },
+    {
+      "id": "flask-taken",
+      "name": "Flask taken",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true
+    },
+    {
       "id": "structure",
       "name": "Wooden structure",
       "kind": "plain",
@@ -317,6 +344,20 @@
         "min": 3,
         "max": 5
       }
+    },
+    {
+      "id": "flask",
+      "name": "Small flask",
+      "description": "Something thick and sweet. Drinking it closes wounds.",
+      "tags": [],
+      "consumable": true,
+      "onUse": [
+        {
+          "type": "heal",
+          "target": "actingCharacter",
+          "amount": 4
+        }
+      ]
     },
     {
       "id": "copper-key",
@@ -2424,12 +2465,1573 @@
     },
     {
       "id": "w-exit",
-      "type": "ending",
+      "type": "story",
       "title": "Beyond the structure",
-      "text": "[Draft] The door opens onto cold air and a long way down. (To be continued.)",
+      "text": "[Draft] The door opens onto a stair cut into the rock. It goes down a long way, into stone corridors that all look the same.",
       "position": {
         "x": 650,
         "y": 3650
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-wx-down",
+          "label": "Go down into the corridors",
+          "resolution": {
+            "type": "goto",
+            "to": "m00"
+          }
+        },
+        {
+          "id": "c-wx-back",
+          "label": "Back through the door",
+          "resolution": {
+            "type": "goto",
+            "to": "w-gallery"
+          }
+        }
+      ]
+    },
+    {
+      "id": "m00",
+      "type": "story",
+      "title": "Corridors A1",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead east, south and up the stair.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 300,
+        "y": 3900
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m00-east",
+          "label": "Go east",
+          "resolution": {
+            "type": "goto",
+            "to": "m10"
+          }
+        },
+        {
+          "id": "c-m00-south",
+          "label": "Go south",
+          "resolution": {
+            "type": "goto",
+            "to": "m01"
+          }
+        },
+        {
+          "id": "c-m00-up",
+          "label": "Go up the stair",
+          "resolution": {
+            "type": "goto",
+            "to": "w-exit"
+          }
+        },
+        {
+          "id": "c-m00-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        }
+      ],
+      "hideTitle": true
+    },
+    {
+      "id": "m10",
+      "type": "story",
+      "title": "Corridors B1",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead east and west.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 560,
+        "y": 3900
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m10-east",
+          "label": "Go east",
+          "resolution": {
+            "type": "goto",
+            "to": "m20"
+          }
+        },
+        {
+          "id": "c-m10-west",
+          "label": "Go west",
+          "resolution": {
+            "type": "goto",
+            "to": "m00"
+          }
+        },
+        {
+          "id": "c-m10-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        },
+        {
+          "id": "c-m10-search",
+          "label": "Search for traps",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "disarmed"
+            }
+          },
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 60
+            },
+            "label": "Search",
+            "success": {
+              "to": "$stay",
+              "text": "You find the mechanism and jam it with a sliver of stone. Safe, now.",
+              "effects": [
+                {
+                  "type": "addTag",
+                  "target": "currentNode",
+                  "tagId": "disarmed"
+                }
+              ]
+            },
+            "failure": {
+              "to": "$stay",
+              "text": "You search every crack and find nothing. That doesn't mean there's nothing."
+            }
+          }
+        }
+      ],
+      "hideTitle": true,
+      "onEnter": [
+        {
+          "type": "if",
+          "when": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "disarmed"
+            }
+          },
+          "then": [
+            {
+              "type": "roll",
+              "label": "Spot the trap",
+              "chance": {
+                "base": 35
+              },
+              "words": [
+                "spotted",
+                "missed"
+              ],
+              "success": [
+                {
+                  "type": "message",
+                  "text": "A tripwire, ankle-high. You step over it."
+                },
+                {
+                  "type": "addTag",
+                  "target": "currentNode",
+                  "tagId": "disarmed"
+                }
+              ],
+              "failure": [
+                {
+                  "type": "message",
+                  "text": "Darts hiss out of holes in the walls."
+                },
+                {
+                  "type": "damage",
+                  "target": {
+                    "type": "select",
+                    "pick": "random",
+                    "from": "group"
+                  },
+                  "amount": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m20",
+      "type": "story",
+      "title": "Corridors C1",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead south and west.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 820,
+        "y": 3900
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m20-south",
+          "label": "Go south",
+          "resolution": {
+            "type": "goto",
+            "to": "m21"
+          }
+        },
+        {
+          "id": "c-m20-west",
+          "label": "Go west",
+          "resolution": {
+            "type": "goto",
+            "to": "m10"
+          }
+        },
+        {
+          "id": "c-m20-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        }
+      ],
+      "hideTitle": true
+    },
+    {
+      "id": "m30",
+      "type": "story",
+      "title": "Corridors D1",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead south.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end} Words are scratched into the wall at the dead end.",
+      "position": {
+        "x": 1080,
+        "y": 3900
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m30-south",
+          "label": "Go south",
+          "resolution": {
+            "type": "goto",
+            "to": "m31"
+          }
+        },
+        {
+          "id": "c-m30-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        },
+        {
+          "id": "c-m30-words",
+          "label": "Read the scratched words",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "\"IT WANTS THE RIGHT COLOUR. I HAD THE WRONG ONE.\"\n\nUnderneath, in a different hand, just a tally of days."
+          },
+          "kind": "explore"
+        }
+      ],
+      "hideTitle": true
+    },
+    {
+      "id": "m01",
+      "type": "story",
+      "title": "Corridors A2",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead north and south.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 300,
+        "y": 4140
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m01-north",
+          "label": "Go north",
+          "resolution": {
+            "type": "goto",
+            "to": "m00"
+          }
+        },
+        {
+          "id": "c-m01-south",
+          "label": "Go south",
+          "resolution": {
+            "type": "goto",
+            "to": "m02"
+          }
+        },
+        {
+          "id": "c-m01-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        }
+      ],
+      "hideTitle": true
+    },
+    {
+      "id": "m11",
+      "type": "story",
+      "title": "Corridors B2",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead east and south.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 560,
+        "y": 4140
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m11-east",
+          "label": "Go east",
+          "resolution": {
+            "type": "goto",
+            "to": "m21"
+          }
+        },
+        {
+          "id": "c-m11-south",
+          "label": "Go south",
+          "resolution": {
+            "type": "goto",
+            "to": "m12"
+          }
+        },
+        {
+          "id": "c-m11-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        }
+      ],
+      "hideTitle": true
+    },
+    {
+      "id": "m21",
+      "type": "story",
+      "title": "Corridors C2",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead north and west.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 820,
+        "y": 4140
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m21-north",
+          "label": "Go north",
+          "resolution": {
+            "type": "goto",
+            "to": "m20"
+          }
+        },
+        {
+          "id": "c-m21-west",
+          "label": "Go west",
+          "resolution": {
+            "type": "goto",
+            "to": "m11"
+          }
+        },
+        {
+          "id": "c-m21-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        },
+        {
+          "id": "c-m21-search",
+          "label": "Search for traps",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "disarmed"
+            }
+          },
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 60
+            },
+            "label": "Search",
+            "success": {
+              "to": "$stay",
+              "text": "You find the mechanism and jam it with a sliver of stone. Safe, now.",
+              "effects": [
+                {
+                  "type": "addTag",
+                  "target": "currentNode",
+                  "tagId": "disarmed"
+                }
+              ]
+            },
+            "failure": {
+              "to": "$stay",
+              "text": "You search every crack and find nothing. That doesn't mean there's nothing."
+            }
+          }
+        }
+      ],
+      "hideTitle": true,
+      "onEnter": [
+        {
+          "type": "if",
+          "when": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "disarmed"
+            }
+          },
+          "then": [
+            {
+              "type": "roll",
+              "label": "Spot the trap",
+              "chance": {
+                "base": 35
+              },
+              "words": [
+                "spotted",
+                "missed"
+              ],
+              "success": [
+                {
+                  "type": "message",
+                  "text": "One flagstone sits a little lower than the others. You go around it."
+                },
+                {
+                  "type": "addTag",
+                  "target": "currentNode",
+                  "tagId": "disarmed"
+                }
+              ],
+              "failure": [
+                {
+                  "type": "message",
+                  "text": "The floor drops away under one of you into a shallow pit full of broken stone."
+                },
+                {
+                  "type": "damage",
+                  "target": {
+                    "type": "select",
+                    "pick": "random",
+                    "from": "group"
+                  },
+                  "amount": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m31",
+      "type": "story",
+      "title": "Corridors D2",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead north and south.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 1080,
+        "y": 4140
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m31-north",
+          "label": "Go north",
+          "resolution": {
+            "type": "goto",
+            "to": "m30"
+          }
+        },
+        {
+          "id": "c-m31-south",
+          "label": "Go south",
+          "resolution": {
+            "type": "goto",
+            "to": "m32"
+          }
+        },
+        {
+          "id": "c-m31-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        },
+        {
+          "id": "c-m31-search",
+          "label": "Search for traps",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "disarmed"
+            }
+          },
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 60
+            },
+            "label": "Search",
+            "success": {
+              "to": "$stay",
+              "text": "You find the mechanism and jam it with a sliver of stone. Safe, now.",
+              "effects": [
+                {
+                  "type": "addTag",
+                  "target": "currentNode",
+                  "tagId": "disarmed"
+                }
+              ]
+            },
+            "failure": {
+              "to": "$stay",
+              "text": "You search every crack and find nothing. That doesn't mean there's nothing."
+            }
+          }
+        }
+      ],
+      "hideTitle": true,
+      "onEnter": [
+        {
+          "type": "if",
+          "when": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "disarmed"
+            }
+          },
+          "then": [
+            {
+              "type": "roll",
+              "label": "Spot the trap",
+              "chance": {
+                "base": 35
+              },
+              "words": [
+                "spotted",
+                "missed"
+              ],
+              "success": [
+                {
+                  "type": "message",
+                  "text": "A loose plate in the floor. You step over it."
+                },
+                {
+                  "type": "addTag",
+                  "target": "currentNode",
+                  "tagId": "disarmed"
+                }
+              ],
+              "failure": [
+                {
+                  "type": "message",
+                  "text": "A plate clicks underfoot. Stones come rolling out of a gap in the wall."
+                },
+                {
+                  "type": "damage",
+                  "target": {
+                    "type": "select",
+                    "pick": "random",
+                    "from": "group"
+                  },
+                  "amount": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m02",
+      "type": "story",
+      "title": "Corridors A3",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead north, east and south.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 300,
+        "y": 4380
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m02-north",
+          "label": "Go north",
+          "resolution": {
+            "type": "goto",
+            "to": "m01"
+          }
+        },
+        {
+          "id": "c-m02-east",
+          "label": "Go east",
+          "resolution": {
+            "type": "goto",
+            "to": "m12"
+          }
+        },
+        {
+          "id": "c-m02-south",
+          "label": "Go south",
+          "resolution": {
+            "type": "goto",
+            "to": "m03"
+          }
+        },
+        {
+          "id": "c-m02-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        },
+        {
+          "id": "c-m02-search",
+          "label": "Search for traps",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "disarmed"
+            }
+          },
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 60
+            },
+            "label": "Search",
+            "success": {
+              "to": "$stay",
+              "text": "You find the mechanism and jam it with a sliver of stone. Safe, now.",
+              "effects": [
+                {
+                  "type": "addTag",
+                  "target": "currentNode",
+                  "tagId": "disarmed"
+                }
+              ]
+            },
+            "failure": {
+              "to": "$stay",
+              "text": "You search every crack and find nothing. That doesn't mean there's nothing."
+            }
+          }
+        }
+      ],
+      "hideTitle": true,
+      "onEnter": [
+        {
+          "type": "if",
+          "when": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "disarmed"
+            }
+          },
+          "then": [
+            {
+              "type": "roll",
+              "label": "Spot the trap",
+              "chance": {
+                "base": 35
+              },
+              "words": [
+                "spotted",
+                "missed"
+              ],
+              "success": [
+                {
+                  "type": "message",
+                  "text": "A thin slot runs across the ceiling. You wait, and a blade swings through it, and you time your way past."
+                },
+                {
+                  "type": "addTag",
+                  "target": "currentNode",
+                  "tagId": "disarmed"
+                }
+              ],
+              "failure": [
+                {
+                  "type": "message",
+                  "text": "A blade swings down out of the ceiling."
+                },
+                {
+                  "type": "damage",
+                  "target": {
+                    "type": "select",
+                    "pick": "random",
+                    "from": "group"
+                  },
+                  "amount": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m12",
+      "type": "story",
+      "title": "Corridors B3",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead north, south and west.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 560,
+        "y": 4380
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m12-north",
+          "label": "Go north",
+          "resolution": {
+            "type": "goto",
+            "to": "m11"
+          }
+        },
+        {
+          "id": "c-m12-south",
+          "label": "Go south",
+          "resolution": {
+            "type": "goto",
+            "to": "m13"
+          }
+        },
+        {
+          "id": "c-m12-west",
+          "label": "Go west",
+          "resolution": {
+            "type": "goto",
+            "to": "m02"
+          }
+        },
+        {
+          "id": "c-m12-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        }
+      ],
+      "hideTitle": true
+    },
+    {
+      "id": "m22",
+      "type": "story",
+      "title": "Corridors C3",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead east and south.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 820,
+        "y": 4380
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m22-east",
+          "label": "Go east",
+          "resolution": {
+            "type": "goto",
+            "to": "m32"
+          }
+        },
+        {
+          "id": "c-m22-south",
+          "label": "Go south",
+          "resolution": {
+            "type": "goto",
+            "to": "m23"
+          }
+        },
+        {
+          "id": "c-m22-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        },
+        {
+          "id": "c-m22-search",
+          "label": "Search for traps",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "disarmed"
+            }
+          },
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 60
+            },
+            "label": "Search",
+            "success": {
+              "to": "$stay",
+              "text": "You find the mechanism and jam it with a sliver of stone. Safe, now.",
+              "effects": [
+                {
+                  "type": "addTag",
+                  "target": "currentNode",
+                  "tagId": "disarmed"
+                }
+              ]
+            },
+            "failure": {
+              "to": "$stay",
+              "text": "You search every crack and find nothing. That doesn't mean there's nothing."
+            }
+          }
+        }
+      ],
+      "hideTitle": true,
+      "onEnter": [
+        {
+          "type": "if",
+          "when": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "disarmed"
+            }
+          },
+          "then": [
+            {
+              "type": "roll",
+              "label": "Spot the trap",
+              "chance": {
+                "base": 35
+              },
+              "words": [
+                "spotted",
+                "missed"
+              ],
+              "success": [
+                {
+                  "type": "message",
+                  "text": "There is a vent low in the wall with a crust of yellow around it. You hold your breath and hurry."
+                },
+                {
+                  "type": "addTag",
+                  "target": "currentNode",
+                  "tagId": "disarmed"
+                }
+              ],
+              "failure": [
+                {
+                  "type": "message",
+                  "text": "A vent in the wall coughs out yellow gas. Everyone chokes."
+                },
+                {
+                  "type": "damage",
+                  "target": {
+                    "type": "select",
+                    "pick": "all",
+                    "from": "party"
+                  },
+                  "amount": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m32",
+      "type": "story",
+      "title": "Corridors D3",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead north, south and west.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 1080,
+        "y": 4380
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m32-north",
+          "label": "Go north",
+          "resolution": {
+            "type": "goto",
+            "to": "m31"
+          }
+        },
+        {
+          "id": "c-m32-south",
+          "label": "Go south",
+          "resolution": {
+            "type": "goto",
+            "to": "m33"
+          }
+        },
+        {
+          "id": "c-m32-west",
+          "label": "Go west",
+          "resolution": {
+            "type": "goto",
+            "to": "m22"
+          }
+        },
+        {
+          "id": "c-m32-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        }
+      ],
+      "hideTitle": true
+    },
+    {
+      "id": "m03",
+      "type": "story",
+      "title": "Corridors A4",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead north.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end} A skeleton sits slumped against the end wall.",
+      "position": {
+        "x": 300,
+        "y": 4620
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m03-north",
+          "label": "Go north",
+          "resolution": {
+            "type": "goto",
+            "to": "m02"
+          }
+        },
+        {
+          "id": "c-m03-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        },
+        {
+          "id": "c-m03-skeleton",
+          "label": "Search the skeleton",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Its hand is closed around a small stoppered flask. It gives it up easily. **You take the flask.**"
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "game",
+              "tagId": "flask-taken"
+            }
+          },
+          "effects": [
+            {
+              "type": "giveItem",
+              "target": "actingCharacter",
+              "itemId": "flask",
+              "qty": 1
+            },
+            {
+              "type": "addTag",
+              "target": "game",
+              "tagId": "flask-taken"
+            }
+          ]
+        }
+      ],
+      "hideTitle": true
+    },
+    {
+      "id": "m13",
+      "type": "story",
+      "title": "Corridors B4",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead north and east.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 560,
+        "y": 4620
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m13-north",
+          "label": "Go north",
+          "resolution": {
+            "type": "goto",
+            "to": "m12"
+          }
+        },
+        {
+          "id": "c-m13-east",
+          "label": "Go east",
+          "resolution": {
+            "type": "goto",
+            "to": "m23"
+          }
+        },
+        {
+          "id": "c-m13-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        },
+        {
+          "id": "c-m13-search",
+          "label": "Search for traps",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "disarmed"
+            }
+          },
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 60
+            },
+            "label": "Search",
+            "success": {
+              "to": "$stay",
+              "text": "You find the mechanism and jam it with a sliver of stone. Safe, now.",
+              "effects": [
+                {
+                  "type": "addTag",
+                  "target": "currentNode",
+                  "tagId": "disarmed"
+                }
+              ]
+            },
+            "failure": {
+              "to": "$stay",
+              "text": "You search every crack and find nothing. That doesn't mean there's nothing."
+            }
+          }
+        }
+      ],
+      "hideTitle": true,
+      "onEnter": [
+        {
+          "type": "if",
+          "when": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "disarmed"
+            }
+          },
+          "then": [
+            {
+              "type": "roll",
+              "label": "Spot the trap",
+              "chance": {
+                "base": 35
+              },
+              "words": [
+                "spotted",
+                "missed"
+              ],
+              "success": [
+                {
+                  "type": "message",
+                  "text": "The floor here is hinged. You keep to the very edge."
+                },
+                {
+                  "type": "addTag",
+                  "target": "currentNode",
+                  "tagId": "disarmed"
+                }
+              ],
+              "failure": [
+                {
+                  "type": "message",
+                  "text": "The floor tilts, and you slide back down the way you came."
+                },
+                {
+                  "type": "damage",
+                  "target": {
+                    "type": "select",
+                    "pick": "random",
+                    "from": "group"
+                  },
+                  "amount": 1
+                },
+                {
+                  "type": "gotoNode",
+                  "nodeId": "m12"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m23",
+      "type": "story",
+      "title": "Corridors C4",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead north and west.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 820,
+        "y": 4620
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m23-north",
+          "label": "Go north",
+          "resolution": {
+            "type": "goto",
+            "to": "m22"
+          }
+        },
+        {
+          "id": "c-m23-west",
+          "label": "Go west",
+          "resolution": {
+            "type": "goto",
+            "to": "m13"
+          }
+        },
+        {
+          "id": "c-m23-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        }
+      ],
+      "hideTitle": true
+    },
+    {
+      "id": "m33",
+      "type": "story",
+      "title": "Corridors D4",
+      "text": "[Draft] Grey stone corridors, all the same. Passages lead north and east.{if node.marked} Someone has scratched an X into the wall here. Probably you.{end}",
+      "position": {
+        "x": 1080,
+        "y": 4620
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-m33-north",
+          "label": "Go north",
+          "resolution": {
+            "type": "goto",
+            "to": "m32"
+          }
+        },
+        {
+          "id": "c-m33-east",
+          "label": "Go east",
+          "resolution": {
+            "type": "goto",
+            "to": "pillar"
+          }
+        },
+        {
+          "id": "c-m33-mark",
+          "label": "Scratch a mark on the wall",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "You scratch an X into the stone, deep enough to find again."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          },
+          "effects": [
+            {
+              "type": "addTag",
+              "target": "currentNode",
+              "tagId": "marked"
+            }
+          ]
+        }
+      ],
+      "hideTitle": true
+    },
+    {
+      "id": "pillar",
+      "type": "story",
+      "title": "The red pillar",
+      "text": "[Draft] The corridor opens into a round chamber. In the middle stands a pillar of deep red stone, taller than any of you, with a shallow cup carved into its top. The air smells like iron.",
+      "position": {
+        "x": 1300,
+        "y": 4620
+      },
+      "tags": [],
+      "choices": [
+        {
+          "id": "c-pillar-read",
+          "label": "Read the inscription",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Letters cut around the base of the pillar, worn shallow:\n\n*Give me the colour of what was spilled, and I will open. Give me the colour of the cold, and I will take what I am owed.*"
+          },
+          "kind": "explore"
+        },
+        {
+          "id": "c-pillar-orb",
+          "label": "Place something in the cup",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay"
+          },
+          "useItem": {
+            "routes": [
+              {
+                "itemIds": [
+                  "crimson-orb"
+                ],
+                "consume": true,
+                "to": "red-ending",
+                "text": "The crimson orb settles into the cup. The smoke inside it pours down into the pillar, and the pillar splits along a seam you never saw, and opens."
+              },
+              {
+                "itemIds": [
+                  "blue-orb"
+                ],
+                "consume": true,
+                "to": "harvest",
+                "text": "The blue orb settles into the cup. The pillar goes cold. Then it starts to pull."
+              }
+            ],
+            "otherwise": {
+              "to": "$stay",
+              "text": "It sits in the cup. Nothing happens."
+            }
+          }
+        },
+        {
+          "id": "c-pillar-back",
+          "label": "Back into the corridors",
+          "resolution": {
+            "type": "goto",
+            "to": "m33"
+          }
+        }
+      ]
+    },
+    {
+      "id": "red-ending",
+      "type": "ending",
+      "title": "Through the red pillar",
+      "text": "[Draft] Beyond the pillar, stairs climb toward daylight. (The ending: write what waits up there.)",
+      "position": {
+        "x": 1300,
+        "y": 4860
+      },
+      "tags": [],
+      "choices": []
+    },
+    {
+      "id": "harvest",
+      "type": "ending",
+      "title": "The harvest",
+      "text": "[Draft] One by one, something is drawn out of each of you, thin and pale as breath, and pulled into the stone. The pillar glows blue. Your bodies stay standing for a long time.",
+      "position": {
+        "x": 1600,
+        "y": 4860
       },
       "tags": [],
       "choices": []

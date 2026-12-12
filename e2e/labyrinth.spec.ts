@@ -2,7 +2,12 @@ import { expect, test, type Page } from '@playwright/test'
 
 /** Take a choice, then close any pop-up cards it opened. */
 async function choose(page: Page, label: string) {
-  await page.getByRole('button', { name: label, exact: true }).first().click()
+  // exact label, or the label plus "→ where it leads" once they've been there
+  const esc = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  await page
+    .getByRole('button', { name: new RegExp(`^${esc}( → .*)?$`) })
+    .first()
+    .click()
   const card = page.locator('.inspect-card')
   for (let i = 0; i < 4 && (await card.count()); i++) await card.getByRole('button', { name: 'Back' }).click()
 }
@@ -165,4 +170,26 @@ test('The wooden structure: a phantom appears; ordinary weapons pass through it;
   }
   await expect(page.getByLabel('Fight')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: /The gatehouse|The long hall/ })).toBeVisible()
+})
+
+test('The maze and the red pillar in the browser', async ({ page }) => {
+  await page.getByLabel('Import file').setInputFiles('src/templates/projects/the-crimson-labyrinth.adventure.json')
+  await page.locator('.adv-row', { hasText: 'The Crimson Labyrinth' }).getByRole('button', { name: 'Run as DM' }).click()
+  await page.getByLabel('Jump to scene').selectOption({ label: 'Corridors A1' })
+  await page.getByRole('button', { name: 'Go', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /Corridors A1/ })).toContainText('hidden from players')
+  await choose(page, 'Scratch a mark on the wall')
+  await choose(page, 'Go east')
+  await choose(page, 'Go west')
+  await expect(page.getByText('Someone has scratched an X into the wall here.', { exact: false })).toBeVisible()
+  await page.screenshot({ path: 'test-results/maze.png' })
+  await page.getByLabel('Jump to scene').selectOption({ label: 'The red pillar' })
+  await page.getByRole('button', { name: 'Go', exact: true }).click()
+  await choose(page, 'Read the inscription')
+  await page.getByRole('button', { name: /Place something in the cup/ }).click()
+  const picker = page.getByRole('group', { name: /Use what for/ })
+  await expect(picker.getByRole('button', { name: 'Short sword' })).toBeVisible()
+  await picker.getByRole('button', { name: 'Short sword' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Nothing happens.')
+  await page.screenshot({ path: 'test-results/pillar.png' })
 })
