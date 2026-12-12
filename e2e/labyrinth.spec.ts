@@ -116,6 +116,53 @@ test('The Crimson Labyrinth: DM + two phones; the whisper reaches one phone; the
   await expect(up).toBeVisible()
   await up.getByRole('button', { name: 'Start', exact: true }).click()
   await expect(rook.getByLabel('Mini-game', { exact: true }).locator('canvas')).toBeVisible()
+  await dm.getByRole('button', { name: 'Pass' }).first().click() // the DM waves them across
   expect(errs).toEqual([])
   await ctx.close()
+})
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/#/')
+  await page.evaluate(() => (localStorage.clear(), localStorage.setItem('cyoa:welcomed', '1')))
+  await page.reload()
+})
+
+test('The wooden structure: a phantom appears; ordinary weapons pass through it; running works', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.getByLabel('Import file').setInputFiles('src/templates/projects/the-crimson-labyrinth.adventure.json')
+  await page.locator('.adv-row', { hasText: 'The Crimson Labyrinth' }).getByRole('button', { name: 'Run as DM' }).click()
+  await page.getByLabel('Jump to scene').selectOption({ label: 'The gatehouse' })
+  await page.getByRole('button', { name: 'Go', exact: true }).click()
+  // walk back and forth until a phantom shows up
+  for (let i = 0; i < 40 && !(await page.getByRole('heading', { name: 'A phantom' }).count()); i++) {
+    const inGate = await page.getByRole('heading', { name: 'The gatehouse' }).count()
+    await choose(page, inGate ? 'Go through the left door' : 'Back to the gatehouse')
+  }
+  await expect(page.getByRole('heading', { name: 'A phantom' })).toBeVisible()
+  await page.screenshot({ path: 'test-results/phantom.png' })
+  await choose(page, 'Fight it')
+  const fight = page.getByLabel('Fight')
+  await expect(fight).toBeVisible()
+  // attack until one lands (attacks can miss): a hit does nothing
+  const through = page.getByText('Your weapon passes straight through it', { exact: false })
+  for (let i = 0; i < 12 && !(await through.count()); i++) {
+    const attack = fight.getByRole('button', { name: /Attack/ }).first()
+    if (await attack.isEnabled().catch(() => false)) {
+      await attack.click()
+      await fight
+        .getByRole('button', { name: /^Phantom/ })
+        .first()
+        .click()
+    } else await page.getByRole('button', { name: /End heroes/ }).click()
+  }
+  await expect(through.first()).toBeVisible()
+  await expect(fight).toContainText('Phantom')
+  await page.screenshot({ path: 'test-results/phantom-fight.png' })
+  for (let i = 0; i < 6 && (await page.getByLabel('Fight').count()); i++) {
+    const flee = page.getByLabel('Fight').getByRole('button', { name: /Flee/ }).first()
+    if (await flee.isEnabled()) await flee.click()
+    else await page.getByRole('button', { name: /End heroes/ }).click()
+  }
+  await expect(page.getByLabel('Fight')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: /The gatehouse|The long hall/ })).toBeVisible()
 })

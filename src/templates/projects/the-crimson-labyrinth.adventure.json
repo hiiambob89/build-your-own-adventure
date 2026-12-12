@@ -192,6 +192,46 @@
       "description": "The vines in the whistling tunnel are gone."
     },
     {
+      "id": "phantoms_left",
+      "name": "Phantoms left",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "hasValue": true,
+      "start": 4,
+      "quiet": true,
+      "description": "Phantoms still haunting the wooden structure. They stop appearing at 0."
+    },
+    {
+      "id": "phantom-just",
+      "name": "Phantom just now",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true,
+      "description": "Set after a phantom encounter so the next room is safe; cleared after the next choice."
+    },
+    {
+      "id": "sword-taken",
+      "name": "Encrusted sword taken",
+      "kind": "plain",
+      "scopes": [
+        "game"
+      ],
+      "quiet": true
+    },
+    {
+      "id": "structure",
+      "name": "Wooden structure",
+      "kind": "plain",
+      "scopes": [
+        "node"
+      ],
+      "description": "Rooms of the wooden structure: phantoms can appear here."
+    },
+    {
       "id": "blade",
       "name": "Blade",
       "kind": "plain",
@@ -244,7 +284,11 @@
         {
           "tagId": "blade"
         }
-      ]
+      ],
+      "damage": {
+        "min": 1,
+        "max": 3
+      }
     },
     {
       "id": "hatchet",
@@ -254,7 +298,25 @@
         {
           "tagId": "blade"
         }
-      ]
+      ],
+      "damage": {
+        "min": 1,
+        "max": 3
+      }
+    },
+    {
+      "id": "encrusted_sword",
+      "name": "Encrusted sword",
+      "description": "An old sword crusted over with something pale that glitters. It hums faintly, and the hum gets louder in the dark.",
+      "tags": [
+        {
+          "tagId": "blade"
+        }
+      ],
+      "damage": {
+        "min": 3,
+        "max": 5
+      }
     },
     {
       "id": "copper-key",
@@ -299,7 +361,72 @@
       "tags": []
     }
   ],
-  "enemies": [],
+  "enemies": [
+    {
+      "id": "phantom",
+      "name": "Phantom",
+      "description": "A pale shape that glows when it is close. Ordinary weapons pass right through it.",
+      "stats": {},
+      "maxHp": 7,
+      "tags": [],
+      "damage": {
+        "min": 1,
+        "max": 3
+      },
+      "reactions": [
+        {
+          "id": "r-phantom-through",
+          "name": "Passes through",
+          "on": "beforeEffect",
+          "match": {
+            "categories": [
+              "damage"
+            ]
+          },
+          "priority": 1,
+          "when": {
+            "type": "not",
+            "condition": {
+              "type": "hasItem",
+              "target": "effectSource",
+              "itemId": "encrusted_sword"
+            }
+          },
+          "do": {
+            "type": "effects",
+            "effects": [
+              {
+                "type": "message",
+                "text": "Your weapon passes straight through it, like swinging at smoke."
+              }
+            ]
+          }
+        },
+        {
+          "id": "r-phantom-block",
+          "name": "Untouchable",
+          "on": "beforeEffect",
+          "match": {
+            "categories": [
+              "damage"
+            ]
+          },
+          "priority": 2,
+          "when": {
+            "type": "not",
+            "condition": {
+              "type": "hasItem",
+              "target": "effectSource",
+              "itemId": "encrusted_sword"
+            }
+          },
+          "do": {
+            "type": "block"
+          }
+        }
+      ]
+    }
+  ],
   "nodes": [
     {
       "id": "C6iV-ymsov",
@@ -1153,15 +1280,24 @@
     },
     {
       "id": "lQrssSpfX_",
-      "type": "ending",
+      "type": "story",
       "title": "Onwards and upwards",
-      "text": "[Draft] The two tunnels meet in a cavern lit from somewhere far above. (To be continued: this is where the orb comes into play.)",
+      "text": "[Draft] The two tunnels meet in a cavern lit from somewhere far above. Built into the far wall is a structure of old dark wood: beams, walkways, shuttered windows, all of it creaking.",
       "position": {
         "x": 600,
         "y": 2520
       },
       "tags": [],
-      "choices": []
+      "choices": [
+        {
+          "id": "c-cavern-enter",
+          "label": "Go into the wooden structure",
+          "resolution": {
+            "type": "goto",
+            "to": "w-gate"
+          }
+        }
+      ]
     },
     {
       "id": "courtyard",
@@ -1934,6 +2070,371 @@
       ]
     },
     {
+      "id": "w-gate",
+      "type": "story",
+      "title": "The gatehouse",
+      "text": "[Draft] A low wooden room. The boards are warped and grey. Doors lead deeper in, and a ladder goes up.",
+      "position": {
+        "x": 600,
+        "y": 2760
+      },
+      "tags": [
+        {
+          "tagId": "structure"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c-wg-hall",
+          "label": "Go through the left door",
+          "resolution": {
+            "type": "goto",
+            "to": "w-hall"
+          },
+          "revealDestination": true
+        },
+        {
+          "id": "c-wg-stair",
+          "label": "Climb the ladder",
+          "resolution": {
+            "type": "goto",
+            "to": "w-stair"
+          },
+          "revealDestination": true
+        },
+        {
+          "id": "c-wg-out",
+          "label": "Back out to the cavern",
+          "resolution": {
+            "type": "goto",
+            "to": "lQrssSpfX_"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-hall",
+      "type": "story",
+      "title": "The long hall",
+      "text": "[Draft] A long hall of wooden pillars. Something has scratched marks into every one of them at the same height.",
+      "position": {
+        "x": 330,
+        "y": 2980
+      },
+      "tags": [
+        {
+          "tagId": "structure"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c-wh-marks",
+          "label": "Look at the marks",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Four marks on every pillar, like fingers dragged through the wood. They are cold to the touch."
+          },
+          "kind": "explore"
+        },
+        {
+          "id": "c-wh-collapsed",
+          "label": "Go to the far end",
+          "resolution": {
+            "type": "goto",
+            "to": "w-collapsed"
+          },
+          "revealDestination": true
+        },
+        {
+          "id": "c-wh-well",
+          "label": "Take the side door",
+          "resolution": {
+            "type": "goto",
+            "to": "w-well"
+          },
+          "revealDestination": true
+        },
+        {
+          "id": "c-wh-back",
+          "label": "Back to the gatehouse",
+          "resolution": {
+            "type": "goto",
+            "to": "w-gate"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-collapsed",
+      "type": "story",
+      "title": "The collapsed room",
+      "text": "[Draft] Half of this room has fallen in. Beams lie across each other like bones.",
+      "position": {
+        "x": 120,
+        "y": 3200
+      },
+      "tags": [
+        {
+          "tagId": "structure"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c-wc-search",
+          "label": "Search under the beams",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Mostly rot and dust. Wedged under one beam: a scrap of cloth, pale and glittering, the same as nothing you have seen yet."
+          },
+          "kind": "explore",
+          "once": true
+        },
+        {
+          "id": "c-wc-back",
+          "label": "Back to the long hall",
+          "resolution": {
+            "type": "goto",
+            "to": "w-hall"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-well",
+      "type": "story",
+      "title": "The well room",
+      "text": "[Draft] A round wooden room built around a stone well. A rope hangs from a crank, frayed through halfway down.",
+      "position": {
+        "x": 450,
+        "y": 3220
+      },
+      "tags": [
+        {
+          "tagId": "structure"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c-ww-look",
+          "label": "Look into the well",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Far down, under black water, something glints. Something long, crusted over."
+          },
+          "kind": "explore",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "game",
+              "tagId": "sword-taken"
+            }
+          }
+        },
+        {
+          "id": "c-ww-climb",
+          "label": "Climb down the well",
+          "visibleIf": {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "game",
+              "tagId": "sword-taken"
+            }
+          },
+          "takenBy": "one",
+          "resolution": {
+            "type": "check",
+            "chance": {
+              "base": 60
+            },
+            "label": "Climb down",
+            "success": {
+              "to": "$stay",
+              "text": "Hand over hand down the slick stone. The water is so cold it burns. Your fingers close on a hilt: **an encrusted sword.** It hums as you pull it free.",
+              "effects": [
+                {
+                  "type": "giveItem",
+                  "target": "actingCharacter",
+                  "itemId": "encrusted_sword",
+                  "qty": 1
+                },
+                {
+                  "type": "addTag",
+                  "target": "game",
+                  "tagId": "sword-taken"
+                }
+              ]
+            },
+            "failure": {
+              "to": "$stay",
+              "text": "Your foot slips on the wet stone and you scrape down the wall before you catch the rope. You climb back up, bleeding.",
+              "effects": [
+                {
+                  "type": "damage",
+                  "target": "actingCharacter",
+                  "amount": 2
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "c-ww-gallery",
+          "label": "Go up the narrow stairs",
+          "resolution": {
+            "type": "goto",
+            "to": "w-gallery"
+          },
+          "revealDestination": true
+        },
+        {
+          "id": "c-ww-back",
+          "label": "Back to the long hall",
+          "resolution": {
+            "type": "goto",
+            "to": "w-hall"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-stair",
+      "type": "story",
+      "title": "The stairwell",
+      "text": "[Draft] The ladder comes up into a tall stairwell. Stairs wind up and down into the dark, and one landing has a door.",
+      "position": {
+        "x": 850,
+        "y": 2980
+      },
+      "tags": [
+        {
+          "tagId": "structure"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c-ws-gallery",
+          "label": "Go up",
+          "resolution": {
+            "type": "goto",
+            "to": "w-gallery"
+          },
+          "revealDestination": true
+        },
+        {
+          "id": "c-ws-store",
+          "label": "Try the door on the landing",
+          "resolution": {
+            "type": "goto",
+            "to": "w-store"
+          },
+          "revealDestination": true
+        },
+        {
+          "id": "c-ws-down",
+          "label": "Back down the ladder",
+          "resolution": {
+            "type": "goto",
+            "to": "w-gate"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-store",
+      "type": "story",
+      "title": "The storeroom",
+      "text": "[Draft] Crates, barrels, sacks, all rotted. Nobody has been here in a very long time. Or nobody alive.",
+      "position": {
+        "x": 1080,
+        "y": 3200
+      },
+      "tags": [
+        {
+          "tagId": "structure"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c-wst-search",
+          "label": "Search the crates",
+          "resolution": {
+            "type": "goto",
+            "to": "$stay",
+            "text": "Empty, or full of dust. One crate has a lid nailed down from the inside."
+          },
+          "kind": "explore",
+          "once": true
+        },
+        {
+          "id": "c-wst-back",
+          "label": "Back to the stairwell",
+          "resolution": {
+            "type": "goto",
+            "to": "w-stair"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-gallery",
+      "type": "story",
+      "title": "The upper gallery",
+      "text": "[Draft] A walkway high above the cavern floor, open on one side. At the far end, a heavy wooden door with no handle, and stairs leading down from the well room.",
+      "position": {
+        "x": 650,
+        "y": 3420
+      },
+      "tags": [
+        {
+          "tagId": "structure"
+        }
+      ],
+      "choices": [
+        {
+          "id": "c-wga-door",
+          "label": "Push the heavy door",
+          "resolution": {
+            "type": "goto",
+            "to": "w-exit"
+          },
+          "revealDestination": true
+        },
+        {
+          "id": "c-wga-stair",
+          "label": "Go down to the stairwell",
+          "resolution": {
+            "type": "goto",
+            "to": "w-stair"
+          }
+        },
+        {
+          "id": "c-wga-well",
+          "label": "Go down the narrow stairs",
+          "resolution": {
+            "type": "goto",
+            "to": "w-well"
+          }
+        }
+      ]
+    },
+    {
+      "id": "w-exit",
+      "type": "ending",
+      "title": "Beyond the structure",
+      "text": "[Draft] The door opens onto cold air and a long way down. (To be continued.)",
+      "position": {
+        "x": 650,
+        "y": 3650
+      },
+      "tags": [],
+      "choices": []
+    },
+    {
       "id": "game-over",
       "type": "ending",
       "title": "Lost in the labyrinth",
@@ -1946,5 +2447,325 @@
       "choices": []
     }
   ],
-  "pools": []
+  "pools": [
+    {
+      "id": "phantoms",
+      "name": "Phantoms",
+      "entries": [
+        {
+          "id": "phantom",
+          "name": "A phantom",
+          "weight": 1,
+          "resolution": "probabilistic",
+          "node": {
+            "id": "enc-phantom",
+            "type": "encounter",
+            "title": "A phantom",
+            "text": "[Draft] The air goes cold. A pale shape drifts out of the boards, glowing faintly, and turns toward you.",
+            "position": {
+              "x": 1250,
+              "y": 2760
+            },
+            "tags": [],
+            "choices": [
+              {
+                "id": "c-ph-still",
+                "label": "Keep very still",
+                "takenBy": "group",
+                "resolution": {
+                  "type": "check",
+                  "chance": {
+                    "base": 55
+                  },
+                  "label": "Keep still",
+                  "success": {
+                    "to": "$return",
+                    "text": "It drifts past, close enough that your breath fogs, and sinks back into the wood.",
+                    "effects": [
+                      {
+                        "type": "addTag",
+                        "target": "game",
+                        "tagId": "phantom-just"
+                      }
+                    ]
+                  },
+                  "failure": {
+                    "to": "$return",
+                    "text": "It passes straight through you. For a moment you can't feel your hands.",
+                    "effects": [
+                      {
+                        "type": "addTag",
+                        "target": "game",
+                        "tagId": "phantom-just"
+                      },
+                      {
+                        "type": "damage",
+                        "target": "actingCharacter",
+                        "amount": 2
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "id": "c-ph-back",
+                "label": "Back away slowly",
+                "takenBy": "group",
+                "resolution": {
+                  "type": "check",
+                  "chance": {
+                    "base": 45
+                  },
+                  "label": "Back away",
+                  "success": {
+                    "to": "$return",
+                    "text": "Step by step you back out of its way. It loses interest and fades.",
+                    "effects": [
+                      {
+                        "type": "addTag",
+                        "target": "game",
+                        "tagId": "phantom-just"
+                      }
+                    ]
+                  },
+                  "failure": {
+                    "to": "$return",
+                    "text": "It follows, faster than you, and its cold catches you before it fades.",
+                    "effects": [
+                      {
+                        "type": "addTag",
+                        "target": "game",
+                        "tagId": "phantom-just"
+                      },
+                      {
+                        "type": "damage",
+                        "target": "actingCharacter",
+                        "amount": 3
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "id": "c-ph-fight",
+                "label": "Fight it",
+                "resolution": {
+                  "type": "goto",
+                  "to": "enc-phantom-fight"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": "phantom-fight",
+          "name": "Fighting a phantom",
+          "weight": 0,
+          "resolution": "combat",
+          "node": {
+            "id": "enc-phantom-fight",
+            "type": "encounter",
+            "title": "Fighting the phantom",
+            "text": "[Draft] It comes at you, glowing brighter.",
+            "position": {
+              "x": 1250,
+              "y": 3000
+            },
+            "tags": [],
+            "choices": []
+          },
+          "enemies": [
+            {
+              "enemyId": "phantom",
+              "count": 1
+            }
+          ],
+          "combat": {
+            "intro": "The phantom glows brighter and comes at you.",
+            "victory": {
+              "to": "$return",
+              "text": "The encrusted blade bites, and the phantom tears apart like smoke in a draft.",
+              "effects": [
+                {
+                  "type": "modifyTag",
+                  "target": "game",
+                  "tagId": "phantoms_left",
+                  "add": -1
+                },
+                {
+                  "type": "addTag",
+                  "target": "game",
+                  "tagId": "phantom-just"
+                }
+              ]
+            },
+            "flee": {
+              "chance": {
+                "base": 75
+              },
+              "outcome": {
+                "to": "$return",
+                "text": "You run, and it doesn't follow.",
+                "effects": [
+                  {
+                    "type": "random",
+                    "options": [
+                      {
+                        "weight": 60,
+                        "effects": []
+                      },
+                      {
+                        "weight": 40,
+                        "effects": [
+                          {
+                            "type": "message",
+                            "text": "It rakes a cold hand across your back as you run."
+                          },
+                          {
+                            "type": "damage",
+                            "target": "actingCharacter",
+                            "amount": 2
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "addTag",
+                    "target": "game",
+                    "tagId": "phantom-just"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "triggers": [
+    {
+      "id": "t-phantom",
+      "name": "A phantom appears",
+      "on": "enterNode",
+      "chance": {
+        "base": 30
+      },
+      "priority": 1,
+      "when": {
+        "type": "all",
+        "conditions": [
+          {
+            "type": "hasTag",
+            "target": "currentNode",
+            "tagId": "structure"
+          },
+          {
+            "type": "formula",
+            "formula": "game.phantoms_left > 0"
+          },
+          {
+            "type": "not",
+            "condition": {
+              "type": "hasTag",
+              "target": "game",
+              "tagId": "phantom-just"
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "type": "triggerEncounter",
+          "poolId": "phantoms",
+          "entryId": "phantom"
+        }
+      ]
+    },
+    {
+      "id": "t-glow",
+      "name": "Something glows",
+      "on": "enterNode",
+      "chance": {
+        "base": 25
+      },
+      "priority": 2,
+      "when": {
+        "type": "all",
+        "conditions": [
+          {
+            "type": "hasTag",
+            "target": "currentNode",
+            "tagId": "structure"
+          },
+          {
+            "type": "formula",
+            "formula": "game.phantoms_left > 0"
+          }
+        ]
+      },
+      "effects": [
+        {
+          "type": "random",
+          "options": [
+            {
+              "weight": 1,
+              "effects": [
+                {
+                  "type": "message",
+                  "text": "Between the boards, a pale glow swells and fades."
+                }
+              ]
+            },
+            {
+              "weight": 1,
+              "effects": [
+                {
+                  "type": "message",
+                  "text": "Somewhere above you, the wood creaks, and something glows for a moment and is gone."
+                }
+              ]
+            },
+            {
+              "weight": 1,
+              "effects": [
+                {
+                  "type": "message",
+                  "text": "Your breath fogs. Then it doesn't."
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t-phantom-calm",
+      "name": "The next room is safe again",
+      "on": "afterChoice",
+      "priority": 9,
+      "when": {
+        "type": "all",
+        "conditions": [
+          {
+            "type": "hasTag",
+            "target": "game",
+            "tagId": "phantom-just"
+          },
+          {
+            "type": "hasTag",
+            "target": "currentNode",
+            "tagId": "structure"
+          }
+        ]
+      },
+      "effects": [
+        {
+          "type": "removeTag",
+          "target": "game",
+          "tagId": "phantom-just"
+        }
+      ]
+    }
+  ]
 }

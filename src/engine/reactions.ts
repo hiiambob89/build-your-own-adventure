@@ -33,12 +33,7 @@ export function reactionsFor(ctx: EngineContext, characterId: string): ReactionS
   if (c.enemy) for (const r of ctx.idx.enemies.get(c.enemy.enemyId)?.reactions ?? []) out.push({ reaction: r, ownerId: characterId, origin: { kind: 'enemy', enemyId: c.enemy.enemyId } })
   return out
     .map((x, i) => ({ x, i }))
-    .sort(
-      (a, b) =>
-        (a.x.reaction.priority ?? 0) - (b.x.reaction.priority ?? 0) ||
-        ORIGIN_RANK[a.x.origin.kind] - ORIGIN_RANK[b.x.origin.kind] ||
-        a.i - b.i,
-    )
+    .sort((a, b) => (a.x.reaction.priority ?? 0) - (b.x.reaction.priority ?? 0) || ORIGIN_RANK[a.x.origin.kind] - ORIGIN_RANK[b.x.origin.kind] || a.i - b.i)
     .map((y) => y.x)
 }
 
@@ -52,7 +47,8 @@ export function matches(reaction: Reaction, effect: Effect, categories: string[]
 function originName(ctx: EngineContext, src: ReactionSource): string {
   if (src.origin.kind === 'item') return ctx.idx.items.get(src.origin.itemId)?.name ?? src.origin.itemId
   if (src.origin.kind === 'tag') return ctx.idx.tags.get(src.origin.tagId)?.name ?? src.origin.tagId
-  if (src.origin.kind === 'enemy') return ctx.idx.enemies.get(src.origin.enemyId)?.name ?? src.origin.enemyId
+  // an enemy's own reaction: name the reaction ("Phantom's Untouchable"), not the enemy twice
+  if (src.origin.kind === 'enemy') return src.reaction.name || (ctx.idx.enemies.get(src.origin.enemyId)?.name ?? src.origin.enemyId)
   return ctx.idx.classes.get(src.origin.classId)?.name ?? src.origin.classId
 }
 
@@ -93,23 +89,14 @@ function tooDeep(ctx: EngineContext, depth: number): boolean {
  * on:'targeted' — after a select/choose picks candidates, drop anyone protected by a matching 'block'
  * reaction and pull in the next candidate so the count is still met if possible.
  */
-export function applyTargetedReactions(
-  ctx: EngineContext,
-  effect: Effect,
-  categories: string[],
-  picked: string[],
-  remaining: string[],
-  depth: number,
-): string[] {
+export function applyTargetedReactions(ctx: EngineContext, effect: Effect, categories: string[], picked: string[], remaining: string[], depth: number): string[] {
   if (tooDeep(ctx, depth)) return picked
   const pool = [...remaining]
   const out: string[] = []
   const queue = [...picked]
   while (queue.length) {
     const id = queue.shift()!
-    const blocker = reactionsFor(ctx, id).find(
-      (src) => src.reaction.on === 'targeted' && src.reaction.do.type === 'block' && matches(src.reaction, effect, categories) && fires(ctx, src, undefined),
-    )
+    const blocker = reactionsFor(ctx, id).find((src) => src.reaction.on === 'targeted' && src.reaction.do.type === 'block' && matches(src.reaction, effect, categories) && fires(ctx, src, undefined))
     if (blocker) {
       consume(ctx, blocker)
       log(ctx, { kind: 'reaction', message: `${characterName(ctx, id)}'s ${originName(ctx, blocker)} keeps them from being singled out.` })
@@ -128,15 +115,7 @@ export type BeforeResult = { type: 'proceed'; amount?: number } | { type: 'block
  * on:'beforeEffect' for one target. Reaction-run effects are appended to `deferred` (the caller pushes
  * them after it finishes the current effect).
  */
-export function applyBeforeReactions(
-  ctx: EngineContext,
-  effect: Effect,
-  categories: string[],
-  targetId: string,
-  amount: number | undefined,
-  frame: ExecFrame,
-  deferred: ExecFrame[],
-): BeforeResult {
+export function applyBeforeReactions(ctx: EngineContext, effect: Effect, categories: string[], targetId: string, amount: number | undefined, frame: ExecFrame, deferred: ExecFrame[]): BeforeResult {
   const depth = frame.context.reactionDepth
   const list = reactionsFor(ctx, targetId).filter((s) => s.reaction.on === 'beforeEffect' && matches(s.reaction, effect, categories))
   if (!list.length || tooDeep(ctx, depth)) return { type: 'proceed', amount }
@@ -173,14 +152,7 @@ export function applyBeforeReactions(
 }
 
 /** on:'afterEffect': run matching reactions' effects. */
-export function applyAfterReactions(
-  ctx: EngineContext,
-  effect: Effect,
-  categories: string[],
-  targetId: string,
-  frame: ExecFrame,
-  deferred: ExecFrame[],
-): void {
+export function applyAfterReactions(ctx: EngineContext, effect: Effect, categories: string[], targetId: string, frame: ExecFrame, deferred: ExecFrame[]): void {
   const depth = frame.context.reactionDepth
   const list = reactionsFor(ctx, targetId).filter((s) => s.reaction.on === 'afterEffect' && matches(s.reaction, effect, categories))
   if (!list.length || tooDeep(ctx, depth)) return

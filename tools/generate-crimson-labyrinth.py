@@ -46,14 +46,19 @@ adv['tags'] += [
     tag('hole-hard-open', 'Whistling hole open'),
     tag('hole-easy-open', 'Quiet hole open'),
     tag('vines-cleared', 'Vines cleared', 'The vines in the whistling tunnel are gone.'),
+    {'id': 'phantoms_left', 'name': 'Phantoms left', 'kind': 'plain', 'scopes': ['game'], 'hasValue': True, 'start': 4, 'quiet': True, 'description': 'Phantoms still haunting the wooden structure. They stop appearing at 0.'},
+    tag('phantom-just', 'Phantom just now', 'Set after a phantom encounter so the next room is safe; cleared after the next choice.'),
+    tag('sword-taken', 'Encrusted sword taken'),
+    {'id': 'structure', 'name': 'Wooden structure', 'kind': 'plain', 'scopes': ['node'], 'description': 'Rooms of the wooden structure: phantoms can appear here.'},
     {'id': 'blade', 'name': 'Blade', 'kind': 'plain', 'scopes': ['item'], 'description': 'Can cut things (vines, rope).'},
 ]
 
 def item(id, name, desc, **k):
     return {'id': id, 'name': name, 'description': desc, 'tags': [], **k}
 adv['items'] = [
-    item('short-sword', 'Short sword', 'Notched, but sharp enough.', tags=[{'tagId': 'blade'}]),
-    item('hatchet', 'Hatchet', 'A small woodsman\'s hatchet.', tags=[{'tagId': 'blade'}]),
+    item('short-sword', 'Short sword', 'Notched, but sharp enough.', tags=[{'tagId': 'blade'}], damage={'min': 1, 'max': 3}),
+    item('hatchet', 'Hatchet', 'A small woodsman\'s hatchet.', tags=[{'tagId': 'blade'}], damage={'min': 1, 'max': 3}),
+    item('encrusted_sword', 'Encrusted sword', 'An old sword crusted over with something pale that glitters. It hums faintly, and the hum gets louder in the dark.', tags=[{'tagId': 'blade'}], damage={'min': 3, 'max': 5}),
     item('copper-key', 'Copper key', 'Small, green at the edges. Warm to the touch.'),
     item('iron-key', 'Iron key', 'Heavy and plain. It hums faintly near the doors.'),
     item('glass-orb', 'Glass orb', 'Clear glass, fist-sized, perfectly smooth.'),
@@ -271,10 +276,106 @@ hard = node(HARD, 'The whistling tunnel', '[Draft] The wind never stops down her
 easy = node(EASY, 'The quiet tunnel', '[Draft] Still air, soft earth underfoot. Roots hang from the ceiling. There is no climbing back up.', 760, 2250, [
     go('c-easy-on', 'Follow the tunnel', ONWARDS),
 ])
-onwards = keep(ONWARDS, type='ending', title='Onwards and upwards', text='[Draft] The two tunnels meet in a cavern lit from somewhere far above. (To be continued: this is where the orb comes into play.)', position={'x': 600, 'y': 2520}, choices=[])
+onwards = keep(ONWARDS, type='story', title='Onwards and upwards', text='[Draft] The two tunnels meet in a cavern lit from somewhere far above. Built into the far wall is a structure of old dark wood: beams, walkways, shuttered windows, all of it creaking.', position={'x': 600, 'y': 2520}, choices=[
+    go('c-cavern-enter', 'Go into the wooden structure', 'w-gate'),
+])
+# ---------------------------------------------------------------- the wooden structure (phantoms)
+WS = [{'tagId': 'structure'}]
+def wroom(id, title, text, x, y, choices):
+    return node(id, title, text, x, y, choices, tags=WS)
+w_gate = wroom('w-gate', 'The gatehouse', '[Draft] A low wooden room. The boards are warped and grey. Doors lead deeper in, and a ladder goes up.', 600, 2760, [
+    go('c-wg-hall', 'Go through the left door', 'w-hall', revealDestination=True),
+    go('c-wg-stair', 'Climb the ladder', 'w-stair', revealDestination=True),
+    go('c-wg-out', 'Back out to the cavern', ONWARDS),
+])
+w_hall = wroom('w-hall', 'The long hall', '[Draft] A long hall of wooden pillars. Something has scratched marks into every one of them at the same height.', 330, 2980, [
+    look('c-wh-marks', 'Look at the marks', 'Four marks on every pillar, like fingers dragged through the wood. They are cold to the touch.'),
+    go('c-wh-collapsed', 'Go to the far end', 'w-collapsed', revealDestination=True),
+    go('c-wh-well', 'Take the side door', 'w-well', revealDestination=True),
+    go('c-wh-back', 'Back to the gatehouse', 'w-gate'),
+])
+w_collapsed = wroom('w-collapsed', 'The collapsed room', '[Draft] Half of this room has fallen in. Beams lie across each other like bones.', 120, 3200, [
+    look('c-wc-search', 'Search under the beams', 'Mostly rot and dust. Wedged under one beam: a scrap of cloth, pale and glittering, the same as nothing you have seen yet.', once=True),
+    go('c-wc-back', 'Back to the long hall', 'w-hall'),
+])
+w_well = wroom('w-well', 'The well room', '[Draft] A round wooden room built around a stone well. A rope hangs from a crank, frayed through halfway down.', 450, 3220, [
+    look('c-ww-look', 'Look into the well', 'Far down, under black water, something glints. Something long, crusted over.', visibleIf=off('sword-taken')),
+    {'id': 'c-ww-climb', 'label': 'Climb down the well', 'visibleIf': off('sword-taken'), 'takenBy': 'one',
+     'resolution': {'type': 'check', 'chance': {'base': 60}, 'label': 'Climb down',
+                    'success': {'to': '$stay', 'text': 'Hand over hand down the slick stone. The water is so cold it burns. Your fingers close on a hilt: **an encrusted sword.** It hums as you pull it free.', 'effects': [give('encrusted_sword'), set_('sword-taken')]},
+                    'failure': {'to': '$stay', 'text': 'Your foot slips on the wet stone and you scrape down the wall before you catch the rope. You climb back up, bleeding.', 'effects': [hurt(2)]}}},
+    go('c-ww-gallery', 'Go up the narrow stairs', 'w-gallery', revealDestination=True),
+    go('c-ww-back', 'Back to the long hall', 'w-hall'),
+])
+w_stair = wroom('w-stair', 'The stairwell', '[Draft] The ladder comes up into a tall stairwell. Stairs wind up and down into the dark, and one landing has a door.', 850, 2980, [
+    go('c-ws-gallery', 'Go up', 'w-gallery', revealDestination=True),
+    go('c-ws-store', 'Try the door on the landing', 'w-store', revealDestination=True),
+    go('c-ws-down', 'Back down the ladder', 'w-gate'),
+])
+w_store = wroom('w-store', 'The storeroom', '[Draft] Crates, barrels, sacks, all rotted. Nobody has been here in a very long time. Or nobody alive.', 1080, 3200, [
+    look('c-wst-search', 'Search the crates', 'Empty, or full of dust. One crate has a lid nailed down from the inside.', once=True),
+    go('c-wst-back', 'Back to the stairwell', 'w-stair'),
+])
+w_gallery = wroom('w-gallery', 'The upper gallery', '[Draft] A walkway high above the cavern floor, open on one side. At the far end, a heavy wooden door with no handle, and stairs leading down from the well room.', 650, 3420, [
+    go('c-wga-door', 'Push the heavy door', 'w-exit', revealDestination=True),
+    go('c-wga-stair', 'Go down to the stairwell', 'w-stair'),
+    go('c-wga-well', 'Go down the narrow stairs', 'w-well'),
+])
+w_exit = node('w-exit', 'Beyond the structure', '[Draft] The door opens onto cold air and a long way down. (To be continued.)', 650, 3650, [], type='ending')
+
+phantom_enemy = {
+    'id': 'phantom', 'name': 'Phantom', 'description': 'A pale shape that glows when it is close. Ordinary weapons pass right through it.',
+    'stats': {}, 'maxHp': 7, 'tags': [], 'damage': {'min': 1, 'max': 3},
+    'reactions': [
+        {'id': 'r-phantom-through', 'name': 'Passes through', 'on': 'beforeEffect', 'match': {'categories': ['damage']}, 'priority': 1,
+         'when': {'type': 'not', 'condition': {'type': 'hasItem', 'target': 'effectSource', 'itemId': 'encrusted_sword'}},
+         'do': {'type': 'effects', 'effects': [say('Your weapon passes straight through it, like swinging at smoke.')]}},
+        {'id': 'r-phantom-block', 'name': 'Untouchable', 'on': 'beforeEffect', 'match': {'categories': ['damage']}, 'priority': 2,
+         'when': {'type': 'not', 'condition': {'type': 'hasItem', 'target': 'effectSource', 'itemId': 'encrusted_sword'}},
+         'do': {'type': 'block'}},
+    ],
+}
+adv['enemies'] = adv.get('enemies', []) + [phantom_enemy]
+fled_hit = {'type': 'random', 'options': [
+    {'weight': 60, 'effects': []},
+    {'weight': 40, 'effects': [say('It rakes a cold hand across your back as you run.'), hurt(2)]},
+]}
+after_phantom = [set_('phantom-just')]
+adv['pools'] = adv.get('pools', []) + [{'id': 'phantoms', 'name': 'Phantoms', 'entries': [
+    {'id': 'phantom', 'name': 'A phantom', 'weight': 1, 'resolution': 'probabilistic', 'node': node('enc-phantom', 'A phantom', '[Draft] The air goes cold. A pale shape drifts out of the boards, glowing faintly, and turns toward you.', 1250, 2760, [
+        {'id': 'c-ph-still', 'label': 'Keep very still', 'takenBy': 'group', 'resolution': {'type': 'check', 'chance': {'base': 55}, 'label': 'Keep still',
+          'success': {'to': '$return', 'text': 'It drifts past, close enough that your breath fogs, and sinks back into the wood.', 'effects': after_phantom},
+          'failure': {'to': '$return', 'text': 'It passes straight through you. For a moment you can\'t feel your hands.', 'effects': after_phantom + [hurt(2)]}}},
+        {'id': 'c-ph-back', 'label': 'Back away slowly', 'takenBy': 'group', 'resolution': {'type': 'check', 'chance': {'base': 45}, 'label': 'Back away',
+          'success': {'to': '$return', 'text': 'Step by step you back out of its way. It loses interest and fades.', 'effects': after_phantom},
+          'failure': {'to': '$return', 'text': 'It follows, faster than you, and its cold catches you before it fades.', 'effects': after_phantom + [hurt(3)]}}},
+        go('c-ph-fight', 'Fight it', 'enc-phantom-fight'),
+    ], type='encounter')},
+    {'id': 'phantom-fight', 'name': 'Fighting a phantom', 'weight': 0, 'resolution': 'combat', 'node': node('enc-phantom-fight', 'Fighting the phantom', '[Draft] It comes at you, glowing brighter.', 1250, 3000, [], type='encounter'),
+     'enemies': [{'enemyId': 'phantom', 'count': 1}],
+     'combat': {
+        'intro': 'The phantom glows brighter and comes at you.',
+        'victory': {'to': '$return', 'text': 'The encrusted blade bites, and the phantom tears apart like smoke in a draft.', 'effects': [{'type': 'modifyTag', 'target': 'game', 'tagId': 'phantoms_left', 'add': -1}] + after_phantom},
+        'flee': {'chance': {'base': 75}, 'outcome': {'to': '$return', 'text': 'You run, and it doesn\'t follow.', 'effects': [fled_hit] + after_phantom}},
+     }},
+]}]
+adv['triggers'] = adv.get('triggers', []) + [
+    {'id': 't-phantom', 'name': 'A phantom appears', 'on': 'enterNode', 'chance': {'base': 30}, 'priority': 1,
+     'when': all_({'type': 'hasTag', 'target': 'currentNode', 'tagId': 'structure'}, {'type': 'formula', 'formula': 'game.phantoms_left > 0'}, off('phantom-just')),
+     'effects': [{'type': 'triggerEncounter', 'poolId': 'phantoms', 'entryId': 'phantom'}]},
+    {'id': 't-glow', 'name': 'Something glows', 'on': 'enterNode', 'chance': {'base': 25}, 'priority': 2,
+     'when': all_({'type': 'hasTag', 'target': 'currentNode', 'tagId': 'structure'}, {'type': 'formula', 'formula': 'game.phantoms_left > 0'}),
+     'effects': [{'type': 'random', 'options': [
+        {'weight': 1, 'effects': [say('Between the boards, a pale glow swells and fades.')]},
+        {'weight': 1, 'effects': [say('Somewhere above you, the wood creaks, and something glows for a moment and is gone.')]},
+        {'weight': 1, 'effects': [say('Your breath fogs. Then it doesn\'t.')]},
+     ]}]},
+    {'id': 't-phantom-calm', 'name': 'The next room is safe again', 'on': 'afterChoice', 'priority': 9, 'when': all_(on('phantom-just'), {'type': 'hasTag', 'target': 'currentNode', 'tagId': 'structure'}),
+     'effects': [{'type': 'removeTag', 'target': 'game', 'tagId': 'phantom-just'}]},
+]
 over = node(OVER, 'Lost in the labyrinth', '[Draft] The labyrinth keeps you.', 950, 2520, [], type='ending')
 
-adv['nodes'] = [n for n in adv['nodes']] + [court, obby, merchant, trial, body, holes, hard, easy, over]
+adv['nodes'] = [n for n in adv['nodes']] + [court, obby, merchant, trial, body, holes, hard, easy, w_gate, w_hall, w_collapsed, w_well, w_stair, w_store, w_gallery, w_exit, over]
 out = os.path.join(HERE, '..', 'src', 'templates', 'projects', 'the-crimson-labyrinth.adventure.json')
 json.dump(adv, open(out, 'w'), indent=2, ensure_ascii=False)
 print('scenes', len(adv['nodes']), 'items', len(adv['items']), 'tags', len(adv['tags']))

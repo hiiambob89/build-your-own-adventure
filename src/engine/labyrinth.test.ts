@@ -13,7 +13,7 @@ import { validateAdventure } from './validate'
 const r = loadAdventure(raw)
 if (!r.ok) throw new Error(JSON.stringify(r.errors.slice(0, 5)))
 const adv = r.data as Adventure
-const title = (d: Driver) => adv.nodes.find((n) => n.id === d.node)?.title
+const title = (d: Driver) => [...adv.nodes, ...adv.pools.flatMap((p) => p.entries.map((e) => e.node))].find((n) => n.id === d.node)?.title
 
 /** Take a visible, enabled choice in the current scene by its label. */
 function pick(d: Driver, label: string) {
@@ -35,6 +35,28 @@ function game(d: Driver, success: boolean) {
   d.act({ type: 'minigameResult', resumeToken: p.resumeToken, success, score: 0 })
 }
 const at = (d: Driver, t: string) => expect(title(d)).toBe(t)
+/** Take a choice; if a phantom turns up on the way, keep still until it's gone. */
+function walk(d: Driver, label: string) {
+  pick(d, label)
+  for (let i = 0; i < 5 && title(d) === 'A phantom'; i++) pick(d, 'Keep very still')
+}
+const phantomsLeft = (d: Driver) => d.state.gameTags.find((t) => t.tagId === 'phantoms_left')?.value ?? 0
+/** Put the party in the structure's gatehouse (DM jump). */
+function inStructure(seed: number) {
+  const d = new Driver(adv, seed, 'dm')
+  d.act({ type: 'dmJump', groupId: d.state.groups[0].id, nodeId: 'w-gate', runOnEnter: false }, 'dm')
+  return d
+}
+/** Walk back and forth until a phantom appears. */
+function meetPhantom(d: Driver) {
+  for (let i = 0; i < 60 && title(d) !== 'A phantom'; i++) pick(d, title(d) === 'The gatehouse' ? 'Go through the left door' : 'Back to the gatehouse')
+  at(d, 'A phantom')
+}
+const heroes = ['pc-1', 'pc-2', 'pc-3']
+const attackOnce = (d: Driver, actor: string) => {
+  d.dm({ type: 'dmForceRoll', override: { type: 'success' } })
+  d.act({ type: 'combatAct', actorId: actor, act: 'attack', targetIds: ['phantom#1'] })
+}
 const offered = (d: Driver, label: string) => d.views().some((v) => v.choice.label === label)
 const has = (d: Driver, item: string) => (d.state.sharedItems?.[item] ?? 0) > 0 || Object.values(d.state.characters).some((c) => (c.items?.[item] ?? 0) > 0)
 const on = (d: Driver, tag: string) => d.state.gameTags.some((t) => t.tagId === tag && (t.value ?? 1) !== 0)
@@ -134,6 +156,9 @@ describe('The Crimson Labyrinth', () => {
     pick(d, "Speak the stranger's words over the right hole")
     ;(pick(d, 'Climb down the quiet hole'), at(d, 'The quiet tunnel'))
     ;(pick(d, 'Follow the tunnel'), at(d, 'Onwards and upwards'))
+    // the wooden structure: phantoms may turn up on the way; keep still and carry on
+    for (const l of ['Go into the wooden structure', 'Climb the ladder', 'Go up', 'Push the heavy door']) walk(d, l)
+    at(d, 'Beyond the structure')
     expect(d.state.status).toBe('ended')
   })
 
@@ -231,5 +256,79 @@ describe('The Crimson Labyrinth', () => {
     expect(Object.values(d.state.characters).map((c) => c.hp!.current)).toEqual(hp)
     expect(has(d, 'hatchet')).toBe(true) // not used up
     expect(d.views().find((v) => v.choice.label === 'Push on into the wind')?.enabled).toBe(true)
+  })
+
+  it('phantoms turn up in the wooden structure (only there) until none are left', () => {
+    const d = inStructure(11)
+    let met = 0
+    for (let i = 0; i < 40; i++) {
+      pick(d, title(d) === 'The gatehouse' ? 'Go through the left door' : 'Back to the gatehouse')
+      if (title(d) === 'A phantom') {
+        met++
+        pick(d, 'Keep very still')
+        expect(['The gatehouse', 'The long hall']).toContain(title(d)) // back where they were going
+      }
+    }
+    expect(met).toBeGreaterThan(2)
+    expect(met).toBeLessThan(25) // not every room
+    d.state.gameTags = d.state.gameTags.map((t) => (t.tagId === 'phantoms_left' ? { ...t, value: 0 } : t))
+    for (let i = 0; i < 40; i++) {
+      pick(d, title(d) === 'The gatehouse' ? 'Go through the left door' : 'Back to the gatehouse')
+      expect(title(d)).not.toBe('A phantom')
+    }
+  })
+
+  it('ordinary weapons pass through a phantom; the encrusted sword from the well destroys it', () => {
+    const d = inStructure(7)
+    meetPhantom(d)
+    pick(d, 'Fight it')
+    expect(d.state.combat).toBeDefined()
+    attackOnce(d, 'pc-1') // short sword
+    expect(d.state.characters['phantom#1'].hp!.current).toBe(7)
+    expect(d.state.log.some((l) => l.message.includes('passes straight through it'))).toBe(true)
+    expect(d.state.log.some((l) => /Untouchable blocks it\./.test(l.message))).toBe(true)
+    expect(d.state.log.some((l) => /Phantom's Phantom/.test(l.message))).toBe(false)
+    // the sword from the well
+    d.state.sharedItems = { ...d.state.sharedItems, encrusted_sword: 1 }
+    for (let i = 0; i < 12 && d.state.combat; i++) {
+      const who = heroes.find((h) => !d.state.combat!.acted.includes(h) && !d.state.characters[h].tags.some((t) => t.tagId === 'dead'))
+      if (!who) d.dm({ type: 'combatEndTurn' })
+      else attackOnce(d, who)
+    }
+    expect(d.state.combat).toBeUndefined()
+    expect(phantomsLeft(d)).toBe(3)
+    expect(['The gatehouse', 'The long hall']).toContain(title(d))
+  })
+
+  it('running from a phantom usually works, but sometimes it gets a hit in', () => {
+    let hit = 0
+    let clean = 0
+    for (let seed = 1; seed <= 16; seed++) {
+      const d = inStructure(seed)
+      meetPhantom(d)
+      pick(d, 'Fight it')
+      d.dm({ type: 'dmForceRoll', override: { type: 'success' } })
+      d.act({ type: 'combatAct', actorId: 'pc-1', act: 'flee' })
+      expect(d.state.combat).toBeUndefined()
+      if (d.state.log.some((l) => l.message.includes('rakes a cold hand'))) hit++
+      else clean++
+      expect(phantomsLeft(d)).toBe(4) // running doesn't destroy it
+    }
+    expect(hit).toBeGreaterThan(0)
+    expect(clean).toBeGreaterThan(0)
+  })
+
+  it('the well: climbing down can hurt, and finds the encrusted sword', () => {
+    const d = inStructure(5)
+    d.act({ type: 'dmJump', groupId: d.state.groups[0].id, nodeId: 'w-well', runOnEnter: false }, 'dm')
+    for (let i = 0; i < 5 && title(d) === 'A phantom'; i++) pick(d, 'Keep very still')
+    pick(d, 'Look into the well')
+    d.dm({ type: 'dmForceRoll', override: { type: 'failure' } })
+    pick(d, 'Climb down the well')
+    expect(has(d, 'encrusted_sword')).toBe(false)
+    d.dm({ type: 'dmForceRoll', override: { type: 'success' } })
+    pick(d, 'Climb down the well')
+    expect(has(d, 'encrusted_sword')).toBe(true)
+    expect(d.views().find((v) => v.choice.label === 'Climb down the well')?.hiddenFromPlayers).toBe(true) // DM still sees it, players don't
   })
 })

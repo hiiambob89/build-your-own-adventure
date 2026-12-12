@@ -82,6 +82,8 @@ export interface Graph {
   edges: Map<string, Set<string>>
   /** nodes that can be reached from anywhere (global/tag/item/class trigger gotos, game-over node) */
   globalTargets: Set<string>
+  /** encounter scenes inserted by a global rule: their "return to the path" goes back to wherever the party was */
+  returnsAnywhere: Set<string>
 }
 
 /** Build the structural story graph (exported for the editor's path highlighting). */
@@ -162,13 +164,19 @@ export function buildGraph(adv: Adventure): Graph {
     ...adv.items.flatMap((i) => [i.onUse ?? [], ...(i.triggers ?? []).map((x) => x.effects), ...(i.reactions ?? []).map((r) => (r.do.type === 'effects' ? r.do.effects : []))]),
     ...adv.classes.flatMap((c) => [...(c.triggers ?? []).map((x) => x.effects), ...(c.reactions ?? []).map((r) => (r.do.type === 'effects' ? r.do.effects : []))]),
   ]
+  const returnsAnywhere = new Set<string>()
   for (const ch of globalChains) {
     const x = chainExits(ch)
     x.nodes.forEach((n) => globalTargets.add(n))
-    x.pools.forEach((p) => (poolNodes.get(p) ?? []).forEach((n) => globalTargets.add(n)))
+    const pools = new Set(x.pools)
+    for (const e of x.entries) {
+      const n = entryNode.get(e)
+      if (n) (globalTargets.add(n), pools.add(entryPool.get(n)!))
+    }
+    for (const p of pools) (poolNodes.get(p) ?? []).forEach((n) => (globalTargets.add(n), returnsAnywhere.add(n)))
   }
   if (adv.settings.gameOverNodeId && adv.settings.healthEnabled) globalTargets.add(adv.settings.gameOverNodeId)
-  return { edges, globalTargets }
+  return { edges, globalTargets, returnsAnywhere }
 }
 
 /** Tarjan's strongly connected components. */
@@ -310,11 +318,19 @@ export function validateAdventure(adv: Adventure): Problem[] {
   const canFinish = new Set<string>()
   // a dungeon without exitTo ends in its own generated victory ending
   const rq = all.filter((x) => x.node.type === 'ending' || (x.node.dungeon && !x.node.dungeon.exitTo)).map((x) => x.node.id)
-  while (rq.length) {
-    const n = rq.shift()!
-    if (canFinish.has(n)) continue
-    canFinish.add(n)
-    for (const m of rev.get(n) ?? []) rq.push(m)
+  const spread = () => {
+    while (rq.length) {
+      const n = rq.shift()!
+      if (canFinish.has(n)) continue
+      canFinish.add(n)
+      for (const m of rev.get(n) ?? []) rq.push(m)
+    }
+  }
+  spread()
+  // encounters a global rule drops in return to wherever the party was: fine as long as the rest of the map can finish
+  if ([...canFinish].some((n) => !g.returnsAnywhere.has(n))) {
+    rq.push(...g.returnsAnywhere)
+    spread()
   }
   const hasEnding = all.some((x) => x.node.type === 'ending' || (x.node.dungeon && !x.node.dungeon.exitTo))
   if (!hasEnding && adv.nodes.length) push({ severity: 'warning', code: 'cannotFinish', message: 'The adventure has no ending scene.' })
