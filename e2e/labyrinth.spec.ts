@@ -247,7 +247,7 @@ test('The Warden: strike bar, dodge rounds, the boss changes form, and the arch 
   // no odds anywhere for players
   await expect(fight).not.toContainText('%')
 
-  // keep fighting: each round ends in a dodge round; the Warden talks; at 40 HP it changes form
+  // keep fighting: each round ends in a dodge round; at 40 HP it changes form
   const upcoming = page.getByLabel('Mini-game coming up')
   const game = page.getByLabel('Mini-game', { exact: true })
   const card = page.locator('.inspect-card')
@@ -277,10 +277,8 @@ test('The Warden: strike bar, dodge rounds, the boss changes form, and the arch 
       await expect(page.getByRole('group', { name: 'Strike' })).toHaveCount(0)
     } else await page.waitForTimeout(150)
   }
-  expect(sawDodge).toBe(true)
   expect(sawForm).toBe(true)
   await expect(fight).toContainText('The Warden, unmasked')
-  await expect(page.getByText('The Warden: “Turn back.”').first()).toBeVisible()
 
   // finish it: through the last form
   for (let i = 0; i < 80 && (await fight.count()); i++) {
@@ -290,6 +288,8 @@ test('The Warden: strike bar, dodge rounds, the boss changes form, and the arch 
     }
     if (await upcoming.count()) {
       await upcoming.getByRole('button', { name: 'Start', exact: true }).click()
+      await expect(game.locator('canvas')).toBeVisible()
+      sawDodge = true
       await game.getByRole('button', { name: 'Pass' }).click()
       continue
     }
@@ -301,9 +301,12 @@ test('The Warden: strike bar, dodge rounds, the boss changes form, and the arch 
     } else await page.waitForTimeout(150)
   }
   await expect(fight).toHaveCount(0)
+  expect(sawDodge).toBe(true) // (strong strikes can change its form before its first attack, so this is checked over the whole fight)
   for (let i = 0; i < 4 && (await card.count()); i++) await card.getByRole('button', { name: 'Back' }).click()
   await expect(page.getByRole('heading', { name: 'The hall before the pillar' })).toBeVisible()
   await expect(page.getByRole('button', { name: /Go through the arch/ })).not.toContainText('hidden')
+  // it talked on its turns (first form or second, depending on how fast it fell)
+  await expect(page.getByText(/The Warden(, unmasked)?: “(Turn back\.|You have his face\.)”/).first()).toBeVisible()
   await choose(page, 'Go through the arch')
   await expect(page.getByRole('heading', { name: 'The red pillar' })).toBeVisible()
   expect(errs).toEqual([])
