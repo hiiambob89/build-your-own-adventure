@@ -309,7 +309,11 @@ export function tryCommand(ctx: EngineContext, text: string, actorIds?: string[]
   const node = ctx.idx.nodes.get(activeGroup(ctx).nodeId)
   const said = text.trim().slice(0, 200)
   if (!node || !said) return
-  const m = matchTyped(said, node.choices)
+  // a command group whose "only when" fails is skipped, so another group with the same words can answer
+  const m = matchTyped(said, node.choices, (cid, kid) => {
+    const w = node.choices.find((c) => c.id === cid)?.commands?.find((k) => k.id === kid)?.when
+    return !w || evaluate(ctx, w, { bindings: {} })
+  })
   const choice = node.choices.find((c) => c.id === m?.choiceId)
   const cmd = choice?.commands?.find((x) => x.id === m?.commandId)
   const avail = choice && availableToTry(ctx, node.id, choice) && (!cmd?.when || evaluate(ctx, cmd.when, { bindings: {} }))

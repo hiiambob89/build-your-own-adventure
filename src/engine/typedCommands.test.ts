@@ -56,6 +56,21 @@ describe('typed command groups: different words, different results', () => {
     expect(matchTyped('piano', cs)).toEqual({ choiceId: 'c-piano' }) // the label alone → the choice's own result
   })
 
+  it('two groups with the same words: the one whose condition passes right now answers (before / after)', () => {
+    const adv = pianoAdventure()
+    const piano = adv.nodes[0].choices[0]
+    piano.commands = [
+      { id: 't-dark', keywords: ['play piano'], when: { type: 'not', condition: { type: 'hasTag', target: 'game', tagId: 'lit' } }, to: '$stay', text: 'You can’t see the keys.' },
+      { id: 't-light', keywords: ['play piano'], when: { type: 'hasTag', target: 'game', tagId: 'lit' }, to: '$stay', text: 'A waltz.' },
+    ]
+    const d = new Driver(adv, 1)
+    d.act({ type: 'tryCommand', text: 'play the piano' })
+    expect(d.lastLogs(1)[0]).toBe('You can’t see the keys.')
+    d.choose('Light the lamp')
+    d.act({ type: 'tryCommand', text: 'play the piano' })
+    expect(d.lastLogs(1)[0]).toBe('A waltz.')
+  })
+
   it('each group runs its own result; a condition decides whether it works', () => {
     const d = new Driver(pianoAdventure(), 1)
     d.act({ type: 'tryCommand', text: 'play piano' })

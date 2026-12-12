@@ -84,7 +84,12 @@ export function matchCommand(text: string, choices: Pick<Choice, 'id' | 'label' 
 }
 
 /** Like matchCommand, but also says which typed command group matched (its own words → its own result). */
-export function matchTyped(text: string, choices: Pick<Choice, 'id' | 'label' | 'keywords' | 'commands'>[]): { choiceId: string; commandId?: string } | undefined {
+/** usable: when two typed command groups share words, only the ones usable right now (their "only when" passes) are matched. */
+export function matchTyped(
+  text: string,
+  choices: Pick<Choice, 'id' | 'label' | 'keywords' | 'commands'>[],
+  usable?: (choiceId: string, commandId: string) => boolean,
+): { choiceId: string; commandId?: string } | undefined {
   const said = commandWords(text)
   if (!said.length) return undefined
   const has = new Set(said)
@@ -100,7 +105,7 @@ export function matchTyped(text: string, choices: Pick<Choice, 'id' | 'label' | 
   }
   for (const c of choices) {
     tryPhrases(c.keywords, c.id)
-    for (const cmd of c.commands ?? []) tryPhrases(cmd.keywords, c.id, cmd.id)
+    for (const cmd of c.commands ?? []) if (!usable || usable(c.id, cmd.id)) tryPhrases(cmd.keywords, c.id, cmd.id)
     const label = new Set(commandWords(c.label))
     if (said.every((w) => label.has(w))) {
       const score = said.length * 10
