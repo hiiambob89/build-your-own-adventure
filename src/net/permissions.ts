@@ -44,6 +44,11 @@ export function checkClientAction(run: RunState, mine: string[], action: Action,
     case 'minigameResult': {
       const p = run.pendingInput
       if (!p || p.kind !== 'minigame' || p.resumeToken !== action.resumeToken) return no('No game to finish right now.')
+      if (p.playerIds) {
+        // everyone at once: a phone reports only for its own characters, once each
+        if (!action.playerId || !own(action.playerId) || !p.playerIds.includes(action.playerId)) return no('That’s not your game.')
+        return p.results?.[action.playerId] ? no('You’ve already finished this one.') : { ok: true, propose: false }
+      }
       return own(p.playerId) ? { ok: true, propose: false } : no('Another player is playing this one.')
     }
     case 'advanceBeat':

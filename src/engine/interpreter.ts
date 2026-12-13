@@ -358,58 +358,37 @@ export const MINIGAME_TITLES: Record<MinigameSpec['kind'], string> = {
 function runMinigame(ctx: EngineContext, e: Extract<Effect, { type: 'minigame' }>, frame: ExecFrame, scope: Scope): Step {
   const s = ctx.state
   const label = e.label ?? MINIGAME_TITLES[e.game.kind]
-  const r = frame.gameResult
-  if (r) {
+  const results = frame.gameResults ?? (frame.gameResult ? [frame.gameResult] : undefined)
+  if (results) {
     frame.gameResult = undefined
+    frame.gameResults = undefined
     frame.awaitingGame = undefined
     const fx: Effect[] = []
-    const who = s.characters[r.playerId]?.name ?? 'Someone'
-    log(ctx, {
-      kind: 'effect',
-      message: `${who} · ${label}: ${r.success ? 'success' : 'failed'}${e.game.kind === 'dodge' ? ` (${r.score} hit${r.score === 1 ? '' : 's'})` : e.game.kind === 'platform' && r.score > 0 ? ` (${r.score} fall${r.score === 1 ? '' : 's'})` : ''}.`,
-    })
-    const perHit = e.game.kind === 'dodge' ? e.game.damagePerHit : e.game.kind === 'platform' ? e.game.damagePerFall : undefined
-    let dmg = perHit && r.score > 0 ? r.score * perHit : 0
-    if (!r.success && e.failDamage) dmg += e.failDamage
-    if (s.combat?.defending.includes(r.playerId)) dmg = Math.floor(dmg / 2)
-    if (dmg > 0 && s.characters[r.playerId]) fx.push({ type: 'damage', target: { type: 'character', characterId: r.playerId }, amount: dmg, categories: ['attack'] })
-    if (e.everyone) {
-      frame.gameAllOk = (frame.gameAllOk ?? true) && r.success
-      // everyone else still to play: next one up (after this player's damage lands)
-      const next = (frame.gameQueue ?? []).filter((id) => s.characters[id] && !isDead(ctx, id))
-      if (next.length) {
-        frame.gameQueue = next
-        // their damage first, then come back to this effect for the next player
-        return fx.length ? pushChildKeepingIndex(ctx, frame, fx) : startMinigameFor(ctx, e, frame, label, next)
-      }
-      const allOk = frame.gameAllOk
-      frame.gameQueue = undefined
-      frame.gameAllOk = undefined
-      fx.push(...(allOk ? e.success : (e.failure ?? [])))
-      return pushAfter(ctx, frame, [childFrame(frame, fx)])
+    for (const r of results) {
+      const who = s.characters[r.playerId]?.name ?? 'Someone'
+      log(ctx, {
+        kind: 'effect',
+        message: `${who} · ${label}: ${r.success ? 'success' : 'failed'}${e.game.kind === 'dodge' ? ` (${r.score} hit${r.score === 1 ? '' : 's'})` : e.game.kind === 'platform' && r.score > 0 ? ` (${r.score} fall${r.score === 1 ? '' : 's'})` : ''}.`,
+      })
+      const perHit = e.game.kind === 'dodge' ? e.game.damagePerHit : e.game.kind === 'platform' ? e.game.damagePerFall : undefined
+      let dmg = perHit && r.score > 0 ? r.score * perHit : 0
+      if (!r.success && e.failDamage) dmg += e.failDamage
+      if (s.combat?.defending.includes(r.playerId)) dmg = Math.floor(dmg / 2)
+      if (dmg > 0 && s.characters[r.playerId]) fx.push({ type: 'damage', target: { type: 'character', characterId: r.playerId }, amount: dmg, categories: ['attack'] })
     }
-    fx.push(...(r.success ? e.success : (e.failure ?? [])))
+    // everyone: success only if all of them made it
+    fx.push(...(results.every((r) => r.success) ? e.success : (e.failure ?? [])))
     return pushAfter(ctx, frame, [childFrame(frame, fx)])
   }
   // already paused on this game (something else ran meanwhile, e.g. a DM tool): keep the same puzzle and token
   const p = s.pendingInput
   if (p?.kind === 'minigame' && frame.awaitingGame === p.resumeToken && s.status === 'awaitingInput') return 'pause'
-  // 'everyone': between players (after the last one's damage), start the next
-  if (e.everyone && frame.gameQueue?.length) {
-    const next = frame.gameQueue.filter((id) => s.characters[id] && !isDead(ctx, id))
-    if (next.length) return startMinigameFor(ctx, e, frame, label, next)
-    const allOk = frame.gameAllOk ?? false
-    frame.gameQueue = undefined
-    frame.gameAllOk = undefined
-    return pushAfter(ctx, frame, [childFrame(frame, allOk ? e.success : (e.failure ?? []))])
-  }
   if (e.everyone) {
     const players = activeGroup(ctx).characterIds.filter((id: string) => s.characters[id] && !isDead(ctx, id))
     if (!players.length) {
       log(ctx, { kind: 'warning', message: 'Mini-game: nobody to play it; counts as failed.' })
       return pushAfter(ctx, frame, [childFrame(frame, e.failure ?? [])])
     }
-    frame.gameAllOk = true
     return startMinigameFor(ctx, e, frame, label, players)
   }
   const res = resolveTarget(ctx, e.player ?? 'actingCharacter', scope, { purpose: 'effect', answer: frame.answer, confirmable: true })
@@ -423,30 +402,25 @@ function runMinigame(ctx: EngineContext, e: Extract<Effect, { type: 'minigame' }
   return startMinigameFor(ctx, e, frame, label, [playerId])
 }
 
-/** Pause for the first of `queue` to play; the rest wait in frame.gameQueue ('everyone' games). */
-function startMinigameFor(ctx: EngineContext, e: Extract<Effect, { type: 'minigame' }>, frame: ExecFrame, label: string, queue: string[]): Step {
+/** Pause for the game. An 'everyone' game is played by all of `players` at the same time, each on their own screen. */
+function startMinigameFor(ctx: EngineContext, e: Extract<Effect, { type: 'minigame' }>, frame: ExecFrame, label: string, players: string[]): Step {
   const s = ctx.state
-  const [playerId, ...rest] = queue
-  if (e.everyone) frame.gameQueue = rest
+  const [playerId] = players
+  const all = !!e.everyone
   s.pendingInput = {
     kind: 'minigame',
-    prompt: `${s.characters[playerId].name}: ${label}`,
+    prompt: all ? `Everyone: ${label}` : `${s.characters[playerId].name}: ${label}`,
     game: e.game,
     playerId,
+    ...(all ? { playerIds: players } : {}),
     seed: ctx.rng.int(1, 2_000_000_000),
     resumeToken: String(s.seq),
     start: e.start && e.start !== 'now' ? e.start : undefined,
   }
   s.status = 'awaitingInput'
   frame.awaitingGame = s.pendingInput.resumeToken
-  log(ctx, { kind: 'system', message: `${s.characters[playerId].name} plays: ${label}`, detail: { dmOnly: true } })
+  log(ctx, { kind: 'system', message: `${all ? players.map((id) => s.characters[id].name).join(', ') : s.characters[playerId].name} play${all && players.length > 1 ? '' : 's'}: ${label}`, detail: { dmOnly: true } })
   return 'pause'
-}
-
-/** Run `fx` now, then come back to this same effect (the frame index stays put). */
-function pushChildKeepingIndex(ctx: EngineContext, frame: ExecFrame, fx: Effect[]): Step {
-  ctx.state.execStack.push(childFrame(frame, fx))
-  return 'pushed'
 }
 
 /** Execute one effect. */

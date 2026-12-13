@@ -81,6 +81,8 @@ export const MinigameInput = z.object({
   resumeToken: z.string(),
   start: z.enum(['now', 'ready', 'dm']).optional(), // default 'now'
   started: z.boolean().optional(), // the DM pressed Start (start 'dm')
+  playerIds: z.array(Id).optional(), // 'everyone' games: all of them play at the same time, each on their own screen
+  results: z.record(z.string(), z.object({ success: z.boolean(), score: z.number() })).optional(), // 'everyone' games: who has finished
 })
 export type ChooseTargetInput = z.infer<typeof ChooseTargetInput>
 export type MinigameInput = z.infer<typeof MinigameInput>
@@ -99,8 +101,7 @@ export const ExecFrame = z.object({
   answer: z.array(Id).optional(), // human answer for the effect at `index` (set by provideInput, consumed on use)
   awaitingGame: z.string().optional(), // resumeToken of the mini-game this frame is paused on (so re-running doesn't replace it)
   gameResult: z.object({ success: z.boolean(), score: z.number(), playerId: Id }).optional(), // mini-game result (minigameResult action)
-  gameQueue: z.array(Id).optional(), // 'everyone' mini-games: who still has to play
-  gameAllOk: z.boolean().optional(), // 'everyone' mini-games: has everyone so far succeeded
+  gameResults: z.array(z.object({ success: z.boolean(), score: z.number(), playerId: Id })).optional(), // 'everyone' games: every player's result, once all are in
   context: z.object({
     selfId: z.string().optional(),
     sourceIds: z.array(Id).optional(),

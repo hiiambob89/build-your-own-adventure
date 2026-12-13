@@ -54,7 +54,7 @@ export interface PlayView {
   status: RunState['status']
   ending?: { title: string; kind: string; text: string }
   pendingInput?: ChooseTargetInput & { candidateNames: Record<string, string> }
-  minigame?: MinigameInput & { playerName: string }
+  minigame?: MinigameInput & { playerName: string; seats: MinigameSeat[] }
   armed?: string
   fmtMoney: (p?: { currencyId: string; amount: number }) => string
 }
@@ -174,7 +174,7 @@ export function buildView(adv: Adventure, run: RunState, viewer: string[] | 'all
       run.pendingInput?.kind === 'chooseTarget'
         ? { ...run.pendingInput, candidateNames: Object.fromEntries(run.pendingInput.candidates.map((id) => [id, run.characters[id]?.name ?? id])) }
         : undefined,
-    minigame: run.pendingInput?.kind === 'minigame' ? { ...run.pendingInput, playerName: run.characters[run.pendingInput.playerId]?.name ?? 'Someone' } : undefined,
+    minigame: run.pendingInput?.kind === 'minigame' ? minigameView(run, run.pendingInput) : undefined,
     armed: describeOverride(run.pendingOverride),
     fmtMoney: (p) => (p ? money(adv, { [p.currencyId]: p.amount })[0].label : '—'),
   }
@@ -206,4 +206,18 @@ export function playerLog(entries: LogEntry[], dm = false): { text: string; kind
     out.push({ text: l.detail?.whisperTo ? `🤫 ${l.detail.popup ?? 'Whisper'}: ${l.message}` : l.message, kind: l.kind })
   }
   return out
+}
+
+/** One player's place in a mini-game. An everyone-at-once game has one seat per player; each screen plays its own. */
+export interface MinigameSeat {
+  playerId: string
+  playerName: string
+  prompt: string // "Wren: The dart corridor"
+  done?: { success: boolean }
+}
+function minigameView(run: RunState, p: MinigameInput): MinigameInput & { playerName: string; seats: MinigameSeat[] } {
+  const name = (id: string) => run.characters[id]?.name ?? 'Someone'
+  const label = p.playerIds ? p.prompt.replace(/^Everyone: /, '') : p.prompt.slice(p.prompt.indexOf(': ') + 2)
+  const seats = (p.playerIds ?? [p.playerId]).map((id) => ({ playerId: id, playerName: name(id), prompt: p.playerIds ? `${name(id)}: ${label}` : p.prompt, done: p.results?.[id] ? { success: p.results[id].success } : undefined }))
+  return { ...p, playerName: name(p.playerId), seats }
 }

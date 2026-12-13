@@ -108,14 +108,32 @@ export function PlayScreen({ dm }: { dm: boolean }) {
         {view.minigame &&
           (() => {
             const mg = view.minigame
-            const owner = hostLive ? claims[mg.playerId] : undefined
-            const ownerOnline = owner && players.find((p) => p.clientId === owner)?.online
-            const result = (success: boolean, score: number) => dispatch({ type: 'minigameResult', resumeToken: mg.resumeToken, success, score })
             const start = () => dispatch({ type: 'minigameStart', resumeToken: mg.resumeToken })
-            return ownerOnline ? (
-              <MinigameWaiting mg={mg} dm={dm} where="on their phone" onResult={result} onStart={start} />
-            ) : (
-              <MinigameGame mg={mg} dm={dm} hasDm={dm} onStart={dm ? start : undefined} onResult={result} />
+            const onPhone = (id: string) => {
+              const owner = hostLive ? claims[id] : undefined
+              return !!owner && !!players.find((p) => p.clientId === owner)?.online
+            }
+            const result = (playerId: string) => (success: boolean, score: number) => dispatch({ type: 'minigameResult', resumeToken: mg.resumeToken, success, score, ...(mg.playerIds ? { playerId } : {}) })
+            const left = mg.seats.filter((x) => !x.done)
+            // characters nobody is playing on a phone: played here, one after another
+            const here = left.find((x) => !onPhone(x.playerId))
+            const away = left.filter((x) => onPhone(x.playerId))
+            return (
+              <>
+                {here && <MinigameGame key={here.playerId} mg={{ ...mg, prompt: here.prompt, playerName: here.playerName }} dm={dm} hasDm={dm} onStart={dm ? start : undefined} onResult={result(here.playerId)} />}
+                {away.length > 0 && (
+                  <div className={`floating-stack${here ? ' above-game' : ''}`}>
+                    {away.map((x) => (
+                      <MinigameWaiting key={x.playerId} mg={{ ...mg, prompt: x.prompt, playerName: x.playerName }} dm={dm} where="on their phone" onResult={result(x.playerId)} onStart={start} />
+                    ))}
+                    {mg.seats.some((x) => x.done) && (
+                      <p className="member-sub mg-done">
+                        Done: {mg.seats.filter((x) => x.done).map((x) => `${x.playerName} ${x.done!.success ? '✓' : '✗'}`).join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </>
             )
           })()}
         {view.combat && <CombatPanel combat={view.combat} dm={dm} showOdds={dm || adventure.settings.defaultShowOdds === 'shown'} disabled={waiting} dispatch={dispatch} />}

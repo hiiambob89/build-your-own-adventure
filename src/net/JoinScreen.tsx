@@ -126,11 +126,29 @@ function Phone() {
       {c.notice && <div className="phone-notice">{c.notice}</div>}
       {c.lobby && <VotePanel lobby={c.lobby} me={c.clientId} onVote={c.vote} onTakeBack={c.cancelProposal} />}
       {view.minigame &&
-        (mine.includes(view.minigame.playerId) ? (
-          <MinigameGame mg={view.minigame} hasDm={run.mode === 'dm'} onResult={(success, score) => act({ type: 'minigameResult', resumeToken: view.minigame!.resumeToken, success, score })} />
-        ) : (
-          <MinigameWaiting mg={view.minigame} dm={false} where="" onResult={() => {}} />
-        ))}
+        (() => {
+          const mg = view.minigame
+          // everyone-at-once games: each of my characters still to play gets the game here, one after another
+          const seat = mg.seats.find((x) => mine.includes(x.playerId) && !x.done)
+          if (seat)
+            return (
+              <MinigameGame
+                key={seat.playerId}
+                mg={{ ...mg, prompt: seat.prompt, playerName: seat.playerName }}
+                hasDm={run.mode === 'dm'}
+                onResult={(success, score) => act({ type: 'minigameResult', resumeToken: mg.resumeToken, success, score, ...(mg.playerIds ? { playerId: seat.playerId } : {}) })}
+              />
+            )
+          const left = mg.seats.filter((x) => !x.done).map((x) => x.playerName)
+          return mg.playerIds ? (
+            <div className="card minigame waiting floating" aria-label="Mini-game in progress">
+              <h3>🎮 {mg.prompt}</h3>
+              <p className="member-sub">Waiting for {left.join(', ')} to finish…</p>
+            </div>
+          ) : (
+            <MinigameWaiting mg={mg} dm={false} where="" onResult={() => {}} />
+          )
+        })()}
       {myView.combat ? (
         <CombatPanel combat={myView.combat} dm={false} showOdds={showOdds} disabled={false} dispatch={act} />
       ) : (

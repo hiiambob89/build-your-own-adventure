@@ -141,11 +141,25 @@ export function applyAction(adventure: Adventure, state: RunState, action: Actio
         log(ctx, { kind: 'system', message: 'That game result is out of date.' })
         return done()
       }
-      top.gameResult = { success: action.success, score: Math.round(action.score), playerId: p.playerId }
+      const overrideLog = (who?: string) =>
+        isDm &&
+        actor === 'dm' &&
+        log(ctx, { kind: 'override', message: `DM${who ? ` for ${who}` : ''}: ${action.success ? 'pass' : 'fail'}${p.game.kind === 'dodge' ? ` (${Math.round(action.score)} hit${action.score === 1 ? '' : 's'})` : ''}.` })
+      if (p.playerIds) {
+        // everyone at once: collect each player's result; carry on when the last one is in
+        const results = (p.results ??= {})
+        const pid = action.playerId && p.playerIds.includes(action.playerId) && !results[action.playerId] ? action.playerId : p.playerIds.find((id) => !results[id])
+        if (!pid) return done()
+        results[pid] = { success: action.success, score: Math.round(action.score) }
+        overrideLog(draft.characters[pid]?.name)
+        if (p.playerIds.some((id) => !results[id])) return done()
+        top.gameResults = p.playerIds.map((id) => ({ ...results[id], playerId: id }))
+      } else {
+        top.gameResult = { success: action.success, score: Math.round(action.score), playerId: p.playerId }
+        overrideLog()
+      }
       draft.pendingInput = undefined
       draft.status = 'playing'
-      if (isDm && actor === 'dm')
-        log(ctx, { kind: 'override', message: `DM: ${action.success ? 'pass' : 'fail'}${p.game.kind === 'dodge' ? ` (${Math.round(action.score)} hit${action.score === 1 ? '' : 's'})` : ''}.` })
       break
     }
     case 'combatAct': {

@@ -1657,3 +1657,30 @@ fieldset.combat-actions.inactive {
 .combatant.enemy .member-head strong {
   overflow-wrap: anywhere;
 }
+/* everyone-at-once mini-games: one card per player, stacked in the corner */
+.floating-stack {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  z-index: 55;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.floating-stack .minigame.floating {
+  position: static;
+  width: auto;
+}
+.floating-stack .mg-done {
+  background: var(--card, #fff);
+  border-radius: 8px;
+  padding: 6px 10px;
+  margin: 0;
+}
+.floating-stack.above-game {
+  bottom: 110px;
+  max-height: calc(100vh - 140px);
+}
