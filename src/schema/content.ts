@@ -451,6 +451,7 @@ export const CampaignSettings = z.object({
   gameOverNodeId: optStr,
   allowPlayerCharacterCreation: z.boolean(), // players may make characters from classes (phones, play screen)
   creationPoints: z.number().int().min(0).optional(), // bonus stat points to spend when making a character (default 3)
+  playersNameCharacters: z.boolean().optional(), // each player names the character they play
   defaultChanceMin: z.number(), // default 0
   defaultChanceMax: z.number(), // default 100
   reactionDepthLimit: z.number().int().min(1), // default 10

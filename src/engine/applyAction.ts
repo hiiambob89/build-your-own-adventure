@@ -60,6 +60,18 @@ export function applyAction(adventure: Adventure, state: RunState, action: Actio
     case 'setActingCharacter':
       setActingCharacter(ctx, action.characterId)
       break
+    case 'renameCharacter': {
+      const c = draft.characters[action.characterId]
+      const name = action.name.replace(/\s+/g, ' ').trim().slice(0, 24)
+      if (!c || c.enemy) log(ctx, { kind: 'warning', message: 'No such character.' })
+      else if (!name) log(ctx, { kind: 'warning', message: 'A name can’t be empty.' })
+      else if (name !== c.name) {
+        log(ctx, { kind: 'system', message: `${c.name} is now called ${name}.` })
+        c.name = name
+        c.named = true
+      } else c.named = true
+      break
+    }
     case 'advanceBeat':
       if (!advanceBeat(ctx)) log(ctx, { kind: 'system', message: 'Nothing more here; make a choice.' })
       break

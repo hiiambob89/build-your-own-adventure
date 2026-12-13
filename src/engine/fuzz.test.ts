@@ -97,6 +97,7 @@ function randomAction(adv: Adventure, s: RunState, rng: ReturnType<typeof create
   for (const p of placementsHere(adv, s)) opts.push(() => ({ type: 'takePlacement', placementId: p.placementId }))
   if (chars.length) {
     opts.push(() => ({ type: 'setActingCharacter', characterId: rng.pick(chars) }))
+    if (rng.int(0, 9) === 0) opts.push(() => ({ type: 'renameCharacter', characterId: rng.pick(chars), name: rng.pick(['Jo', ' Big  Al ', '', 'X'.repeat(30)]) }))
     opts.push(() => {
       const c = rng.pick(chars)
       const items = Object.keys(s.characters[c]?.items ?? {})

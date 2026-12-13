@@ -30,6 +30,7 @@ export type StatePatch = z.infer<typeof StatePatch>
 
 export const Action = z.discriminatedUnion('type', [
   z.object({ type: z.literal('setActingCharacter'), characterId: Id }),
+  z.object({ type: z.literal('renameCharacter'), characterId: Id, name: z.string().max(40) }), // a player names their character
   z.object({ type: z.literal('advanceBeat') }), // Continue: next slide in the active group's node
   z.object({ type: z.literal('takePlacement'), placementId: z.string() }), // pick up a scattered note/item in this room
   z.object({ type: z.literal('readItem'), characterId: Id, itemId: Id }), // read a note item

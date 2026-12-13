@@ -6,6 +6,7 @@ interface Props {
   view: PlayView
   dispatch: (a: Action) => void
   disabled: boolean
+  canRename?: (id: string) => boolean // players name their own characters
 }
 
 function Items({ c, view, dispatch, disabled, items }: Props & { c?: CharacterView; items: CharacterView['items'] }) {
@@ -79,6 +80,7 @@ export function PartyPanel(props: Props) {
               <div className="member-head">
                 <span className="member-name">
                   {c.name} {c.acting && <span className="chip skill">acting</span>}
+                  {props.canRename?.(c.id) && <RenameButton name={c.name} onRename={(name) => dispatch({ type: 'renameCharacter', characterId: c.id, name })} />}
                 </span>
                 <span className="member-sub">
                   {c.className}
@@ -180,6 +182,55 @@ export function GroupsPanel({ view, dispatch, disabled, canSplit }: Props & { ca
           </button>
         </div>
       )}
+    </section>
+  )
+}
+
+/** A small ✎ that turns into a name field. */
+export function RenameButton({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+  const [editing, setEditing] = useState(false)
+  const [text, setText] = useState(name)
+  if (!editing)
+    return (
+      <button className="btn small ghost rename" aria-label={`Rename ${name}`} onClick={(e) => (e.stopPropagation(), setText(name), setEditing(true))}>
+        ✎
+      </button>
+    )
+  const save = () => {
+    if (text.trim()) onRename(text)
+    setEditing(false)
+  }
+  return (
+    <span className="rename-form" onClick={(e) => e.stopPropagation()}>
+      <input aria-label="Character name" value={text} maxLength={24} autoFocus onChange={(e) => setText(e.target.value)} onKeyDown={(e) => (e.key === 'Enter' ? save() : e.key === 'Escape' ? setEditing(false) : undefined)} />
+      <button className="btn small primary" onClick={save}>
+        Save
+      </button>
+    </span>
+  )
+}
+
+/** Phones: name your character before playing (when the adventure asks players to). */
+export function NameYourCharacter({ c, onName }: { c: CharacterView; onName: (name: string) => void }) {
+  const [text, setText] = useState('')
+  return (
+    <section className="card name-card" aria-label="Name your character">
+      <h3>Name your character</h3>
+      <form
+        className="inline"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (text.trim()) onName(text)
+        }}
+      >
+        <input aria-label="Your character's name" value={text} maxLength={24} placeholder={c.name} autoFocus onChange={(e) => setText(e.target.value)} />
+        <button className="btn primary" disabled={!text.trim()}>
+          Done
+        </button>
+        <button type="button" className="btn ghost" onClick={() => onName(c.name)}>
+          Keep “{c.name}”
+        </button>
+      </form>
     </section>
   )
 }

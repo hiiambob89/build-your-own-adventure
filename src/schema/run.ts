@@ -8,6 +8,7 @@ export const SAVE_SCHEMA_VERSION = 1
 export const CharacterState = z.object({
   id: Id, // = CharacterDef.id
   name: z.string(),
+  named: z.boolean().optional(), // a player gave this character its name (settings.playersNameCharacters)
   classId: z.string().optional(),
   stats: z.record(z.string(), z.number()), // BASE stats; effective = base + passive item modifiers (engine/stats.ts)
   hp: z.object({ current: z.number().int(), max: z.number().int() }).optional(),
@@ -98,6 +99,8 @@ export const ExecFrame = z.object({
   answer: z.array(Id).optional(), // human answer for the effect at `index` (set by provideInput, consumed on use)
   awaitingGame: z.string().optional(), // resumeToken of the mini-game this frame is paused on (so re-running doesn't replace it)
   gameResult: z.object({ success: z.boolean(), score: z.number(), playerId: Id }).optional(), // mini-game result (minigameResult action)
+  gameQueue: z.array(Id).optional(), // 'everyone' mini-games: who still has to play
+  gameAllOk: z.boolean().optional(), // 'everyone' mini-games: has everyone so far succeeded
   context: z.object({
     selfId: z.string().optional(),
     sourceIds: z.array(Id).optional(),

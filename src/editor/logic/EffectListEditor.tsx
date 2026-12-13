@@ -534,7 +534,11 @@ export function EffectForm({ value: e, onChange }: { value: Effect; onChange: (e
       return (
         <>
           <Txt label="Prompt" value={e.label} placeholder="e.g. Pick the lock!" onChange={(label) => set({ label: label || undefined })} />
-          <TargetPicker value={e.player ?? 'actingCharacter'} onChange={(player) => set({ player })} label="Who plays" />
+          <label className="check">
+            <input type="checkbox" checked={!!e.everyone} onChange={(ev) => set({ everyone: ev.target.checked || undefined })} /> Everyone in the group plays it, one after another (success only if all of them succeed)
+          </label>
+          {!e.everyone && <TargetPicker value={e.player ?? 'actingCharacter'} onChange={(player) => set({ player })} label="Who plays" />}
+          <Num label="Damage to each player who fails (blank = none)" value={e.failDamage} min={0} onChange={(n) => set({ failDamage: n || undefined })} />
           <MinigameSpecEditor value={e.game} onChange={(game) => set({ game })} />
           <Sel
             label="Starts"

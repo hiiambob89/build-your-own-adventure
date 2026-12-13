@@ -29,6 +29,7 @@ export interface CharacterView {
   dead: boolean
   ghost: boolean
   acting: boolean
+  named: boolean // a player has named this character
   groupId: string
 }
 
@@ -124,6 +125,7 @@ export function buildView(adv: Adventure, run: RunState, viewer: string[] | 'all
         dead: tags.some((t) => t.id === 'dead'),
         ghost: tags.some((t) => t.id === 'ghost'),
         acting: run.currentActorIds[0] === c.id,
+        named: !!c.named,
         groupId: run.groups.find((g) => g.characterIds.includes(c.id))?.id ?? '',
       }
     })

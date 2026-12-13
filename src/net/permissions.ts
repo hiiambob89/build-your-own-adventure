@@ -26,6 +26,7 @@ export function checkClientAction(run: RunState, mine: string[], action: Action,
       return own(action.actorId) ? { ok: true, propose: false } : no('That’s not your character.')
     case 'useItem':
     case 'readItem':
+    case 'renameCharacter':
     case 'setActingCharacter':
       return own(action.characterId) ? { ok: true, propose: false } : no('That’s not your character.')
     case 'buyItem':

@@ -134,7 +134,7 @@ export function PlayScreen({ dm }: { dm: boolean }) {
             {dm && <p className="member-sub">DM sees every room; players and the TV only see explored ones.</p>}
           </div>
         )}
-        <PartyPanel view={view} dispatch={dispatch} disabled={waiting} />
+        <PartyPanel view={view} dispatch={dispatch} disabled={waiting} canRename={dm || adventure.settings.playersNameCharacters ? () => true : undefined} />
         {(dm || adventure.settings.allowPlayerCharacterCreation) && run.status !== 'ended' && run.status !== 'gameOver' && (
           <div className="card">
             {creating ? (

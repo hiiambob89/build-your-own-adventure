@@ -9,7 +9,7 @@ import { MinigameGame, MinigameWaiting } from '../minigames/MinigamePlayer'
 import { ChoiceList } from '../player/components/Choices'
 import { DungeonMap } from '../player/components/DungeonMap'
 import { InputPrompt, ShopPanel } from '../player/components/Panels'
-import { PartyPanel } from '../player/components/Party'
+import { NameYourCharacter, PartyPanel } from '../player/components/Party'
 import { EndingCard, Narration, SceneCard } from '../player/components/Scene'
 import { buildView, type PlayView } from '../player/viewModel'
 import { CreateCharacterForm } from '../player/components/CreateCharacter'
@@ -116,6 +116,11 @@ function Phone() {
 
   return (
     <div className="phone">
+      {adventure.settings.playersNameCharacters &&
+        myView.party
+          .filter((p) => !p.named)
+          .slice(0, 1)
+          .map((p) => <NameYourCharacter key={p.id} c={p} onName={(name) => act({ type: 'renameCharacter', characterId: p.id, name })} />)}
       {view.ending ? <EndingCard view={view} /> : <SceneCard view={view} canContinue={false} onContinue={() => {}} />}
       <Narration view={view} />
       {c.notice && !myProposal && !c.notice.startsWith('Sent to the DM') && <div className="phone-notice">{c.notice}</div>}
@@ -151,7 +156,7 @@ function Phone() {
           <DungeonMap map={view.dungeonMap} />
         </div>
       )}
-      <PartyPanel view={myView} dispatch={act} disabled={false} />
+      <PartyPanel view={myView} dispatch={act} disabled={false} canRename={adventure.settings.playersNameCharacters ? (id) => mine.includes(id) : undefined} />
       <ShopPanel view={myView} dispatch={act} disabled={false} />
       {askingMe && (
         <InputPrompt key={view.pendingInput?.resumeToken} view={view} dm={false} onAnswer={(ids) => act({ type: 'provideInput', resumeToken: run.pendingInput!.resumeToken, characterIds: ids })} />
