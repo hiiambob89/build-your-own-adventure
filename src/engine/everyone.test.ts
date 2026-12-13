@@ -79,6 +79,14 @@ describe('players name their characters', () => {
     d.act({ type: 'renameCharacter', characterId: 'c', name: 'Cy' })
     expect(d.state.characters['c'].named).toBe(true)
   })
+  it('a character a player makes is already named (no second naming card)', () => {
+    const adv = trap()
+    adv.settings.allowPlayerCharacterCreation = true
+    const d = new Driver(adv, 1)
+    d.act({ type: 'addCharacter', name: 'Kayla' } as never)
+    const made = Object.values(d.state.characters).find((c) => c.name === 'Kayla')
+    expect(made?.named).toBe(true)
+  })
   it('a phone may rename only its own character', () => {
     const d = new Driver(trap(), 1)
     expect(checkClientAction(d.state, ['a'], { type: 'renameCharacter', characterId: 'a', name: 'X' }, true)).toEqual({ ok: true, propose: false })

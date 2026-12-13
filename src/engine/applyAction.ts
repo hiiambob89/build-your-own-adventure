@@ -306,6 +306,7 @@ function addCharacter(ctx: EngineContext, a: Extract<Action, { type: 'addCharact
         .map((c) => c.joinOrder),
     ) + 1
   s.characters[id] = buildCharacter(adv, { id, name, classId: a.classId, stats, tags: [], items: [] }, joinOrder, sharedItems, sharedMoney)
+  s.characters[id].named = true // they typed the name themselves
   if (!Object.keys(sharedMoney).length) delete s.sharedMoney
   const group = s.groups.find((g) => g.id === s.activeGroupId) ?? s.groups[0]
   group.characterIds.push(id)
