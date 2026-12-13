@@ -518,3 +518,4 @@
 .mg-colour-key .ck.orange { color: #e07800; }
 .mg-intro { margin: 0 0 6px; font-style: italic; max-width: 320px; }
 .mg-prestart-intro { display: block; font-style: italic; margin-top: 2px; }
+.proposal-banner .proposal .member-sub { color: inherit; opacity: 0.85; }

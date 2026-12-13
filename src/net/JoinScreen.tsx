@@ -7,6 +7,7 @@ import type { Action } from '../schema'
 import { CombatPanel } from '../player/components/Combat'
 import { MinigameGame, MinigameWaiting } from '../minigames/MinigamePlayer'
 import { ChoiceList } from '../player/components/Choices'
+import { VotePanel, choiceVotes } from './Votes'
 import { DungeonMap } from '../player/components/DungeonMap'
 import { InputPrompt, ShopPanel } from '../player/components/Panels'
 import { NameYourCharacter, PartyPanel } from '../player/components/Party'
@@ -91,7 +92,6 @@ function Phone() {
   const view = useMemo(() => buildView(adventure, { ...run, mode: 'normal' }, mine), [adventure, run, mine])
   useMood(adventure.settings.mood)
   const act = (a: Action) => c.act(a)
-  const myProposal = c.lobby?.proposals.find((p) => p.clientId === c.clientId)
 
   if (!mine.length) return <PickCharacter view={view} />
 
@@ -123,15 +123,8 @@ function Phone() {
           .map((p) => <NameYourCharacter key={p.id} c={p} onName={(name) => act({ type: 'renameCharacter', characterId: p.id, name })} />)}
       {view.ending ? <EndingCard view={view} /> : <SceneCard view={view} canContinue={false} onContinue={() => {}} />}
       <Narration view={view} />
-      {c.notice && !myProposal && !c.notice.startsWith('Sent to the DM') && <div className="phone-notice">{c.notice}</div>}
-      {myProposal && (
-        <div className="phone-notice">
-          Waiting for the DM: {myProposal.label}{' '}
-          <button className="btn small ghost" onClick={() => c.cancelProposal(myProposal.id)}>
-            Take back
-          </button>
-        </div>
-      )}
+      {c.notice && <div className="phone-notice">{c.notice}</div>}
+      {c.lobby && <VotePanel lobby={c.lobby} me={c.clientId} onVote={c.vote} onTakeBack={c.cancelProposal} />}
       {view.minigame &&
         (mine.includes(view.minigame.playerId) ? (
           <MinigameGame mg={view.minigame} hasDm={run.mode === 'dm'} onResult={(success, score) => act({ type: 'minigameResult', resumeToken: view.minigame!.resumeToken, success, score })} />
@@ -147,6 +140,7 @@ function Phone() {
           disabled={!!run.pendingInput}
           onChoose={choose}
           onTake={(placementId) => act({ type: 'takePlacement', placementId })}
+          votes={choiceVotes(c.lobby, c.clientId)}
           onCommand={hasTriggerWords(adventure) ? (text) => act({ type: 'tryCommand', text, actorIds: [myActor].filter(Boolean) as string[] }) : undefined}
         />
       )}

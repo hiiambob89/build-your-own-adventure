@@ -1,6 +1,7 @@
 /** Requests from phones, pinned to the top of the DM screen so they can't be missed. Also shows a count in the tab title and plays a soft chime. */
 import { useEffect, useRef } from 'react'
 import { useHost } from './host'
+import { byVotes } from './votes'
 
 function chime() {
   try {
@@ -25,6 +26,7 @@ export function ProposalBanner() {
   const players = useHost((h) => h.lobby.players)
   const approve = useHost((h) => h.approve)
   const reject = useHost((h) => h.reject)
+  const who = (clientId: string) => players.find((x) => x.clientId === clientId)?.name ?? 'A player'
   const seen = useRef(0)
   useEffect(() => {
     if (proposals.length > seen.current) chime()
@@ -36,10 +38,14 @@ export function ProposalBanner() {
   if (!proposals.length) return null
   return (
     <div className="proposal-banner" role="alert" aria-label="Proposals">
-      {proposals.map((p) => (
+      {byVotes(proposals).map((p) => (
         <div key={p.id} className="proposal">
           <span className="grow">
-            📱 <b>{players.find((x) => x.clientId === p.clientId)?.name ?? 'A player'}</b> asks: <b>{p.label}</b>
+            🗳 <b>{p.voters.length}</b> · <b>{p.label}</b>
+            <span className="member-sub">
+              {p.custom ? ` · ${who(p.clientId)}’s idea` : ''}
+              {p.voters.length ? ` · ${p.voters.map(who).join(', ')}` : ' · no votes'}
+            </span>
           </span>
           {p.freeform ? (
             <>

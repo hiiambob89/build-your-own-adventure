@@ -133,6 +133,9 @@ export function HostPanel({ run }: { run: RunState }) {
                   .join(', ') || 'no character yet'}
               </span>
             </span>
+            <button className="btn small ghost" aria-pressed={!!h.lobby.muted?.includes(p.clientId)} onClick={() => h.mute(p.clientId, !h.lobby.muted?.includes(p.clientId))} title="Muted players can’t vote, suggest things or message you">
+              {h.lobby.muted?.includes(p.clientId) ? '🔇 Unmute' : 'Mute'}
+            </button>
             <button className="btn small ghost danger" onClick={() => confirm(`Remove ${p.name} from the game?`) && h.kick(p.clientId)}>
               Remove
             </button>

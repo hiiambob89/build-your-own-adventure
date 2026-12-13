@@ -23,6 +23,7 @@ interface ClientState {
   unclaim(characterId: string): void
   act(action: Action): void
   cancelProposal(id: string): void
+  vote(proposalId: string): void
   mine(): string[]
   noteToDm(text: string): void
   createCharacter(c: { name: string; classId?: string; bonus?: Record<string, number> }): void
@@ -117,9 +118,8 @@ export const useClient = create<ClientState>((set, get) => {
           rememberJoin(get().code)
         } else if (from !== host) return
         else if (m.t === 'state') {
-          const stillWaiting = m.d.lobby.proposals.some((p) => p.clientId === get().clientId)
-          set({ run: m.d.run, lobby: m.d.lobby, notice: !stillWaiting && get().notice?.startsWith('Sent to the DM') ? undefined : get().notice })
-        } else if (m.t === 'result') set({ notice: m.d.status === 'proposed' ? 'Sent to the DM for approval…' : m.d.status === 'rejected' ? m.d.reason : undefined })
+          set({ run: m.d.run, lobby: m.d.lobby })
+        } else if (m.t === 'result') set({ notice: m.d.status === 'rejected' ? m.d.reason : undefined })
         else if (m.t === 'whisper') set({ whispers: [...get().whispers, m.d].slice(-100), unread: get().unread + 1 })
         else if (m.t === 'kicked') {
           set({ status: 'kicked', notice: m.d.reason })
@@ -141,9 +141,11 @@ export const useClient = create<ClientState>((set, get) => {
     unclaim: (characterId) => send({ t: 'unclaim', d: { characterId } }),
     act: (action) => send({ t: 'act', d: { action, nonce: `n${++nonce}` } }),
     cancelProposal: (proposalId) => send({ t: 'cancel', d: { proposalId } }),
+    vote: (proposalId) => send({ t: 'vote', d: { proposalId } }),
     noteToDm(text) {
       const t = text.trim().slice(0, 1000)
       if (!t) return
+      if (get().lobby?.muted?.includes(get().clientId)) return set({ notice: 'The DM muted you.' })
       send({ t: 'note', d: { text: t } })
       set({ whispers: [...get().whispers, { id: `mine${++nonce}`, from: get().clientId, to: 'dm', text: t, at: Date.now() }].slice(-100) })
     },

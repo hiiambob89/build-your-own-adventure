@@ -7,6 +7,7 @@ import { CombatPanel } from './components/Combat'
 import { MinigameGame, MinigameWaiting } from '../minigames/MinigamePlayer'
 import { useHost } from '../net/host'
 import { ProposalBanner } from '../net/ProposalBanner'
+import { choiceVotes } from '../net/Votes'
 import { useMood } from './mood'
 import { hasTriggerWords } from './commandsUi'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -27,6 +28,7 @@ export function PlayScreen({ dm }: { dm: boolean }) {
   const hostLive = useHost((h) => h.status === 'live')
   const claims = useHost((h) => h.lobby.claims)
   const players = useHost((h) => h.lobby.players)
+  const lobby = useHost((h) => h.lobby)
   const view = useMemo(() => (adventure && run ? buildView(adventure, run) : undefined), [adventure, run])
   const actor = dm ? 'dm' : 'player'
   const dispatch = (a: Action) => raw(a, actor)
@@ -123,6 +125,7 @@ export function PlayScreen({ dm }: { dm: boolean }) {
           disabled={waiting}
           onChoose={(choiceId, actorIds, itemId) => dispatch({ type: 'takeChoice', choiceId, actorIds, ...(itemId ? { itemId } : {}) })}
           onTake={(placementId) => dispatch({ type: 'takePlacement', placementId })}
+          votes={dm && hostLive ? choiceVotes(lobby) : undefined}
           onCommand={hasTriggerWords(adventure) ? (text) => dispatch({ type: 'tryCommand', text }) : undefined}
         />
         <ShopPanel view={view} dispatch={dispatch} disabled={waiting} />

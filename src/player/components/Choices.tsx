@@ -9,9 +9,10 @@ interface Props {
   onChoose: (choiceId: string, actorIds?: string[], itemId?: string) => void
   onTake: (placementId: string) => void
   onCommand?: (text: string) => void // typed commands ("play piano"); only passed when the adventure has trigger words
+  votes?: Record<string, { n: number; mine: boolean }> // hosted games: votes per choice id
 }
 
-function ChoiceButton({ v, n, view, dm, disabled, onChoose }: { v: ChoiceView; n?: number } & Omit<Props, 'onTake' | 'onCommand'>) {
+function ChoiceButton({ v, n, view, dm, disabled, onChoose, votes }: { v: ChoiceView; n?: number } & Omit<Props, 'onTake' | 'onCommand'>) {
   const multi = v.maxActors > 1 || v.minActors > 1
   const [picking, setPicking] = useState(false)
   const pool = dm ? view.party.filter((c) => c.groupId === view.groups.find((g) => g.active)?.id).map((c) => c.id) : v.allowedActorIds
@@ -28,7 +29,7 @@ function ChoiceButton({ v, n, view, dm, disabled, onChoose }: { v: ChoiceView; n
   const okCount = sel.length >= v.minActors && sel.length <= v.maxActors
   return (
     <div>
-      <button className="btn choice" onClick={click} disabled={disabled || !v.enabled} title={v.lockedReason}>
+      <button className={`btn choice${votes?.[v.choice.id]?.mine ? ' voted' : ''}`} onClick={click} disabled={disabled || !v.enabled} title={v.lockedReason}>
         {n !== undefined && n < 9 && (
           <kbd className="key-hint" aria-hidden="true">
             {n + 1}
@@ -50,6 +51,11 @@ function ChoiceButton({ v, n, view, dm, disabled, onChoose }: { v: ChoiceView; n
         )}
         {v.lockedReason && !v.enabled && <span className="locked">🔒 {v.lockedReason}</span>}
         {v.lockedReason && v.enabled && dm && <span className="dm-lock">🔒 {v.lockedReason} (DM can bypass)</span>}
+        {!!votes?.[v.choice.id]?.n && (
+          <span className="vote-count" aria-label={`${votes[v.choice.id].n} vote${votes[v.choice.id].n === 1 ? '' : 's'}`}>
+            {votes[v.choice.id].mine ? '✓ ' : ''}🗳 {votes[v.choice.id].n}
+          </span>
+        )}
         {v.odds && v.enabled && <span className={`odds ${v.odds.chance >= 66 ? 'good' : v.odds.chance >= 34 ? 'mid' : 'bad'}`}>{v.odds.chance}%</span>}
       </button>
       {pickingItem && v.items && (

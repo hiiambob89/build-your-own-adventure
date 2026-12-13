@@ -54,9 +54,10 @@ describe('hosted session', () => {
     // a choice becomes a proposal
     c().act({ type: 'takeChoice', choiceId: 'c-river', actorIds: ['mira'] })
     await flush()
-    expect(c().notice).toMatch(/approval/)
+    expect(c().notice).toBeUndefined()
     const prop = useHost.getState().lobby.proposals[0]
-    expect(prop.label).toMatch(/Mira: Take the river road/)
+    expect(prop.label).toBe('Take the river road')
+    expect(prop.voters).toEqual([c().clientId])
     expect(c().lobby?.proposals).toHaveLength(1)
     useHost.getState().approve(prop.id)
     await flush()
@@ -89,6 +90,24 @@ describe('hosted session', () => {
     await flush()
     expect(useHost.getState().whispers.at(-1)).toMatchObject({ to: 'dm', text: 'I pocket the gem.' })
     expect(useHost.getState().unread).toBe(1)
+
+    // muted: no votes, typed actions or notes; their votes are dropped
+    useHost.getState().setApproval(true)
+    c().act({ type: 'tryCommand', text: 'search the bed', actorIds: ['mira'] })
+    await flush()
+    expect(useHost.getState().lobby.proposals).toMatchObject([{ custom: true, voters: [c().clientId] }])
+    useHost.getState().mute(c().clientId, true)
+    await flush()
+    expect(useHost.getState().lobby.proposals).toEqual([])
+    c().act({ type: 'tryCommand', text: 'search again', actorIds: ['mira'] })
+    c().noteToDm('let me talk')
+    await flush()
+    expect(c().notice).toMatch(/muted/)
+    expect(useHost.getState().lobby.proposals).toEqual([])
+    expect(useHost.getState().whispers.at(-1)?.text).not.toBe('let me talk')
+    useHost.getState().mute(c().clientId, false)
+    useHost.getState().setApproval(false)
+    await flush()
 
     // making a character from a phone (when the adventure allows it) claims it for that phone
     usePlayer.getState().adventure!.settings.allowPlayerCharacterCreation = true

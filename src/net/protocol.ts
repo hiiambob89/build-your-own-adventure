@@ -6,11 +6,14 @@ export interface PlayerInfo {
   name: string
   online: boolean
 }
+/** Something the players can vote on: a choice on the list, or a player's own typed action. The DM makes the final call. */
 export interface Proposal {
   id: string
-  clientId: string
-  label: string // "Wren: Pick the lock"
+  clientId: string // who put it up (first voter for a choice; the author of a typed action)
+  label: string // "Pick the lock", or “search the bed” → Look under the bed
   action: Action
+  voters: string[] // clientIds; every player has at most one vote
+  custom?: boolean // a player's typed action: one per player, stays until they type another or the room changes
   freeform?: boolean // a typed command that matched nothing: the DM can answer it or wave it off
 }
 export interface Whisper {
@@ -25,6 +28,7 @@ export interface Lobby {
   claims: Record<string, string> // characterId -> clientId
   proposals: Proposal[]
   approval: boolean
+  muted?: string[] // clientIds the DM muted: no votes, typed actions or messages
 }
 
 export type ClientMsg =
@@ -32,7 +36,8 @@ export type ClientMsg =
   | { t: 'claim'; d: { characterId: string } }
   | { t: 'unclaim'; d: { characterId: string } }
   | { t: 'act'; d: { action: Action; nonce: string } }
-  | { t: 'cancel'; d: { proposalId: string } }
+  | { t: 'cancel'; d: { proposalId: string } } // take back my vote (and my typed action, if it's mine)
+  | { t: 'vote'; d: { proposalId: string } }
   | { t: 'note'; d: { text: string } } // private message to the DM
   | { t: 'create'; d: { name: string; classId?: string; bonus?: Record<string, number> } } // make + claim a new character
 

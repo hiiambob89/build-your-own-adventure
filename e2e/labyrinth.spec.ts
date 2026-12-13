@@ -402,3 +402,86 @@ test('Editor: the Warden shows its boss stages; adding a stage and setting the s
   await expect(page.getByLabel('Style')).toHaveValue('dodge')
   expect(errs).toEqual([])
 })
+
+test('votes: phones vote on choices and on each other’s typed ideas; one each; the DM decides; mute; a room change clears it', async ({ browser }) => {
+  test.setTimeout(120_000)
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  const dm = await ctx.newPage()
+  const errs: string[] = []
+  dm.on('pageerror', (e) => errs.push(e.message))
+  await dm.goto('/?net=local#/')
+  await dm.evaluate(() => (localStorage.clear(), localStorage.setItem('cyoa:welcomed', '1')))
+  await dm.reload()
+  await dm.getByLabel('Import file').setInputFiles('src/templates/projects/the-crimson-labyrinth.adventure.json')
+  await dm.locator('.adv-row', { hasText: 'The Crimson Labyrinth' }).getByRole('button', { name: 'Run as DM' }).click()
+  await dm.getByRole('button', { name: /Let players join/ }).click()
+  const code = (await dm.locator('.host-code').innerText()).trim()
+  const join = async (name: string, who: RegExp) => {
+    const p = await ctx.newPage()
+    await p.addInitScript((id) => {
+      if (sessionStorage.getItem('dev')) return
+      sessionStorage.setItem('dev', '1')
+      localStorage.setItem('cyoa:clientId', id)
+      localStorage.removeItem('cyoa:lastJoin')
+    }, `phone-${name}`)
+    await p.setViewportSize({ width: 390, height: 844 })
+    p.on('pageerror', (e) => errs.push(`${name}: ${e.message}`))
+    await p.goto(`/?net=local#/join/${code}`)
+    await p.getByLabel('Your name').fill(name)
+    await p.getByRole('button', { name: 'Join' }).click()
+    await p.getByRole('button', { name: who }).click()
+    return p
+  }
+  const sam = await join('Sam', /Rook/)
+  const lee = await join('Lee', /Wren/)
+  const banner = dm.getByLabel('Proposals')
+  const stepInside = (p: typeof sam) => p.getByRole('button', { name: /^1?\s*Step inside/ })
+
+  await stepInside(sam).click()
+  await expect(lee.getByLabel('Votes', { exact: true })).toContainText('Step inside')
+  await expect(lee.getByLabel('Votes', { exact: true })).toContainText('1 vote (Sam)')
+  await stepInside(lee).click()
+  await expect(sam.getByLabel('Votes', { exact: true })).toContainText('2 votes (you, Lee)')
+  await expect(banner).toContainText('Sam, Lee')
+  await expect(dm.getByLabel('2 votes', { exact: true })).toBeVisible() // the badge on the DM's choice button
+
+  // a typed idea: Lee's vote moves to it, and Sam can vote for it
+  await lee.getByLabel('Try something').fill('dance a jig')
+  await lee.getByRole('button', { name: 'Try' }).click()
+  await expect(sam.getByLabel('Votes', { exact: true })).toContainText('dance a jig')
+  await expect(sam.getByLabel('Votes', { exact: true })).not.toContainText('no match') // phones never see what a typed idea matches
+  await expect(sam.getByLabel('Votes', { exact: true })).toContainText('Lee’s idea')
+  await sam.getByLabel('Votes', { exact: true }).locator('.vote-row', { hasText: 'dance a jig' }).getByRole('button', { name: 'Vote' }).click()
+  await expect(lee.getByLabel('Votes', { exact: true }).locator('.vote-row', { hasText: 'dance a jig' })).toContainText('2 votes')
+  await expect(lee.getByLabel('Votes', { exact: true })).not.toContainText('Step inside') // nobody votes for it any more
+  await dm.screenshot({ path: 'test-results/votes-dm.png' })
+  await sam.screenshot({ path: 'test-results/votes-phone.png' })
+
+  // one idea each: a new one replaces the old
+  await lee.getByLabel('Try something').fill('whistle')
+  await lee.getByRole('button', { name: 'Try' }).click()
+  await expect(sam.getByLabel('Votes', { exact: true })).toContainText('whistle')
+  await expect(sam.getByLabel('Votes', { exact: true })).not.toContainText('dance a jig')
+
+  // mute: Lee's idea and votes go; Lee can't vote or suggest until unmuted
+  await dm.getByLabel('Hosting').getByRole('button', { name: 'Mute' }).nth(1).click()
+  await expect(sam.getByLabel('Votes', { exact: true })).toHaveCount(0)
+  await expect(lee.getByLabel('Votes', { exact: true })).toContainText('The DM muted you')
+  await stepInside(lee).click()
+  await expect(lee.getByText('The DM muted you.', { exact: true })).toBeVisible()
+  await expect(banner).toHaveCount(0)
+  await dm.getByRole('button', { name: '🔇 Unmute' }).click()
+  await expect(lee.getByLabel('Votes', { exact: true })).toHaveCount(0)
+
+  // the DM decides; the room changes and everything clears
+  await lee.getByLabel('Try something').fill('hum')
+  await lee.getByRole('button', { name: 'Try' }).click()
+  await stepInside(sam).click()
+  await expect(banner.locator('.proposal')).toHaveCount(2)
+  await banner.locator('.proposal', { hasText: 'Step inside' }).getByRole('button', { name: /Approve/ }).click()
+  await expect(sam.getByRole('heading', { name: 'Entrance hall' }).or(sam.locator('.scene h2'))).toBeVisible()
+  await expect(sam.getByLabel('Votes', { exact: true })).toHaveCount(0)
+  await expect(banner).toHaveCount(0)
+  expect(errs).toEqual([])
+  await ctx.close()
+})

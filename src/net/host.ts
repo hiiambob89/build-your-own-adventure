@@ -8,6 +8,8 @@ import { create } from 'zustand'
 import type { Action } from '../schema'
 import { usePlayer } from '../player/store'
 import { checkClientAction, describeAction } from './permissions'
+import { getChoiceViews } from '../engine/choices'
+import { addVote, afterDecision, castVote, dropPlayer, takeBack } from './votes'
 import type { ClientMsg, HostMsg, Lobby, Proposal, Whisper } from './protocol'
 import { trimRun } from './protocol'
 import { getPrefs } from '../storage'
@@ -30,6 +32,7 @@ interface HostState {
   reject(id: string): void
   assign(characterId: string, clientId: string | undefined): void
   kick(clientId: string): void
+  mute(clientId: string, on: boolean): void
   whisper(clientId: string, text: string): void
   markRead(): void
 }
@@ -69,6 +72,19 @@ export const useHost = create<HostState>((set, get) => {
     return all.find((c) => c.id === id)?.label ?? id
   }
   const apply = (action: Action) => usePlayer.getState().dispatch(action, 'player')
+  const isMuted = (clientId: string) => !!get().lobby.muted?.includes(clientId)
+  /** A choice the party voted for is done by the voters' characters when that's a valid number of people for it; otherwise the game picks as usual. */
+  const withVotersActing = (p: Proposal): Action => {
+    const a = p.action
+    if (a.type !== 'takeChoice') return a
+    const { adventure, run } = usePlayer.getState()
+    const v = adventure && run ? getChoiceViews(adventure, run).find((x) => x.choice.id === a.choiceId) : undefined
+    if (!v) return a
+    const chars = p.voters.flatMap(mine).filter((id) => !v.allowedActorIds.length || v.allowedActorIds.includes(id))
+    if (chars.length >= v.minActors && chars.length <= v.maxActors) return { ...a, actorIds: chars }
+    if (a.actorIds && a.actorIds.length >= v.minActors && a.actorIds.length <= v.maxActors) return a
+    return { ...a, actorIds: undefined }
+  }
 
   const handle = (msg: ClientMsg, from: string) => {
     const { adventure, run } = usePlayer.getState()
@@ -118,6 +134,7 @@ export const useHost = create<HostState>((set, get) => {
         return
       }
       case 'note': {
+        if (isMuted(clientId)) return send({ t: 'result', d: { nonce: '', status: 'rejected', reason: 'The DM muted you.' } }, from)
         const text = String(msg.d.text ?? '')
           .slice(0, 1000)
           .trim()
@@ -126,27 +143,29 @@ export const useHost = create<HostState>((set, get) => {
         return
       }
       case 'cancel':
-        setLobby((l) => ({ ...l, proposals: l.proposals.filter((p) => !(p.id === msg.d.proposalId && p.clientId === clientId)) }))
+        setLobby((l) => takeBack(l, clientId, msg.d.proposalId))
+        return
+      case 'vote':
+        if (isMuted(clientId)) return send({ t: 'result', d: { nonce: '', status: 'rejected', reason: 'The DM muted you.' } }, from)
+        if (!mine(clientId).length || !get().lobby.proposals.some((p) => p.id === msg.d.proposalId)) return broadcast()
+        setLobby((l) => castVote(l, clientId, msg.d.proposalId))
         return
       case 'act': {
         const { action, nonce } = msg.d
         const v = checkClientAction(run, mine(clientId), action, get().lobby.approval)
         if (!v.ok) return send({ t: 'result', d: { nonce, status: 'rejected', reason: v.reason } }, from)
         if (v.propose) {
+          if (isMuted(clientId)) return send({ t: 'result', d: { nonce, status: 'rejected', reason: 'The DM muted you.' } }, from)
           const target = (text: string) => {
             const st = usePlayer.getState()
             return st.adventure && st.run ? ((t) => t && (t.matchedCommand ? `${t.label} (“${t.matchedCommand}”)` : t.label))(findCommandTarget(st.adventure, st.run, text)) : undefined
           }
-          const p: Proposal = {
-            id: `p${++pid}`,
-            clientId,
-            action,
-            label:
-              describeAction(action, nameOf, choiceLabel, target) +
-              (action.type === 'takeChoice' && action.itemId ? ` (${usePlayer.getState().adventure?.items.find((i) => i.id === action.itemId)?.name ?? action.itemId})` : ''),
-            freeform: (action.type === 'tryCommand' && !target(action.text)) || undefined,
-          }
-          setLobby((l) => ({ ...l, proposals: [...l.proposals.filter((x) => x.clientId !== clientId), p] }))
+          const custom = action.type === 'tryCommand'
+          const label =
+            action.type === 'takeChoice'
+              ? choiceLabel(action.choiceId) + (action.itemId ? ` (${usePlayer.getState().adventure?.items.find((i) => i.id === action.itemId)?.name ?? action.itemId})` : '')
+              : describeAction(custom ? { ...action, actorIds: undefined } : action, nameOf, choiceLabel, target)
+          setLobby((l) => addVote(l, clientId, { id: `p${++pid}`, action, label, custom: custom || undefined, freeform: (custom && !target(action.text)) || undefined }))
           return send({ t: 'result', d: { nonce, status: 'proposed' } }, from)
         }
         apply(action)
@@ -206,8 +225,8 @@ export const useHost = create<HostState>((set, get) => {
     approve(id) {
       const p = get().lobby.proposals.find((x) => x.id === id)
       if (!p) return
-      set({ lobby: { ...get().lobby, proposals: get().lobby.proposals.filter((x) => x.id !== id) } })
-      apply(p.action) // broadcasts via the usePlayer subscription
+      set({ lobby: afterDecision(get().lobby, id) })
+      apply(withVotersActing(p)) // broadcasts via the usePlayer subscription
       broadcast()
     },
     reject(id) {
@@ -237,8 +256,15 @@ export const useHost = create<HostState>((set, get) => {
         ...l,
         players: l.players.filter((p) => p.clientId !== clientId),
         claims: Object.fromEntries(Object.entries(l.claims).filter(([, c]) => c !== clientId)),
-        proposals: l.proposals.filter((p) => p.clientId !== clientId),
+        proposals: dropPlayer(l, clientId).proposals,
+        muted: l.muted?.filter((c) => c !== clientId),
       }))
+    },
+    mute(clientId, on) {
+      setLobby((l) => {
+        const muted = (l.muted ?? []).filter((c) => c !== clientId)
+        return { ...(on ? dropPlayer(l, clientId) : l), muted: on ? [...muted, clientId] : muted }
+      })
     },
   }
 })
