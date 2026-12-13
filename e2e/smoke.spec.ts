@@ -291,7 +291,7 @@ test('player-made characters: turn it on in Settings, make one on the play scree
   const errors = watchErrors(page)
   await page.getByRole('button', { name: 'New from starter pack' }).click()
   await page.getByRole('navigation', { name: 'Library' }).getByRole('button', { name: 'Settings' }).click()
-  await page.getByLabel('Players can make their own characters (from classes)').check()
+  await page.getByLabel('Players can add their own characters (when there aren’t enough)').check()
   await page.getByRole('button', { name: '▶ Play', exact: true }).click()
   await page.getByRole('button', { name: '➕ New character' }).click()
   await page.getByLabel('Character name').fill('Tess')

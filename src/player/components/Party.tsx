@@ -202,7 +202,7 @@ export function RenameButton({ name, onRename }: { name: string; onRename: (name
   }
   return (
     <span className="rename-form" onClick={(e) => e.stopPropagation()}>
-      <input aria-label="Character name" value={text} maxLength={24} autoFocus onChange={(e) => setText(e.target.value)} onKeyDown={(e) => (e.key === 'Enter' ? save() : e.key === 'Escape' ? setEditing(false) : undefined)} />
+      <input aria-label="New name" value={text} maxLength={24} autoFocus onChange={(e) => setText(e.target.value)} onKeyDown={(e) => (e.key === 'Enter' ? save() : e.key === 'Escape' ? setEditing(false) : undefined)} />
       <button className="btn small primary" onClick={save}>
         Save
       </button>
